@@ -1,0 +1,32 @@
+.ringEditor{container-type:inline-size;min-width:0}
+.ringPositions,.ringStyles{display:grid;gap:.33rem;text-align:center}
+.ringPositions{grid-template-columns:auto repeat(5,minmax(0,1fr));align-items:center;margin:1rem 0 .55rem}
+.ringPositions span,.ringPositions strong{text-transform:capitalize}
+.ringPositions span{font-size:clamp(.69rem,4.15cqi,.82rem);color:#c4c4cf}
+.ringPositions strong{font-size:clamp(.76rem,4.45cqi,.9rem);text-align:left;padding-right:.3rem}
+.ringStyles{grid-template-columns:repeat(5,minmax(0,1fr));margin:1.12rem 0 1.3rem}
+.ringStyles button,.ringPositions button{
+ min-width:0;background:#24242c;color:#dedeea;border:1px solid #474751;border-radius:7px
+}
+.ringPositions button{min-height:2rem;padding:.1rem}
+.ringPositions i{width:.45rem;height:.45rem;border-radius:50%;background:#777780}
+.ringPositions button:hover i{background:#d6c1ff}
+.ringPositions button:disabled{opacity:.78;background:#1d1d23;border-color:#35353e}
+.ringPositions button .ringIcon{height:1.56rem;width:2rem}
+.ringStyles button{flex-direction:column;gap:.17rem;padding:.35rem 0;font-size:clamp(.71rem,4.2cqi,.85rem)}
+.ringStyles button:hover,.ringPositions button:enabled:hover{border-color:#9d8abf}
+.ringStyles button[aria-pressed=true],.ringPositions button[aria-pressed=true]{background:#373046;color:#e2d6ff;border-color:#ba9aff}
+.ringPositions button[aria-pressed=true]{background:#4b405f}
+.ringStyles .ringIcon{width:min(90%,3.8rem);height:2.85rem}
+.wardTile .ringIcon{width:90%;height:90%}
+.ringEditor .chainForm{gap:1.08rem}
+.ringEditor .chainPalette{margin-top:.58rem;gap:min(3cqi,.72rem)}
+.ringEditor .chainPalette button,.ringEditor .chainCustom{width:min(11cqi,2rem);min-width:0}
+.ringEditor .chainCustom.picked{background-image:none}
+.ringEditor .chainSlider input[type=number]{width:3.72rem}
+@media(max-height:795px) and (min-width:761px){
+ .ringStyles{margin:.82rem 0}
+ .ringStyles .ringIcon{height:2.2rem}
+ .ringEditor .chainForm{gap:.85rem}
+ .ringPositions{margin-top:.5rem}
+}

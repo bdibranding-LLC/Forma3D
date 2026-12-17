@@ -1,0 +1,28 @@
+.wristEditor{container-type:inline-size;min-width:0}
+.wristEditor>.row+.row{margin-top:.85rem}
+.wardEditor .wristEditor .wardTabs{margin:0;width:61%}
+.wristEditor>.row .wardTabs button{min-height:2rem}
+.wristStyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;margin:1.05rem 0 1.28rem}
+.wristStyles button{
+ flex-direction:column;gap:.24rem;padding:.48rem .15rem;
+ background:#24242c;color:#dedeea;border:1px solid #474751;
+ font-size:clamp(.75rem,4.4cqi,.9rem);border-radius:8px
+}
+.wristStyles button:hover{border-color:#9d8abf}
+.wristStyles button[aria-pressed=true]{background:#373046;color:#e2d6ff;border-color:#ba9aff}
+.wristStyles .wristIcon{width:4.35rem;height:3.26rem;max-width:96%}
+.wardTile .wristIcon{width:88%;height:87%}
+.wristEditor .chainForm{gap:1.18rem}
+.wristEditor .chainPalette{margin-top:.58rem;gap:min(3cqi,.72rem)}
+.wristEditor .chainPalette button,.wristEditor .chainCustom{width:min(11cqi,2rem);min-width:0}
+.wristEditor .chainCustom.picked{background-image:none}
+.wristEditor .chainSlider input[type=number]{width:3.72rem}
+.wristActions{padding:.93rem 0 .25rem;border-top:1px solid var(--border)}
+.wristActions button{color:#e3c1c4}
+.wristActions button:hover{color:#ffdcdf}
+@media(max-height:795px) and (min-width:761px){
+ .wristStyles{margin:.8rem 0}
+ .wristStyles .wristIcon{height:2.65rem}
+ .wristEditor .chainForm{gap:.87rem}
+ .wristActions{padding-top:.74rem}
+}

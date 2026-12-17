@@ -1,0 +1,59 @@
+.piercingEditor{min-width:0;container-type:inline-size}
+.piercingEditor .piercingForms{gap:1rem}
+.piercingEditor>.row{margin-bottom:1rem}
+.wardEditor .piercingEditor>.wardTabs{margin:1.05rem 0 1.1rem}
+.wardEditor .piercingEditor .piercingSide{width:61%;margin:0}
+.wardEditor .piercingSide button{min-height:2rem;font-size:.85rem}
+.piercingPair,.piercingCover{font-size:.88rem;color:#c9c6d8;gap:.52rem;line-height:1.3}
+.piercingPair{margin-top:-.26rem}
+.piercingCover{min-height:1.65rem;justify-content:flex-start}
+.piercingCover:hover,.piercingCover[aria-pressed=true]{color:#cbb5ff}
+.piercingCover small{margin:0 0 0 auto;font-size:.8rem}
+.piercingPick{gap:.55rem;font-size:.94rem}
+.piercingPick[aria-pressed=true]{background:#43365d;color:#e5d8ff;border-color:#bb9bff}
+.piercingHelp{margin-top:-.4rem;color:#d4c1ff}
+.piercingStyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.43rem}
+.piercingStyles button{
+ flex-direction:column;padding:.31rem .08rem .4rem;gap:.12rem;
+ background:#24242c;color:#dedeea;border:1px solid #474751;
+ font-size:clamp(.72rem,4.1cqi,.84rem);border-radius:8px
+}
+.piercingStyles button:hover{border-color:#9d8abf}
+.piercingStyles button[aria-pressed=true]{background:#373046;color:#e2d6ff;border-color:#ba9aff}
+.piercingStyles .piercingIcon{width:3.18rem;max-width:100%;height:2.54rem}
+.piercingStyles .piercingUpload{border-style:dashed;background:transparent;color:#c8bedb}
+.piercingUpload svg{height:2.54rem;width:1.35rem}
+.piercingQuick{display:flex;gap:.4rem}
+.piercingQuick button{border:1px solid #474751;flex:1;min-width:0;font-size:.81rem;padding:.42rem .15rem;gap:.35rem}
+.piercingQuick i{width:1rem;height:1rem;border-radius:50%;border:1px solid #ffffff55;background-image:linear-gradient(130deg,#ffffffa0,transparent 55%,#0005)}
+.piercingQuick [aria-pressed=true]{border-color:#ba9aff;background:#373046}
+.piercingEditor .chainPalette{gap:min(3.5cqi,.7rem)}
+.piercingEditor .chainPalette button,.piercingEditor .chainCustom{width:min(11cqi,2.03rem);min-width:0}
+@container (max-width:263px){
+ .piercingStyles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .piercingQuick button{gap:.18rem;font-size:.73rem}
+}
+.wardTile .piercingIcon{width:83%;height:81%}
+.piercingActions{padding:.95rem 0 .25rem;border-top:1px solid var(--border)}
+.piercingActions button:last-child{color:#e3c1c4}
+.piercingActions button:last-child:hover{color:#ffdcdf}
+.piercingEditor small{overflow-wrap:anywhere}
+.piercingEditor .chainSlider input[type=number]{width:3.72rem}
+@media(max-height:795px) and (min-width:761px){
+ .piercingEditor .piercingForms{gap:.8rem}
+ .wardEditor .piercingEditor>.wardTabs{margin:.8rem 0}
+ .piercingStyles button{padding:.3rem .18rem;gap:.12rem}
+ .piercingStyles .piercingIcon,.piercingUpload svg{height:2.12rem}
+}
+@media(max-width:760px){
+ .piercingActive{--preview-height:clamp(240px,38svh,362px)}
+ /* Override render.css's 490px body-frame minimum so the first rows of
+    editing controls sit below (instead of behind) the pinned preview. */
+ .wardrobe.piercingActive .viewport:not(.expanded){position:sticky;top:58px;z-index:3;height:var(--preview-height);min-height:0}
+ .piercingActive .wardEditor{scroll-margin-top:calc(58px + var(--preview-height))}
+ .piercingActive .wardRail{scroll-margin-top:calc(58px + var(--preview-height))}
+}
+@media(max-height:570px) and (max-width:760px){
+ .wardrobe.piercingActive .viewport:not(.expanded){position:relative;top:auto}
+ .piercingActive .wardEditor,.piercingActive .wardRail{scroll-margin-top:58px}
+}

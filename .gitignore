@@ -1,0 +1,56 @@
+# New top-level folders stay private until explicitly reviewed.
+*
+!/**/
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/README.md
+!/GITHUB_CHECKLIST.md
+!/THIRD_PARTY_NOTICES.md
+!/LICENSE*
+!/package.json
+!/package-lock.json
+!/index.html
+!/vite.config.mjs
+!/Launch Forma.cmd
+
+# Only source files inside the code directories. All calibration JSON,
+# compiled libraries, imported meshes, caches and screenshots stay local.
+!/.github/workflows/ci.yml
+!/blender/*.py
+!/server/*.mjs
+!/src/*.js
+!/src/*.jsx
+!/src/*.css
+!/src/mark.svg
+!/src/bdibranding-symbol-offwhite.svg
+!/tests/*.mjs
+!/tests/*.py
+!/tools/*.mjs
+!/tools/*.py
+!/tools/*.cpp
+!/worker/*.py
+!/docs/native-tests.md
+!/examples/Scout.glb
+!/examples/Scout.png
+!/examples/README.md
+
+# Never descend into private or generated folders, even when nested.
+backups/
+data/
+exports/
+dist/
+studio/
+public/
+design/
+node_modules/
+.temp/
+__pycache__/
+*.log
+.env*
+*.blend*
+*.dll
+*.exe
+*.obj
+*.pyd
+*.pyc

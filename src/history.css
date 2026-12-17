@@ -1,0 +1,50 @@
+.editBar,.editLink,.sourceLock,.versionName,.historyTabs,.versionActions,.versionLink,.activeVersion .row small,.historyTitle,.autoRow{display:flex;align-items:center}
+.editBar{gap:.22rem;margin-left:4px}
+.shell>header,header .switcher,header .selectName span{min-width:0}
+header .selectName{max-width:100%}
+header .save,header .editLink{white-space:nowrap}
+.editBar .icon{color:#d6d5df}
+.editBar .icon:disabled{opacity:.33}
+.editLink{font-size:.92rem;gap:.46rem;padding:.53rem .67rem}
+.editLink:hover,.historyTabs button:hover,.autoRow:hover,.versionLink:hover{background:#ffffff0d;color:white}
+.editLink svg{color:#c4b7e6}
+dialog.historySheet{width:min(555px,calc(100% - 28px));max-height:91dvh}
+.historyTitle{gap:.72rem}
+.historyTitle>svg,.versionName svg{color:var(--accent)}
+.activeVersion{padding:1rem;background:#292831;border:1px solid #44414e;border-radius:10px}
+.activeVersion strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.activeVersion .row small{flex:none;margin-top:0;gap:5px}
+.activeVersion .row small svg{color:var(--green)}
+.activeVersion form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;margin:.9rem 0 0}
+.activeVersion form button{height:100%}
+.versionLink{margin:.7rem 0 -.25rem -.35rem;color:#d0baff;font-size:.91rem;padding:5px;gap:.5rem}
+.sourceLock{padding:.8rem .86rem;text-align:left;justify-content:start;gap:.85rem;background:#22302e;border:1px solid #394e49;border-radius:9px;min-width:0}
+.sourceLock:hover{background:#293936}
+.sourceLock svg{color:#88dbb8}
+.sourceLock span{min-width:0;overflow-wrap:anywhere}
+.sourceLock small{color:#b6c7c1;margin-top:1px}
+.sourceLock svg:last-child{margin-left:auto}
+.historyTabs{border-bottom:1px solid var(--border);gap:1.6rem}
+.historyTabs button{border-radius:0;padding:.42rem .2rem .71rem;color:var(--muted);border-bottom:2px solid transparent}
+.historyTabs button[aria-pressed=true]{border-color:var(--accent);color:white}
+.historyTabs span{background:#383441;border-radius:5px;padding:2px 6px;font-size:.76rem}
+.versionList article{padding:1rem 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.versionList article:first-child{padding-top:0}
+.versionList article:last-child{border:0;padding-bottom:0}
+.versionName{gap:.55rem}
+.versionActions{gap:8px;margin-top:.78rem;flex-wrap:wrap}
+.versionActions .subtle{height:2.22rem;font-size:.87rem;padding:0 .72rem}
+.versionActions .icon:last-child{margin-left:auto;color:var(--muted)}
+.versionActions button svg{width:1.15rem}
+.versionNote{font-size:.89rem;color:var(--green)}
+.compareLoading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;background:#16181ec9;font-size:.88rem;padding:.7rem 1.15rem;border-radius:8px}
+.confirmVersion{background:#24242b;border:1px solid #47434d;border-radius:8px;padding:1rem;overflow-wrap:anywhere}
+.confirmVersion p,.confirmVersion .actions{margin-top:.85rem}
+.autoRow{gap:10px;width:100%;padding:.77rem .4rem;text-align:left;border-bottom:1px solid var(--border);font-size:.93rem}
+.autoRow svg{color:var(--muted)}
+@media(max-width:1240px){.editLink span{display:none}.editLink{padding:.56rem}.editBar{margin-left:0}header .selectName span{max-width:18vw}}
+@media(max-width:1030px){header .save,header .separator.second{display:none}}
+@media(max-width:880px){header{gap:.48rem}.editBar{gap:0}header .selectName span{max-width:15vw}.selectName{gap:.4rem}}
+@media(max-width:760px){.editBar .icon,.editBar .editLink{padding:0;width:2.2rem;height:2.25rem}.brand,.separator{display:none}header .selectName span{max-width:calc(100vw - 398px)}}
+@media(max-width:560px){.shell>header{gap:.34rem;padding:0 10px}.shell>header .primary{font-size:0;width:32px;height:32px;gap:0;padding:0}.shell>header .primary svg{width:18px;height:18px}.selectName{padding:.35rem .15rem}.editBar .icon,.editBar .editLink{width:29px}header .selectName span{max-width:calc(100vw - 300px)}.historySheet .modalInner{padding:1rem}.activeVersion form{grid-template-columns:1fr}.activeVersion form button{height:2.65rem}.versionActions .subtle{font-size:.81rem;padding:.38rem}.versionActions{gap:.35rem}.versionActions .icon{width:1.73rem}.shell>header .warning{font-size:.8rem}}
+@media(max-width:359px){.editBar .icon{display:none}header .selectName span{max-width:calc(100vw - 237px)}}

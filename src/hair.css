@@ -1,0 +1,144 @@
+.browseCuts{width:100%;background:#2c283a;border:1px solid #524769;padding:.78rem .87rem;gap:.84rem;justify-content:flex-start;text-align:left;margin-bottom:1.25rem;font-weight:600}
+.browseCuts:hover{background:#373048;border-color:#9b84cf}
+.browseCuts svg{color:#c7aeff}.browseCuts svg:last-child{margin-left:auto}.browseCuts small{margin:0;color:#c6bcdb}
+.stageTools>.hair{margin:0}.stageTools .browseCuts{margin-bottom:0}
+.currentCut{display:flex;align-items:center;justify-content:space-between;gap:.7rem;margin:1rem 0}
+.catalogPortrait{width:min(97cqw,80cqh);aspect-ratio:1;overflow:hidden;border-radius:12px}
+.catalogPortrait img,.cutImage img{width:300%;height:100%;max-width:none;display:block;transform:translateX(-33.333333%)}
+.refCaption,.cutHint{position:absolute;bottom:5.2rem;padding:.34rem .76rem;background:#16161eaa;color:#e3e3ed;border-radius:6px;font-size:.8rem;pointer-events:none}
+body:has(.cutDialog[open]){overflow:hidden}
+.cutDialog{width:min(1430px,96vw);max-width:none;height:min(1000px,94dvh);max-height:none;overflow:hidden;background:#1b1b21}
+.cutFrame{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.cutTitle,.cutActions,.cutPager,.cutSearch,.cutSegment,.cutViewSwitch,.cutTags,.tagChoices{display:flex;align-items:center}
+.cutTitle,.cutActions{gap:.95rem;padding:.88rem 1.35rem}
+.cutTitle{border-bottom:1px solid var(--border)}
+.cutTitle h1{font-size:1.32rem}.cutTitle span,.cutActions span{color:#bdbdc9;font-size:.9rem}.cutActions b{color:#eeeef8;font-weight:550}
+.cutBody{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);min-height:0}
+.cutPreview{display:grid;grid-template-rows:minmax(0,1fr) auto;border-right:1px solid var(--border);min-height:0;min-width:0}
+.liveGroom{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#3e596e,#223343 87%)}
+.cutViewSwitch{position:absolute;top:1rem;padding:.22rem;gap:.14rem;left:1rem}
+.cutViewSwitch button,.cutSegment button,.tagChoices button{height:2rem;gap:.38rem;color:#c3c3cf;padding:0 .82rem;font-size:.87rem;border-radius:5px}
+.cutViewSwitch button[aria-pressed=true],.cutSegment button[aria-pressed=true]{background:#443a5e;color:#e0d3ff}
+.cutViewSwitch button:hover,.cutSegment button:hover,.tagChoices button:hover{background:#ffffff0d;color:#fff}
+.cutRecenter{position:absolute;top:1rem;right:1rem;width:2.5rem;height:2.5rem}
+.cutHint{bottom:1rem}
+.liveGroom:has(.groomPlate){background:#293f51;container-type:size}
+.groomPlate{width:min(100cqw,100cqh);aspect-ratio:1;overflow:hidden}
+.groomPlate img{display:block;width:300%;height:100%;max-width:none}
+.refAngles{position:absolute;bottom:1rem;gap:.12rem;display:flex;padding:.22rem}
+.refAngles button{height:2rem;padding:0 .74rem;border-radius:5px;font-size:.85rem;color:#cbcad6}
+.refAngles button[aria-pressed=true]{background:#443a5e;color:#e0d3ff}
+@media(max-width:690px){.refAngles{bottom:.45rem}.refAngles button{height:1.58rem;font-size:.76rem;padding:0 .55rem}}
+.cutInfo{padding:1.12rem 1.36rem 1.18rem;max-height:25dvh;overflow:auto;background:#1e1f26}
+.cutInfo h2{font-size:1.3rem}.cutTags,.tagChoices{flex-wrap:wrap;gap:.4rem;margin:.72rem 0 .64rem}
+.cutTags span,.tagChoices button{font-size:.8rem;color:#d9d8e8;padding:.21rem .58rem;border-radius:5px;background:#33333f;overflow-wrap:anywhere}
+.cutBrowser,.cutEditor{min-width:0;min-height:0;padding:1.2rem 1.35rem 0}
+.cutBrowser{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+.cutFilters{display:grid;grid-template-columns:minmax(10rem,1fr) auto;gap:.74rem}
+.cutSearch{position:relative}.cutSearch>svg{position:absolute;left:.78rem;width:1.17rem;color:#adadbb}
+.cutSearch input,.cutSelects select,.editGroups select{width:100%;height:2.68rem;padding:.35rem .61rem;min-width:0;background-color:#26262f;border:1px solid #41414d;border-radius:7px;font-size:.9rem;color:#e3e3ee;text-overflow:ellipsis}
+.cutSearch input{padding-left:2.38rem}.cutSegment{background:#25252d;border-radius:7px;padding:3px;border:1px solid #393944}
+.cutSegment button{flex:1;height:100%;padding:0 .86rem}.cutSelects,.editGroups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;grid-column:1/-1}
+.cutSelects select{height:2.35rem;font-size:.85rem;padding-inline:.52rem}
+.cutPager{gap:.7rem;font-size:.83rem;color:var(--muted);margin:.62rem 0 .56rem}
+.cutPager .textButton{font-size:.84rem}.cutPager .icon{width:1.8rem;height:1.8rem}
+.cutGrid{display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(min(8.1rem,24%),1fr));gap:1.05rem .8rem;overflow-y:auto;min-height:0;padding:.2rem .72rem 1.25rem .22rem;margin:0 -.64rem 0 -.22rem;scrollbar-gutter:stable;overscroll-behavior:contain}
+.cutCard{display:flex;flex-direction:column;align-items:stretch;text-align:left;justify-content:flex-start;gap:0;min-width:0;font-size:.88rem}
+.cutImage{position:relative;display:block;overflow:hidden;aspect-ratio:1;border-radius:8px;background:#494f54}
+.cutImage:after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff12}
+.cutCard:hover .cutImage:after{box-shadow:inset 0 0 0 2px #b19edc}
+.cutCard[aria-pressed=true] .cutImage:after{box-shadow:inset 0 0 0 2.5px #c7aeff}
+.cutCard[aria-pressed=true] .cutName{color:#ceb8ff}
+.cutImage i{border-radius:50%;background:#c8afff;position:absolute;right:.5rem;top:.5rem;width:1.45rem;aspect-ratio:1;display:grid;place-items:center;color:#181321}
+.cutImage i svg{stroke-width:3;width:1rem}.cutName{margin-top:.42rem;line-height:1.3;font-weight:550}.cutCard small{font-size:.78rem;margin-top:.13rem}
+.cutNone{grid-column:1/-1;text-align:center;padding:3rem 0;display:grid;justify-items:center;gap:.65rem}.cutNone svg{color:var(--accent);font-size:1.5rem}
+.cutActions{border-top:1px solid var(--border);gap:.7rem}
+.cutActions span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cutEditor{overflow:auto;gap:1rem;padding-bottom:1.6rem}
+.editGroups{grid-template-columns:repeat(3,minmax(0,1fr))}.tagChoices button{height:2.25rem;border:1px solid #3e3e4b}
+.tagChoices button[aria-pressed=true]{border-color:#a588f2;color:#e2d5ff;background:#3e3457}
+@media(max-width:1080px){
+ .cutBody{grid-template-columns:minmax(0,39fr) minmax(0,61fr)}
+ .cutFilters{gap:.65rem;grid-template-columns:1fr}.cutSegment{height:2.5rem}
+ .cutGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.cutSelects{gap:.4rem}
+ .cutBrowser,.cutEditor,.cutInfo{padding:1rem}.cutBrowser{padding-bottom:0}
+}
+@media(max-width:840px){
+ .cutGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .cutSelects{grid-template-columns:repeat(2,minmax(0,1fr))}.cutInfo .row{flex-wrap:wrap}
+ .editGroups{grid-template-columns:1fr 1fr}
+}
+@media(max-width:690px){
+ .cutDialog{width:100vw;height:100dvh;max-height:100dvh;margin:0;border:none;border-radius:0}
+ .cutTitle,.cutActions{padding:.6rem .94rem;gap:.55rem}.cutTitle h1{font-size:1.16rem}
+ .cutBody{grid-template-columns:100%;grid-template-rows:32dvh minmax(0,1fr)}
+ .cutPreview{grid-template-rows:minmax(0,1fr) auto;border-right:none}
+ .cutHint,.cutInfo small,.cutInfo .cutTags{display:none}.cutInfo{padding:.46rem 1rem}
+ .cutInfo h2{font-size:1rem}.cutViewSwitch,.cutRecenter{top:.5rem}.cutViewSwitch{left:.5rem}.cutRecenter{right:.5rem}
+ .cutViewSwitch button{font-size:.78rem;padding:.1rem .45rem;height:1.6rem}.cutViewSwitch svg{display:none}.cutRecenter{width:2.12rem;height:2.12rem}
+ .cutBody.editing{display:block}.editing .cutPreview{display:none}.cutEditor{height:100%;padding-bottom:1.5rem}
+ .cutBrowser{padding:.68rem .83rem 0}.cutFilters{gap:.45rem}.cutSegment{height:2.3rem}
+ .cutSearch input{height:2.36rem}.cutSelects select{height:2.09rem}.cutPager{margin:.29rem 0}
+ .cutGrid{gap:.88rem .6rem}.cutActions .primary,.cutActions .subtle{height:2.48rem}
+ .cutCard small{font-size:.74rem}.cutCard{font-size:.8rem}
+}
+@media(max-height:670px) and (max-width:690px){.cutBody{grid-template-rows:26dvh minmax(0,1fr)}.cutBrowser{overflow:auto;display:block}.cutGrid{overflow:visible}.cutInfo{padding:.2rem .75rem}}
+@media(max-width:410px){.cutTitle span,.cutCard small{display:none}.cutActions span{font-size:.8rem}}
+.currentCut>span{margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.favoriteToggle,.favoritesOnly{display:inline-flex;align-items:center;flex:none;gap:.38rem;padding:.37rem .58rem;color:#d4d3df;border:1px solid #454550;background:#26262f;font-size:.86rem;line-height:1.35;border-radius:7px}
+.favoriteToggle svg,.favoritesOnly svg{width:1.06rem;height:1.06rem}
+.cutActions .favoriteToggle span{font-size:inherit;color:inherit;font-weight:550}
+.cutTile,.pickTile{position:relative;min-width:0}
+.cutTile .cutCard,.pickTile>button:first-child{width:100%;overflow-wrap:anywhere}
+.pickTile .pickPortrait img{width:300%;max-width:none;object-position:center;transform:translateX(-33.333333%)}
+.favoriteToggle.compact{display:grid;place-items:center;width:2rem;height:2rem;padding:0;position:absolute;top:.4rem;left:.4rem;background:#171720d9;border:1px solid #ffffff27;color:white;border-radius:50%}
+.favoriteToggle.compact svg{width:1.12rem;height:1.12rem}
+.favoriteToggle[aria-pressed=true],.hairGrid .favoriteToggle[aria-pressed=true],.favoritesOnly[aria-pressed=true]{color:#ffcf79;background:#392f22;border-color:#856339}
+.favoriteToggle:hover,.favoritesOnly:hover,.hairGrid .favoriteToggle:hover{background:#51402a;border-color:#d3a45e;color:#ffdb99}
+.favoritesOnly{padding:.26rem .5rem;font-size:.83rem}
+.cutPager{flex-wrap:wrap;row-gap:.33rem}
+.cutActions small{font-size:.8rem;margin:0}
+@media(max-width:850px){
+ .cutPager{gap:.4rem}
+ .cutActions .favoriteToggle{width:2.42rem;height:2.42rem;padding:0}
+ .cutActions .favoriteToggle span{display:none}
+}
+@media(max-width:450px){
+ .hairGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .cutActions .primary,.cutActions .subtle{padding-inline:.7rem}
+ .cutActions .primary svg{display:none}
+ .cutActions:has(.warning)>span{display:none}
+}
+@media(max-width:400px), (min-width:691px) and (max-width:760px){
+ .favoritesOnly span{display:none}
+ .favoritesOnly{width:2rem;height:2rem;padding:0}
+ .cutPager{gap:.3rem}
+}
+.beardStyles{margin-top:1.34rem;padding-top:1rem;border-top:1px solid var(--border)}
+.beardHeading{flex-wrap:wrap}
+.beardOption{display:flex;align-items:center;gap:.46rem;width:fit-content;min-height:1.8rem;cursor:pointer;font-size:.89rem;color:#dedee7}
+.beardOption input{width:1rem;height:1rem;accent-color:var(--accent);margin:0;cursor:pointer}
+.beardStyles .hairColor{margin:1rem 0 .4rem}
+.beardWeight{margin-top:.9rem}
+.beardWeight label{margin-right:auto}
+.beardWeight .row{gap:.65rem}
+.beardWeight .textButton{font-size:.82rem}
+.beardStyles .toneHead{gap:.44rem}
+.beardStyles .toneHead strong{font-size:.94rem;white-space:normal;line-height:1.2}
+.beardStyles .toneHead button{flex-shrink:0}
+.beardStyles .toneRow{margin-top:.52rem}
+@media(pointer:coarse){.beardOption{min-height:2.55rem}}
+.beardStyles .lipControl{display:flex;align-items:center;gap:.55rem;margin:.85rem 0 0;cursor:pointer;font-size:.9rem;min-height:1.8rem}
+.lipControl select{margin-left:auto;max-width:65%;padding:.46rem .6rem;background:#24242b;color:inherit;border:1px solid #484752;border-radius:7px}
+.beardGrid{margin-top:.76rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
+.beardTile{position:relative}
+.beardPick{flex-direction:column;gap:.28rem;width:100%;height:100%;padding:.67rem .18rem .52rem;border:1px solid #41414c;background:#23232b;font-size:.8rem;line-height:1.3;color:#dcdae5}
+.beardPick:hover{border-color:#a190c4;background:#2b2935}
+.beardPick[aria-pressed=true]{color:#d9c8ff;border-color:#c5a7ff;box-shadow:inset 0 0 0 1px #c5a7ff;background:#332c46}
+.beardIcon{width:2.42rem;height:2.42rem}
+.beardCheck{position:absolute;right:.36rem;top:.38rem;width:1rem;height:1rem;stroke-width:3}
+.beardStar{position:absolute;top:.14rem;left:.12rem;width:1.8rem;height:1.8rem;color:#aaa8b7;min-width:24px;min-height:24px}
+.beardStar svg{width:1.03rem;height:1.03rem}
+.beardStar[aria-pressed=true]{color:#ffcf79}
+.beardStar:hover{color:#ffdb99;background:#ffcb7522}
+@media(max-width:760px) and (min-width:675px){.beardGrid{grid-template-columns:repeat(6,minmax(0,1fr))}}

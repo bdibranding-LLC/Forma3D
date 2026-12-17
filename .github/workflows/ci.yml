@@ -1,0 +1,27 @@
+name: Portable build and tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Verify a clean checkout after building and testing
+        shell: pwsh
+        run: |
+          $changes = git status --porcelain
+          if ($LASTEXITCODE -or $changes) { throw "Unexpected working tree changes $changes" }

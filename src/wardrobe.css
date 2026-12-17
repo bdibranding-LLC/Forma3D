@@ -1,0 +1,70 @@
+.wardrobeLaunch{justify-content:flex-start;color:#d2beff;border-color:#71618f;background:#2a2537}
+.wardrobeLaunch svg:last-child{margin-left:auto}
+.wardRail{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--border);background:#19191e;padding:var(--pad) .93rem;gap:1rem}
+.wardBack{padding:0 .32rem;color:#ccc5db;align-self:flex-start}
+.wardRail h2{font-size:1.55rem;padding:0 .32rem}
+.wardTabs{display:flex;gap:.24rem;padding:3px;background:#222228;border-radius:8px;border:1px solid #414149}
+.wardTabs button{flex:1;min-width:0;min-height:2.25rem;padding:.15rem .18rem;font-size:.9rem}
+.wardTabs button[aria-pressed=true]{background:#4b405f;color:#e0cdff;box-shadow:inset 0 0 0 1px #a88de5}
+.wardItems{display:flex;flex-direction:column;flex:1;overflow:auto;gap:.35rem;min-height:0;padding:5px;margin:-5px}
+.wardItems>*{flex-shrink:0}
+.wardNewJewelry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin:.05rem 0 .5rem}
+.wardNewJewelry button{font-size:.85rem;padding:0 .12rem;gap:.25rem;height:2.36rem}
+.wardNewJewelry button:first-child:nth-last-child(odd){grid-column:1/-1}
+.wardNewJewelry svg{width:1.1rem;color:#d2beff}
+@media(max-width:310px){.wardNewJewelry svg{display:none}}
+.wardRow,.wardSaved,.wardSearch{display:flex;align-items:center;gap:.15rem;min-width:0}
+.wardSaved{border-bottom:1px solid var(--border);padding:.5rem 0}
+.wardRow{padding:.36rem;border-radius:8px;border:1px solid transparent}
+.wardRow:hover{background:var(--hover)}
+.wardRow.chosen{border-color:#ac90ef;background:#353043}
+.wardRow.child{margin-left:1.52rem}
+.wardLabel{flex:1;min-width:0;gap:.75rem;text-align:left;justify-content:flex-start}
+.wardLabel span,.wardFile{overflow-wrap:anywhere}
+.wardLabel span{font-size:.96rem;font-weight:600}
+.wardLabel small{font-size:.8rem;margin:1px 0 0}
+.wardLabel small:first-letter{text-transform:uppercase}
+.wardRow.chosen .wardLabel{color:#d6c1ff}
+.wardTile{flex:none;display:grid;place-items:center;position:relative;width:2.9rem;height:3.15rem;background:#30313b;border-radius:6px;color:#d4d5df}
+.wardTile svg{width:1.55rem;height:1.55rem}
+.wardTile i{position:absolute;width:.97rem;height:.97rem;border-radius:50%;border:1px solid #cac9de;right:1px;bottom:1px;box-shadow:0 0 0 2px #30313b}
+.wardRow button.icon[aria-pressed=false]{color:#9895a4}
+.wardRail .icon[aria-pressed=true]:has(.lucide-star){color:var(--accent)}
+.wardCreate{margin-top:.85rem}
+.wardFabric,.wardHelp{padding:1.15rem 0;border-bottom:1px solid var(--border);margin-bottom:1rem}
+.wardFabric strong{display:block;margin-bottom:.56rem}
+.wardHelp{padding-top:0;font-size:.91rem}
+.wardEditor .hint{margin-bottom:1rem}
+.wardEditor .wardTabs{margin:1.1rem 0 1.6rem}
+.wardNotice,.wardSearch,.wardImport{display:flex;gap:.45rem;align-items:center}
+.wardNotice{margin:1rem 0;justify-content:space-between;color:#edcf96;font-size:.9rem}
+.wardSearch{margin-bottom:.9rem}
+.wardImport{flex-direction:column;padding-top:1rem;border-top:1px solid var(--border);margin-top:1rem}
+.chainForm{display:grid;gap:1.38rem;min-width:0}
+.chainForm select{width:61%;padding:.52rem .69rem}
+.chainForm .row{min-width:0}
+.chainForm input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:var(--accent)}
+.chainSlider{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.42rem .91rem}
+.chainSlider label{font-weight:550}
+.chainSlider input[type=range]{margin:0;min-width:0;width:100%;grid-row:2;accent-color:var(--accent);cursor:pointer;height:1.3rem}
+.chainSlider>div{display:flex;align-items:center;font-size:.83rem;color:#c9c9d3;border:1px solid #52525e;border-radius:6px;padding-right:.5rem;grid-row:1 / 3;grid-column:2;background:#232329;min-width:4.9rem}
+.chainSlider input[type=number]{appearance:textfield;font-variant-numeric:tabular-nums;border:none;text-align:center;width:3.24rem;font-size:.93rem;font-weight:520;padding:.44rem .25rem}
+.chainSlider input::-webkit-inner-spin-button{appearance:none}
+.chainForm .compact{margin:-.42rem 0 .45rem}
+.wardPendantLink{border-block:1px solid var(--border);border-radius:0;padding:1.08rem 0}
+.wardPendantLink span{margin-left:auto;text-transform:capitalize;color:var(--accent)}
+.chainPalette{display:flex;gap:.7rem;margin-top:.8rem;align-items:center}
+.chainPalette button,.chainCustom{width:min(2.03rem,13%);aspect-ratio:1;border-radius:50%;border:1px solid #ffffff55;display:grid;place-items:center}
+.chainPalette button[aria-pressed=true],.chainPalette .picked,.chainCustom:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.chainCustom{position:relative;overflow:hidden;background:conic-gradient(#955cff,#5baefa,#54cc95,#ffd497,#cf5892,#955cff)}
+.chainCustom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.chainPalette svg{stroke-width:2.5;filter:drop-shadow(0 1px 2px #17171c)}
+.wardEditor .action{padding-top:.65rem}
+.pendantHandle{position:absolute;z-index:1;transform:translate(-50%,-50%);width:1.95rem;height:1.95rem;border-radius:50%;touch-action:none;cursor:move;background:#8868da;color:white;border:1px solid #e4d6ff;box-shadow:0 1px 5px #15102466}
+.pendantHandle[hidden]{display:none}
+.pendantHandle:before{content:"";position:absolute;bottom:100%;height:14px;border-left:2px dotted #e9ddff}
+.pendantHandle svg{width:1.12rem;height:1.12rem;pointer-events:none}
+.pendantHandle:hover{background:#6846ba}
+@media(max-width:1140px) and (min-width:966px){main.wardrobe{grid-template-columns:222px minmax(0,1fr) 302px}.wardRail{padding-inline:.56rem}.wardTile{width:2.35rem;height:2.7rem}.wardTabs button{font-size:.84rem}.wardLabel{gap:.5rem}}
+@media(max-width:965px) and (min-width:761px){main.wardrobe{grid-template-columns:minmax(0,1fr) 305px;grid-template-rows:minmax(0,1fr) minmax(0,2fr)}.wardrobe .viewport{grid-area:1/1/3/2}.wardRail{gap:.55rem;padding:.66rem 1rem;border-bottom:1px solid var(--border)}.wardRail h2{display:none}.wardRail>.outline{min-height:2rem}.wardrobe .wardRow{padding:.12rem}.wardrobe .wardTile{height:2.4rem}}
+@media(max-width:760px){.wardrobe .viewport{order:-1;height:clamp(295px,46svh,420px)}.wardRail{gap:.86rem;display:grid;grid-template-columns:1fr auto}.wardRail h2{display:none}.wardRail .wardTabs,.wardItems{grid-column:1/-1}.wardItems{max-height:15rem}.wardRail>.outline{grid-area:1/2;font-size:.9rem}.wardRow{padding:.21rem}.wardTile{height:2.4rem}.wardEditor .scroll{padding:1rem}.wardEditor .wardTabs{margin-bottom:1rem}}
