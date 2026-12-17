@@ -39,7 +39,7 @@
 
 ## 4. Test a fresh local clone before pushing
 
-- [ ] Clone the local commit into an unrelated directory with no shared asset folders. Run the following from that clone.
+- [x] Clone the local commit into an unrelated directory with no shared asset folders. Run the following from that clone.
 
   ```powershell
   npm ci
@@ -48,8 +48,8 @@
   npm start
   ```
 
-- [ ] Check that [health](http://127.0.0.1:47831/api/health) returns `ok: true`. Open [the editor](http://127.0.0.1:47831/), import the sample GLB or OBJ, edit it, save, restart, and verify the project reopens.
-- [ ] In a second PowerShell window at the clone root, run the Blender 5.2 import check. Reserve `--brandon` for local testing with the template installed.
+- [x] Check that [health](http://127.0.0.1:47831/api/health) returns `ok: true`. Open [the editor](http://127.0.0.1:47831/), import the sample GLB or OBJ, edit it, save, restart, and verify the project reopens.
+- [x] In a second PowerShell window at the clone root, run the Blender 5.2 import check. Reserve `--brandon` for local testing with the template installed.
 
   ```powershell
   $blender = $env:FORMA_BLENDER
@@ -57,7 +57,13 @@
   & $blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python worker/smoke.py --
   ```
 
-- [ ] Export the sample from the editor as a new `.blend`, reopen it in Blender, and render a PNG. Check that `git status --short` still returns no changes.
+- [x] Export the sample from the editor as a new `.blend`, reopen it in Blender, and render a PNG. Check that `git status --short` still returns no changes.
+
+### Verification record · 17 December 2026
+
+The isolated clone of `b99fb1f` passed installation, build, all 144 portable tests, startup and the Blender import check. The browser test used a separate loopback port to avoid the studio workspace. All four optional asset flags were off. Scout retained an 18° Y rotation after restarting. Project settings showed the approved logo and company credit on desktop and mobile.
+
+Blender 5.2 reopened the exported scene with 59 meshes and loaded the 809 × 960 preview. Git reported no changes in the clone. The build reported bundle size and Lucide directive warnings. Headless Edge logged WebGL warnings, and the sandbox blocked Blender's optional thumbnail cache. These warnings did not prevent the verified operations.
 
 ## 5. Publish and verify
 
