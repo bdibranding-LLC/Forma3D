@@ -2,15 +2,21 @@
 
 **20 December 2026 · Local release candidate · Publication on hold**
 
-The portable editor builds without the private studio library or tracking models. The first GitHub repository will be **private**. The product name is **Forma3D**. No GitHub remote, upload or push has been authorized.
+The approved destination is **`bdibranding/Forma3D`**, with **private** visibility. The portable editor builds without the private studio library or tracking models. Repository creation, attaching a remote and pushing remain on hold.
 
 ## Before publication
 
-- [x] Choose private visibility and set the author email for new commits in this checkout. The two earlier commits retain the previous email.
-- [ ] Confirm the GitHub owner and repository name. The editor and installer use **Forma3D**. The health API keeps its existing identifier for compatibility.
-- [ ] Confirm that the original author and committer details may travel with the full history before uploading it to GitHub. Review them with `git log --format="%h %an <%ae> %cn <%ce>"`.
+- [x] Confirm the owner, repository name and private visibility. Account access and name availability remain unverified until GitHub setup.
+- [x] Standardize author and committer addresses on `main` to `brandon@bdibranding.com`. Restored a local backup and verified identical file trees for all five original commits. New commits use the same address. Use this branch for publication. Older local bundles retain the original identities.
 - [ ] With permission to contact the npm registry, run `npm audit` from a disposable clean clone and review the results. The current lockfile has only been checked offline. The earlier advisory result predates the new dependencies.
+- [ ] Repeat the checks below on the exact commit selected for publication. Recheck the staged diff, all commits on `main` and the final source archive for private paths and credentials.
 - [ ] Give explicit approval for the first push once the local checks below are green.
+
+### Recommended before wider distribution
+
+- [ ] Add authentication to the local editor API and test it with the browser and MCP bridge. The optional HTTP MCP endpoint already checks its own bearer token.
+- [ ] On upgrades, remove obsolete application bundles left by earlier installers. Test preservation of edited files, projects and custom storage.
+- [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, room groups and door pivot.
 
 ## Completed locally
 
@@ -24,6 +30,13 @@ The portable editor builds without the private studio library or tracking models
 - [x] Included the upstream [MediaPipe license](docs/mediapipe/LICENSE.txt) and [notice](docs/mediapipe/NOTICE.txt) verbatim. Fixed local links and documented the three Blender checks and optional three-clip test in [native tests](docs/native-tests.md).
 
 ### Source, privacy and build review
+
+- [x] Restricted [Git tracking](.gitignore) to reviewed source directories, documentation and sample files. The release check rejects ignored files even when force-added, as well as links and unresolved index entries. [Regression tests](tests/release-privacy.test.mjs) exercise both allowed and private paths.
+- [x] Reviewed `src/brandonWalkRig.js` and `worker/brandon_walk.py`. They contain rig names, fitting code and parameters. The scan, template and animation files are separate local inputs.
+
+### Earlier build checks
+
+The second PC confirmed the installed build `e5c61c5`, matching installer and sample checksums, and migration to separate storage. The same source tree is now `e97ac6a` after the email change. This installer predates the new room door and prop label changes. The local portable suite passed 359 tests and the studio suite passed 469, each with one platform-specific skip.
 
 - [x] Reviewed 431 indexed paths, including 170 changed files. Checked the staged diff, sizes, private paths, prior history and common credential patterns. No matches for the secret or developer-specific path patterns checked. No private folders appeared in either earlier commit.
 - [x] Added [a local release check](tools/check_release.mjs) and wired it into [Windows CI](.github/workflows/ci.yml). It checks indexed paths, repository documentation links, portable build contents and bundled notices. Review the diff and media metadata separately.
@@ -67,6 +80,6 @@ Record the tested commit ID and results locally. The original studio build copie
 
 ## GitHub steps after explicit approval
 
-- [ ] Connect only the approved repository and push the reviewed branch and history.
+- [ ] Verify the owner and private visibility of `bdibranding/Forma3D`. Connect only that repository and push the reviewed `main` branch. Leave backup bundles and internal refs local.
 - [ ] Verify GitHub Actions, rendered documentation, notices, sample downloads and relative links.
 - [ ] Clone from GitHub and repeat the quick start before tagging a release.

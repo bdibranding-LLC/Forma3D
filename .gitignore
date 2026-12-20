@@ -1,9 +1,11 @@
-# New top-level folders stay private until explicitly reviewed.
+# Private by default. Open only reviewed directories and flat source patterns.
+# New folders, local settings, game projects and generated outputs stay local.
 *
-!/**/
 !/.gitignore
 !/.gitattributes
 !/.github/
+!/.github/workflows/
+!/.github/workflows/ci.yml
 !/README.md
 !/GITHUB_CHECKLIST.md
 !/THIRD_PARTY_NOTICES.md
@@ -17,32 +19,64 @@
 
 # Only source files inside the code directories. All calibration JSON,
 # compiled libraries, imported meshes, caches and screenshots stay local.
-!/.github/workflows/ci.yml
+!/blender/
 !/blender/*.py
+!/server/
 !/server/*.mjs
+!/src/
 !/src/*.js
 !/src/*.jsx
 !/src/*.css
 !/src/mark.svg
 !/src/bdibranding-symbol-offwhite.svg
+!/tests/
 !/tests/*.mjs
 !/tests/*.py
+!/tools/
 !/tools/*.mjs
 !/tools/windows-start.txt
 !/tools/installer.nsi
 !/tools/*.py
 !/tools/*.cpp
+!/worker/
 !/worker/*.py
+!/docs/
 !/docs/native-tests.md
 !/docs/settings.md
 !/docs/mcp.md
+!/docs/mediapipe/
 !/docs/mediapipe/LICENSE.txt
 !/docs/mediapipe/NOTICE.txt
+!/examples/
 !/examples/Scout.glb
 !/examples/Scout.png
 !/examples/README.md
 
-# Never descend into private or generated folders, even when nested.
+# Also exclude overrides and credentials with a source extension.
+/blender/.*
+/server/.*
+/src/.*
+/tests/.*
+/tools/.*
+/worker/.*
+*.local.*
+*.private.*
+*.bak.*
+*.backup.*
+*.generated.*
+secrets.*
+secret.*
+credentials.*
+*.credentials.*
+*.secrets.*
+api-key.*
+api-keys.*
+token.*
+tokens.*
+password.*
+passwords.*
+
+# Defense in depth if a directory or file type is allowed in the future.
 /Form3D-Transfer/
 /Forma3D-Transfer/
 backups/
@@ -54,10 +88,26 @@ public/
 design/
 node_modules/
 .temp/
+tmp/
+coverage/
+.cache/
+.vs/
+.vscode/
+.idea/
 __pycache__/
 *.log
 .env*
+.npmrc
 *.blend*
+*.uasset
+*.umap
+*.uproject
+*.fbx
+*.zip
+*.bundle
+*.pem
+*.pfx
+*.key
 *.dll
 *.exe
 *.obj

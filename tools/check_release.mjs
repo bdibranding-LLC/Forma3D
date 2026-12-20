@@ -4,7 +4,17 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync,readdirSync} from 'node:fs'
 import {join,posix} from 'node:path'
 
-const tracked=new Set(execFileSync('git',['ls-files','--cached','-z'],{encoding:'utf8'}).split('\0').filter(Boolean))
+const list=(...args)=>execFileSync('git',['ls-files','-z',...args],{encoding:'utf8'}).split('\0').filter(Boolean)
+// Consult the repository rules even for previously tracked or force-added
+// files. A developer's global Git excludes must not affect the release.
+const ignored=list('--cached','--ignored','--exclude-from=.gitignore')
+if(ignored.length)throw Error('Ignored files in Git: '+ignored.join(', '))
+const tracked=new Set()
+for(const entry of list('--stage')){
+ const path=entry.slice(entry.indexOf('\t')+1)
+ if(!/^100(?:644|755) [a-f0-9]+ 0\t/.test(entry))throw Error('Expected a regular, resolved file: '+path)
+ tracked.add(path)
+}
 const blocked=[]
 const allowedMedia=new Set(['src/mark.svg','src/bdibranding-symbol-offwhite.svg','examples/Scout.glb','examples/Scout.png'])
 for(const path of tracked){
