@@ -45,6 +45,70 @@ test('room dimensions are exact, the openings are real, and the planks form one 
   }
 })
 
+test('door leaf and hardware swing inwards on one jamb without blocking the open doorway',()=>{
+  assert(!createEnvironment({door:true}).getObjectByName('Door'))
+  assert(!createEnvironment({door:false,doorLeaf:true}).getObjectByName('Door'))
+  for(const [width,depth,height] of [[3,3,2.4],[6,5,3],[16,16,6]]){
+    const recipe={width,depth,height,door:true,doorLeaf:true}
+    const doorZ=depth/2-.38*(depth-.15)
+    const hinge=new Vector3(-width/2+.15+.041,0,doorZ+.487)
+    for(const [doorAngle,angle] of [[-10,0],[3,3],[45,45],[100,90]]){
+      const room=createEnvironment({...recipe,doorAngle})
+      const door=room.getObjectByName('Door')
+      assert.equal(door.parent.name,'Side wall')
+      assert.deepEqual(door.children.map(child=>child.name),['Door leaf','Door hardware'])
+      close(door.getWorldPosition(new Vector3()).distanceTo(hinge),0)
+      close(door.rotation.y,-angle*Math.PI/180)
+      const box=new Box3().setFromObject(room,true)
+      close(box.max.x-box.min.x,width)
+      close(box.max.z-box.min.z,depth)
+      // The trailing latch corner comes closest to the jamb at about 3°.
+      // Anything inside the wall depth must fit within the clear opening.
+      const point=new Vector3()
+      for(const part of door.children){
+        const positions=part.geometry.attributes.position
+        for(let i=0;i<positions.count;i++){
+          point.fromBufferAttribute(positions,i).applyMatrix4(part.matrixWorld)
+          if(point.x<-width/2+.15+.036)assert(Math.abs(point.z-doorZ)<.487)
+        }
+      }
+      const across=cast(room,0,1,doorZ,-1,0,0)
+      if(angle===0){
+        assert.equal(across[0].object.name,'Door leaf')
+        // Both handles project beyond the panel faces and face outwards.
+        for(const [x,dx] of [[0,-1],[-width/2-1,1]]){
+          const handle=cast(room,x,1.01,doorZ-.35,dx,0,0)[0]
+          assert.equal(handle.object.name,'Door hardware')
+          close(handle.point.x,-width/2+.15+.014-dx*.092)
+        }
+      }
+      if(angle===90){
+        assert.equal(across.length,0)
+        const along=cast(room,hinge.x+.48,1,doorZ,0,0,1)
+        assert.equal(along[0].object.name,'Door leaf')
+        assert.equal(cast(room,hinge.x+.48,1,doorZ)[0].object.userData.ground,true)
+      }
+    }
+  }
+})
+
+test('room and terrain meshes identify their roles independently of their materials',()=>{
+  const roles={
+    Foundation:'Floor','Oak planks':'Floor',Plaster:'Walls',Millwork:'Walls','Window glass':'Window',
+    'Door leaf':'Door','Door hardware':'Door',Meadow:'Ground','Soil strata':'Ground',
+    Bark:'Trees',Firs:'Trees',Granite:'Rocks','Meadow grasses':'Grass'
+  }
+  const seen=new Set()
+  for(const recipe of [{doorLeaf:true},{kind:'terrain'}]){
+    createEnvironment(recipe).traverse(node=>{
+      if(!node.isMesh)return
+      seen.add(node.name)
+      assert.equal(node.userData.role,roles[node.name])
+    })
+  }
+  assert.deepEqual(seen,new Set(Object.keys(roles)))
+})
+
 test('a seed reproduces the terrain, while trees, rocks and tint can change independently',()=>{
   const settings={kind:'terrain',seed:358}
   const land=createEnvironment(settings), copy=createEnvironment(settings)
@@ -79,7 +143,7 @@ test('terrain stays within its footprint and leaves a level center even at high 
 })
 
 test('extreme settings produce finite unit normals and a bounded set of indexed meshes',()=>{
-  for(const params of [{width:16,depth:16,height:6},
+  for(const params of [{width:16,depth:16,height:6,doorLeaf:true,doorAngle:90},
     {kind:'terrain',width:80,depth:80,relief:8,trees:120,seed:9999},
     {kind:'terrain',width:10,depth:10,relief:8,trees:120,seed:1}]){
     let count=0, triangles=0, floors=0

@@ -13,6 +13,11 @@ export const environmentPresets=[
 export function validEnvironment(settings){
  if(!settings||!Object.hasOwn(environmentDefaults,settings.kind))return false
  const expected=normalizeEnvironment(settings)
+ // Existing room projects and their scene snapshots predate the hinged door.
+ if(settings.kind==='room'&&!Object.hasOwn(settings,'doorLeaf')&&!Object.hasOwn(settings,'doorAngle')){
+  delete expected.doorLeaf
+  delete expected.doorAngle
+ }
  return Object.keys(settings).length===Object.keys(expected).length&&
   Object.entries(expected).every(([key,value])=>settings[key]===value)
 }

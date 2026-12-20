@@ -13,7 +13,7 @@ import './environment.css'
 
 const SceneCanvas=lazy(()=>import('./SceneCanvas.jsx'))
 const presets=environmentPresets.map(({name,settings})=>({name,mode:'environment',files:[],environment:settings}))
-const ranges={width:'Width',depth:'Depth',height:'Height',relief:'Hill height',trees:'Trees',seed:'Seed'}
+const ranges={width:'Width',depth:'Depth',height:'Height',relief:'Hill height',trees:'Trees',seed:'Seed',doorAngle:'Opening angle'}
 const finishes={wallColor:'Walls',floorColor:'Floor',trimColor:'Trim',groundColor:'Ground',treeColor:'Foliage'}
 const views=['Overview','Front','Profile','Back','Top']
 const label=view=>view==='Top'?'Top view':view
@@ -45,7 +45,7 @@ function Dimension({t,settings,field,change}){
  const [min,max]=environmentRanges[settings.kind][field]
  const [draft,set]=useState(null)
  const value=settings[field],title=t(ranges[field])
- const integer=field==='trees'||field==='seed'
+ const integer=field==='trees'||field==='seed'||field==='doorAngle'
  function commit(){
   if(draft!==null&&draft!==''&&Number.isFinite(Number(draft)))change({[field]:Number(draft)})
   set(null)
@@ -55,7 +55,7 @@ function Dimension({t,settings,field,change}){
    <span><input type="number" id={'env-'+field} min={min} max={max} step={integer?1:.1} value={draft??value}
     onChange={e=>set(e.target.value)} onBlur={commit}
     onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape')set(null)}}/>
-    {!integer&&'m'}
+    {field==='doorAngle'?'°':!integer&&'m'}
     {field==='seed'&&<button className="icon" title={t('New seed')} aria-label={t('New seed')}
      onClick={()=>change({seed:(value+Math.floor(Math.random()*9998))%9999+1})}><Dices/></button>}
    </span>
@@ -100,6 +100,12 @@ function EnvironmentInspector({t,p,settings,update,open,apply,notify,preferences
      <label className="row envToggle" key={field}>{t(title)}
       <input type="checkbox" checked={settings[field]} onChange={e=>change({[field]:e.target.checked})}/>
      </label>)}
+    {room&&settings.door&&<>
+     <label className="row envToggle">{t('Hinged door')}
+      <input type="checkbox" checked={settings.doorLeaf} onChange={e=>change({doorLeaf:e.target.checked})}/>
+     </label>
+     {settings.doorLeaf&&<Dimension field="doorAngle" {...{t,settings,change}}/>}
+    </>}
    </section>
    <section>
     <h2>{t('Colors')}</h2>
@@ -124,7 +130,7 @@ export default function EnvironmentWorkspace({p,drawer,open,update,notify,render
  const [view,setView]=useState('Overview'),[resetKey,reset]=useState(0),[problem,report]=useState('')
  const cameraReader=useRef(null),bindCamera=useCallback(read=>{cameraReader.current=read},[])
  const preview=useMemo(()=>environmentPreview(p),[p])
- const settings=p.environment,lighting=lightingFor(p)
+ const settings=normalizeEnvironment(p.environment),lighting=lightingFor(p)
  function apply(environment){
   update({environment:{...environment}})
   setView('Overview');reset(v=>v+1)

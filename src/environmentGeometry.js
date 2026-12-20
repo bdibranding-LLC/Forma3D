@@ -37,7 +37,7 @@ class Surface {
     this.quad(c,b,f,g,tint)
     if (!openTop) this.quad(e,h,g,f,tint)
   }
-  finish(parent, ground=false) {
+  finish(parent, role, ground=false) {
     if (!this.indices.length) return
     const geometry = new BufferGeometry()
     geometry.setAttribute('position',new Float32BufferAttribute(this.points,3))
@@ -47,6 +47,7 @@ class Surface {
     const material = new MeshStandardMaterial({name:this.name,vertexColors:true,roughness:.83,...this.material})
     const mesh = new Mesh(geometry,material)
     mesh.name = this.name
+    mesh.userData.role = role
     mesh.castShadow = !material.transparent
     mesh.receiveShadow = true
     if (ground) mesh.userData.ground = true
@@ -72,7 +73,7 @@ function parquet(room, {width,depth,floorColor}) {
   const rand = random(397)
   const w = width/2, d = depth/2
   base.box(-w,w,-.16,0,-d,d,tone(wood,.45),true)
-  base.finish(room)
+  base.finish(room,'Floor')
   // The seams and the wood share one continuous walking surface at y=0.
   const rows = Math.round(depth/.18)
   for (let row=0; row<rows; row++) {
@@ -94,12 +95,70 @@ function parquet(room, {width,depth,floorColor}) {
       start = stop
     }
   }
-  boards.finish(room,true)
+  boards.finish(room,'Floor',true)
+}
+
+const jamb = .038, casing = .036
+
+// The origin is the hinge pin at floor height. Keep a 5 mm reveal around
+// the jambs so the far corner clears the frame through the whole swing.
+function hingedDoor(wall,left,right,height,angle,paint) {
+  const width = right-left, gap = .005, back = -gap-.044
+  const door = new Group()
+  door.name = 'Door'
+  door.userData.role = 'Door'
+  door.userData.openingDegrees = angle
+  door.position.set(left,0,casing+gap)
+  door.rotation.y = -angle*Math.PI/180
+  wall.add(door)
+  const leaf = new Surface('Door leaf',{roughness:.58})
+  const hardware = new Surface('Door hardware',{metalness:.55,roughness:.34})
+  const bronze = new Color('#B48748')
+  leaf.box(gap,width-gap,.012,height-gap,back,-gap,paint)
+  for (const side of [1,-1]) {
+    // The two faces have matching raised panels with bevelled edges.
+    const face = (x,y,z) => [side>0?x:width-x,y,side>0?-gap+z:back-z]
+    for (const [a,b] of [[.11,width/2-.054],[width/2+.054,width-.11]]) {
+      for (const [low,high] of [[.17,.86],[.98,height-.12]]) {
+        const frame = (i,z) => [face(a+i,low+i,z),face(b-i,low+i,z),
+          face(b-i,high-i,z),face(a+i,high-i,z)]
+        const outer=frame(0,0), edge=frame(.012,.012), inner=frame(.03,.003)
+        for (let i=0;i<4;i++) {
+          const j=(i+1)%4
+          leaf.quad(outer[i],outer[j],edge[j],edge[i],paint)
+          leaf.quad(edge[i],edge[j],inner[j],inner[i],tone(paint,.89))
+        }
+        leaf.quad(...inner,tone(paint,.95))
+      }
+    }
+    // Backplate, spindle and lever, with the grip pointing toward the hinge.
+    const x=width-.073
+    function fitting(x0,x1,y0,y1,z0,z1) {
+      if (side>0) hardware.box(x0,x1,y0,y1,z0-gap,z1-gap,bronze)
+      else hardware.box(x0,x1,y0,y1,back-z1,back-z0,bronze)
+    }
+    fitting(x-.025,x+.025,.918,1.075,0,.008)
+    fitting(x-.012,x+.012,.998,1.022,.008,.052)
+    fitting(x-.13,x+.012,.998,1.022,.052,.07)
+  }
+  for (const y of [.22,1.02,height-.25]) {
+    const lo=ring(10,0,0,y,0,gap), hi=ring(10,0,0,y+.1,0,gap)
+    for (let i=0;i<lo.length;i++) {
+      const j=(i+1)%lo.length
+      hardware.quad(lo[i],lo[j],hi[j],hi[i],bronze)
+      hardware.triangle(lo[j],lo[i],[0,y,0],bronze)
+      hardware.triangle(hi[i],hi[j],[0,y+.1,0],bronze)
+    }
+    hardware.box(0,.032,y+.01,y+.09,-gap,-.002,bronze)
+  }
+  leaf.finish(door,'Door')
+  hardware.finish(door,'Door')
 }
 
 const thickness = .15
 function buildWall(parent, p, side) {
   const wall = new Group()
+  wall.userData.role = 'Walls'
   const w = p.width/2, d = p.depth/2, h = p.height
   const width = (side ? p.depth : p.width)-thickness
   const start = side ? 0 : -thickness
@@ -134,12 +193,13 @@ function buildWall(parent, p, side) {
     if (bottom) block(left,right,0,bottom)
     // Deep reveals, casings, lintel and a stepped cap.
     for (const x of [left,right]) {
-      trim.box(x-.038,x+.038,bottom,top-.028,-thickness+.005,.036,ivory)
+      trim.box(x-jamb,x+jamb,bottom,top-.028,-thickness+.005,casing,ivory)
       const edge = x===left ? x-.065 : x+.065
       trim.box(edge-.027,edge+.027,bottom,top-.028,0,.026,ivory)
     }
     trim.box(left-.092,right+.092,top-.028,top+.075,-thickness+.005,.04,ivory)
     trim.box(left-.12,right+.12,top+.075,top+.102,-.02,.058,ivory)
+    if (side && p.doorLeaf) hingedDoor(wall,left+jamb,right-jamb,top-.028,p.doorAngle,ivory)
     if (!side) {
       trim.box(left-.14,right+.14,bottom-.04,bottom+.017,-thickness+.005,.116,ivory)
       trim.box(left-.085,right+.085,bottom-.102,bottom-.04,0,.045,ivory)
@@ -159,7 +219,7 @@ function buildWall(parent, p, side) {
       })
       glass.quad([left,bottom,-.065],[right,bottom,-.065],[right,top,-.065],[left,top,-.065],
         new Color('#ABC8CC'),new Color('#E0F3FF'))
-      glass.finish(wall)
+      glass.finish(wall,'Window')
     }
   }
   function band(a,b,y0,y1,projection,color) {
@@ -185,8 +245,8 @@ function buildWall(parent, p, side) {
   band(0,width,h-.12,h-.066,.036,ivory)
   band(0,width,h-.066,h-.039,.064,ivory)
   band(0,width,h-.039,h,.088,ivory)
-  plaster.finish(wall)
-  trim.finish(wall)
+  plaster.finish(wall,'Walls')
+  trim.finish(wall,'Walls')
 }
 
 const clamp = x => Math.max(0,Math.min(1,x))
@@ -238,7 +298,7 @@ function hills(root, p) {
       }
     }
   }
-  land.finish(root,true)
+  land.finish(root,'Ground',true)
   const border=[]
   for (let k=0;k<nz;k++) border.push(grid[at(0,k)])
   for (let k=0;k<nx;k++) border.push(grid[at(k,nz)])
@@ -256,7 +316,7 @@ function hills(root, p) {
   }
   const w=width/2, d=depth/2
   soil.quad([-w,base,-d],[w,base,-d],[w,base,d],[-w,base,d],dark)
-  soil.finish(root)
+  soil.finish(root,'Ground')
   // Sample the actual two triangles per cell, so even a small trunk on
   // a steep slope touches the mesh between grid vertices.
   return (x,z) => {
@@ -323,8 +383,8 @@ function forest(root,p,height) {
       }
     }
   }
-  wood.finish(root)
-  leaves.finish(root)
+  wood.finish(root,'Trees')
+  leaves.finish(root,'Trees')
 }
 
 function details(root,p,height) {
@@ -370,8 +430,8 @@ function details(root,p,height) {
       }
     }
   }
-  stone.finish(root)
-  tufts.finish(root)
+  stone.finish(root,'Rocks')
+  tufts.finish(root,'Grass')
 }
 
 function buildTerrain(root,p) {

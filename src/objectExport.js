@@ -9,6 +9,28 @@ export {objectExportInfo}
 const yaw={'+Z':0,'+X':Math.PI/2,'-Z':Math.PI,'-X':-Math.PI/2}
 const duration=6
 
+function propLabels(info,files){
+ const meshes=new Set(info.parts.map(part=>part.name.toLowerCase()))
+ const materials=new Set(),ids=files.map(file=>file.key.slice(0,8))
+ // Accept short display labels including Blender's numeric suffix. Discard
+ // paths, URLs, arbitrary metadata and generated file IDs in their entirety.
+ function safe(value){
+  if(typeof value!=='string'||!/^[\p{L}\p{N}\p{M}_ -]{1,80}(?:\.\d{1,4})?$/u.test(value))return
+  const lower=value.toLowerCase()
+  if(/[\p{L}\p{N}]/u.test(value)&&!ids.some(id=>lower.includes(id)))return value
+ }
+ return {
+  mesh(source,parser,fallback){
+   // GLTFLoader strips separators from node names. Check the original label
+   // before sanitizing it and never use arbitrary extras as a name.
+   const ref=parser?.associations.get(source)
+   const name=parser?(parser.json.nodes?.[ref?.nodes]?.name||parser.json.meshes?.[ref?.meshes]?.name):source.name
+   return uniqueName(safe(name)||fallback,meshes)
+  },
+  material(name){return uniqueName(safe(name)||'Material',materials)}
+ }
+}
+
 // Export the evaluated geometry with the pivot at the mesh's local origin.
 function bakedMesh(source,transform){
  const geometry=source.geometry.clone()
@@ -61,20 +83,16 @@ function instanceGroup(source,group,scale){
  return root
 }
 
-function buildPart(group,part,info,used){
+function buildPart(group,part,info,labels,parser){
  group.updateMatrixWorld(true)
  // Invert just the pivot's rigid transform so scale, stretch, pivot offset
  // and every nested source transform end up in each part's vertex data.
  const basis=new Matrix4().compose(group.position,group.quaternion,new Vector3(1,1,1)).invert()
  basis.premultiply(new Matrix4().makeScale(info.scale,info.scale,info.scale))
- const meshes=[]
+ const meshes=[],sources=[]
  group.traverseVisible(node=>{
   if(!node.isMesh)return
-  for(const material of [node.material].flat()){
-   material.userData={}
-   material.name=''
-   for(const value of Object.values(material))if(value?.isTexture)value.name=''
-  }
+  sources.push(node)
   if(node.isInstancedMesh)meshes.push(instanceGroup(node,group,info.scale))
   else meshes.push(bakedMesh(node,new Matrix4().multiplyMatrices(basis,node.matrixWorld)))
  })
@@ -84,7 +102,9 @@ function buildPart(group,part,info,used){
  root.userData.forma3d={version:1,...part}
  let index=0
  root.traverse(node=>{
-  if(node!==root&&node.isMesh)node.name=uniqueName(part.name+'_'+(++index),used)
+  if(node===root||!node.isMesh)return
+  node.name=labels.mesh(sources[index],parser,part.name+'_'+(index+1))
+  index++
  })
  const turn=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw[info.front])
  root.position.copy(group.position).multiplyScalar(info.scale).applyQuaternion(turn)
@@ -106,7 +126,7 @@ function spinTrack(root,spin,fps){
 
 export async function exportObjectGLB(project,options={},models){
  const info=objectExportInfo(project,options),files=included(project)
- const used=new Set(info.parts.map(part=>part.name.toLowerCase()))
+ const labels=propLabels(info,files)
  const scope=activeScope,signal=options.signal??new AbortController().signal
  const check=()=>{
   signal.throwIfAborted()
@@ -119,20 +139,26 @@ export async function exportObjectGLB(project,options={},models){
  try{
   for(const [i,part] of info.parts.entries()){
    check()
-   const file=files[i],group=await loadModel(file.key,signal)
+   let parser
+   const file=files[i],group=await loadModel(file.key,signal,undefined,undefined,value=>{parser=value})
    const entry={group}
    loaded.push(entry)
    check()
    entry.preview=createObjectPreview(group)
    entry.preview.update(file)
-   const root=buildPart(group,part,info,used)
+   const root=buildPart(group,part,info,labels,parser)
    scene.add(root)
    if(part.spin)tracks.push(spinTrack(root,part.spin,info.fps))
   }
   const clip=new AnimationClip('Rotation loop',duration,tracks)
   clip.userData.forma3d={version:1,loop:true,duration,fps:info.fps}
   const exporter=new GLTFExporter().register(()=>({
-   writeMesh(mesh,def){def.name=mesh.name}
+   writeMesh(mesh,def){def.name=mesh.name},
+   writeMaterialAsync(material,def){
+    delete def.extras
+    def.name=labels.material(material.name)
+   },
+   writeTexture(texture,def){delete def.name}
   }))
   const bytes=await exporter.parseAsync(scene,{binary:true,animations:tracks.length?[clip]:[]})
   check()

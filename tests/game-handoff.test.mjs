@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdir,mkdtemp,readdir,readFile,writeFile,rm,rename} from 'node:fs/promises'
 import {join,dirname,basename} from 'node:path'
-import {createApp} from '../server/app.mjs'
+import {createApp,checkAsset} from '../server/app.mjs'
+import {environmentGLB} from '../src/environmentExport.js'
 import {createSaveQueue} from '../src/saveQueue.js'
 import {gameAssets} from '../src/gameProfiles.js'
 import {saveHandoff,describeAsset} from '../server/gameHandoff.mjs'
@@ -152,6 +153,41 @@ test('game asset choices never include hidden takes, private templates or their 
  assert.deepEqual(gameAssets({source:'import',files:[{...asset,walkCycle:true,rigSource:'brandon'}]}),[])
 })
 
+test('environment role indices identify the exported groups, hinge and optional scenery',async t=>{
+ if(!globalThis.FileReader){
+  globalThis.FileReader=class{
+   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.()}
+  }
+  t.after(()=>{delete globalThis.FileReader})
+ }
+ for(const [recipe,expected] of [
+  [{doorLeaf:true,doorAngle:45},['Floor','Walls','Door','Window']],
+  [{doorLeaf:true,door:false,window:false},['Floor','Walls']],
+  [{kind:'terrain'},['Ground','Trees','Rocks','Grass']],
+  [{kind:'terrain',trees:0,rocks:false},['Ground','Grass']]
+ ]){
+  const doc=checkAsset('glb',Buffer.from(await environmentGLB(recipe)))
+  doc.nodes.push({name:'Private',extras:{role:'Private',notes:'PRIVATE_NOTE'}})
+  const {environment}=describeAsset(doc,{kind:'environment'},{},preferenceDefaults)
+  const {roles,door}=environment
+  assert.deepEqual(Object.keys(roles),expected)
+  for(const role of expected){
+   const node=doc.nodes[roles[role]]
+   assert.equal(node.name,role)
+   assert.equal(node.extras.role,role)
+  }
+  if(expected.includes('Door')){
+   assert.deepEqual(door,{openingDegrees:45,axis:'-Y'})
+   const hinge=doc.nodes[roles.Door]
+   assert.deepEqual(hinge.children.map(i=>doc.nodes[i].name),['Door leaf','Door hardware'])
+   assert.ok(hinge.translation[0]>0)
+   const angle=2*Math.atan2(hinge.rotation[1],hinge.rotation[3])
+   assert.ok(Math.abs(angle+Math.PI/4)<1e-6)
+  }else assert.equal(door,undefined)
+  assert.doesNotMatch(JSON.stringify(environment),/private/i)
+ }
+})
+
 test('a take labels the actual skeleton, timing, coverage and face set without forwarding scene notes',()=>{
  const bones=['Root','Hips','Spine','Chest','Neck','Head',...['Left','Right'].flatMap(prefix=>
   ['Shoulder','UpperArm','LowerArm','Hand','UpperLeg','LowerLeg','Foot','Toes'].map(x=>prefix+x))]
@@ -164,6 +200,11 @@ test('a take labels the actual skeleton, timing, coverage and face set without f
  assert.deepEqual(meta.rig.faceSets,['arkit-subset'])
  assert.deepEqual(meta.animation.coverage,{face:24,Left:null})
  assert.equal(meta.animation.fps,24)
+ assert.equal(meta.animation.resampled,false)
+ const walk=describeAsset(gltf,{kind:'walk',body:item.motion.original.files[0]}, {},
+  {...preferenceDefaults,gameProfile:'aio'})
+ assert.equal(walk.animation.fps,60)
+ assert.equal(walk.animation.resampled,false)
  assert.doesNotMatch(JSON.stringify(meta),/private|secret|unrelated/)
  item.motion.original.files[0].generatedBy='other'
  assert.equal(describeAsset(gltf,item,{},preferenceDefaults).rig.id,null)

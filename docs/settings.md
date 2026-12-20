@@ -48,12 +48,16 @@ Choose an existing **Studio handoff folder** on a local drive, or leave it blank
 
 | Selection | Contents |
 | --- | --- |
-| Object | Visible parts, each named, with edits to transforms, material, stretch and pivot. Optional rotation tracks contain one six-second turn. Enable repeat in the target application if needed. |
-| Environment | One self-contained room or terrain GLB at its original size. |
+| Object | Visible parts with edited transforms, materials, stretch and pivots. Short mesh and material labels are preserved when possible. Missing or unsuitable names receive unique labels. Optional rotation tracks contain one six-second turn. Enable repeat in the target application if needed. |
+| Environment | One room or terrain GLB at its original size. Groups identify the floor and walls or the ground and vegetation. An optional hinged door keeps its hardware, pivot and angle. |
 | Local walk | The original skinned walking body, including its walk animation. |
 | Scene | Choose a single visible walk or captured video take. The body keeps its own animation, bone names, facial shapes and timing. Scene placements and other attachments stay in the scene. |
 
-Private template characters and Brandon-rig derivatives are excluded from this handoff. A static assembled character can still use **Blender scene**. Source imports can have embedded textures or author information. Inspect a GLB before sharing it.
+Private template characters and Brandon-rig derivatives are excluded from this handoff. A static assembled character can still use **Blender scene**. Review labels, embedded textures and author information before sharing a GLB.
+
+For a room, turn on **Openings → Doorway → Hinged door** and set **Opening angle**. In the exported GLB the `Door` node rotates at the hinge in its parent's local coordinates. The handle and panels follow it. This is a static pose ready to animate in the target editor. The sidecar's `environment.roles` maps available names (`Floor`, `Walls`, `Window`, `Door`, `Ground`, `Trees`, `Rocks`, `Grass`) to zero-based glTF node indices. When present, `environment.door` gives the opening in degrees around the local −Y axis. A doorway without a leaf has no door node.
+
+For a walk or take, `animation.resampled` is false. The handoff preserves the original animation and its timing. A 60 fps local walk stays at 60 fps even with a 30 fps prop spin setting.
 
 The `.forma.json` file uses schema `forma3d/handoff/1`. It records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The 22-bone local skeleton is `forma-humanoid/1`. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
 

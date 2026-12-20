@@ -56,7 +56,9 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
     <p>{s('Combine visible parts in one GLB with their materials, size and pivots.','Combina las piezas visibles en un GLB con sus materiales, tamaños y pivotes.')}</p>
     <small>{options.scale}× · {options.front} {s('front','frente')} · {options.includeSpin?options.fps+' FPS · '+s('loops enabled','bucles activados'):s('static','estático')}</small>
    </>}
-   {item.kind==='environment'&&<p>{s('Export the environment at its authored size in metres.','Exporta el entorno con el tamaño original en metros.')}</p>}
+   {item.kind==='environment'&&<p>{project.environment?.kind==='terrain'
+    ?s('Export terrain in metres with separate groups for ground, trees, rocks and grass.','Exporta el terreno en metros con grupos separados para suelo, árboles, rocas y hierba.')
+    :s('Export the room in metres with named floor and wall groups. A hinged door keeps its pivot and opening angle.','Exporta la sala en metros con grupos para el suelo y las paredes. Las puertas abatibles conservan el pivote y el ángulo de apertura.')}</p>}
    {item.body&&<p>{s('Save only this animated body, with its original skeleton, timing and facial shapes. Scene placement and separate attachments stay here.','Guarda solo este cuerpo animado, con su esqueleto, tiempos y formas faciales. Se excluyen la ubicación y los accesorios independientes.')}</p>}
    {settings&&<div className="gameDestination"><small>{s('Studio handoff folder','Carpeta de entrega a Studio')}</small><code>{settings.paths.handoff}</code></div>}
    <button className="primary full" onClick={save} disabled={!settings||busy}>{busy?<LoaderCircle className="spin"/>:<Gamepad2/>}

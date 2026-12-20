@@ -56,7 +56,7 @@ Review the previews and provider before confirming. Forma3D sends the selected p
 ## Create an environment
 
 1. Choose **New project → Environment mode** and pick **Room** or **Terrain**. These environments are generated locally from editable measurements and colors. They work offline without API keys.
-2. Pick a preset, then adjust the dimensions in metres. For rooms, change the window, doorway, wall, trim and floor finishes. For terrain, adjust hill height, trees, rocks and colors. **New seed** gives a different layout with the same settings. The center stays clear for characters.
+2. Pick a preset, then adjust the dimensions in metres. For a room, leave **Doorway** on to keep the opening, then enable **Hinged door** to add a door. **Opening angle** goes from 0° closed to 90° open. Existing rooms keep their original openings. For terrain, adjust hill height, trees, rocks and colors. **New seed** gives a different layout with the same settings. The center stays clear for characters.
 3. Use **Add to scene** to place the environment with your assets. The first environment and first character both start at the origin. Additional environments start beside the existing ones. Drag props onto terrain or use **Snap to ground** after moving them. This places the bottom of the model at the surface height below its origin.
 4. **Download GLB** saves the geometry and materials in one file. **Export** also supports an editable Blender file, a PNG render and a workflow ZIP. The workspace stores the settings, so changing a slider does not create new mesh files.
 
@@ -146,7 +146,9 @@ Run `npm test` for the portable Node suite. Use `npm run test:full` only on a ma
 
 The local build copies `public/` into `dist/` and bundles installed tracking models. Build distributable files only from a clean source checkout without those local files.
 
-Run `node tools/check_release.mjs` to check indexed file names and local documentation links. In a clean checkout, run `node tools/check_release.mjs --build` after building to check the output and bundled notices too. Review the actual diff and sample metadata before publishing.
+Git ignores new folders by default. When adding a source directory, review its contents and explicitly allow the directory and required file types in [.gitignore](.gitignore). Keep credentials, private libraries, tracking models, game projects, exports and build packages local.
+
+Run `node tools/check_release.mjs` to check indexed paths against the repository rules, reject links and check local documentation links. In a clean checkout, run `node tools/check_release.mjs --build` after building to check the output and bundled notices too. Review the actual diff and sample metadata before publishing.
 
 ## License and credits
 

@@ -51,6 +51,25 @@ test('environment slider drags coalesce into one undo without folding distinct a
  assert.equal(environmentPreview(p).instances[0].project,p)
 })
 
+test('pre-door rooms work in scenes and new hinges round-trip with strict settings',()=>{
+ const old=environmentProject('Existing room')
+ delete old.environment.doorLeaf
+ delete old.environment.doorAngle
+ assert(validEnvironment(old.environment))
+ assert(!createEnvironment(old.environment).getObjectByName('Door'))
+ const scene=sceneProject('Rooms')
+ Object.assign(scene,addInstance(scene,old))
+ const next=environmentProject('Hinged door')
+ Object.assign(next.environment,{doorLeaf:true,doorAngle:35})
+ Object.assign(scene,addInstance(scene,next))
+ const built=buildSceneJob(buildSceneInput(scene),'unused',{})
+ assert.deepEqual(built.instances.map(i=>i.project.environment),[old.environment,next.environment])
+ for(const patch of [{doorLeaf:true},{doorAngle:45},{doorLeaf:true,doorAngle:-1},
+  {doorLeaf:true,doorAngle:91},{doorLeaf:true,doorAngle:22.5},{doorLeaf:1,doorAngle:10},{other:1}]){
+  assert.equal(validEnvironment({...old.environment,...patch}),false)
+ }
+})
+
 test('standalone and mixed exports only accept bounded recipes and check server capabilities',async()=>{
  const p=environmentProject('Grove','terrain')
  const input=buildSceneInput(p)

@@ -233,7 +233,7 @@ export function disposeModel(root) {
   }
 }
 
-export async function loadModel(key, signal, pose, lip='previous') {
+export async function loadModel(key, signal, pose, lip='previous', onParser) {
   const relaxedLips=lip!=='previous',matched=lip==='matched'
   if (isHair(key)) {
     const response = await fetch('/hair/models/' + key.slice(5) + '.hair', { signal })
@@ -264,6 +264,7 @@ export async function loadModel(key, signal, pose, lip='previous') {
     if (key === STUDIO || key === ORIGINAL) await verifyHead(bytes,key === ORIGINAL?'original':pose,relaxedLips,matched)
     signal.throwIfAborted()
     const model = await new GLTFLoader(manager).parseAsync(bytes, '')
+    onParser?.(model.parser)
     root = model.scene
     root.animations = model.animations
     if (key === STUDIO) {

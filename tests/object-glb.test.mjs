@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import * as T from 'three'
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js'
 import {describeAsset} from '../server/gameHandoff.mjs'
@@ -111,6 +113,60 @@ test('static export keeps multi-mesh parts together and suppresses spin',async()
  assert.equal(new Set(json.meshes.map(m=>m.name)).size,2)
  assert.equal(animations.length,0)
  assert.equal(json.scenes[0].extras.forma3d.parts[0].spin,null)
+})
+
+function glbModels(bytes){
+ return {
+  async loadModel(key,signal,pose,lip,onParser){
+   const model=await new GLTFLoader().parseAsync(bytes,'')
+   onParser?.(model.parser)
+   return new T.Group().add(model.scene)
+  },
+  disposeModel(){}
+ }
+}
+
+test('Scout exports distinct named parts and its eight shared materials',async()=>{
+ const bytes=Uint8Array.from(await readFile('examples/Scout.glb')).buffer
+ const project=object(prop('Scout.glb',{size:[1.5,1,1],spin:'y',color:'#dddcba'}))
+ const {json}=await open(await exportObjectGLB(project,{profile:'aio'},glbModels(bytes)))
+ const names=json.meshes.map(mesh=>mesh.name)
+ assert.equal(names.length,59)
+ assert.equal(new Set(names.map(name=>name.toLowerCase())).size,59)
+ for(const name of ['Backpack','Visor_rim','Charge','Charge_2','Arm','Arm_2']){
+  assert.equal(json.nodes.find(n=>n.name===name)?.mesh,names.indexOf(name))
+ }
+ assert.deepEqual(json.materials.map(m=>m.name).sort(),
+  ['Alloy','Display','Enamel','Gasket','Graphite','Light','Porcelain','Tangerine'])
+ assert.equal(json.nodes.filter(node=>node.name==='Scout').length,1)
+ assert.equal(json.animations.length,1)
+})
+
+test('unsafe source names, extras and asset IDs never become exported mesh or material labels',async()=>{
+ const file=prop('Car.glb')
+ const scene=new T.Scene()
+ const labels=['Car','car','private/SECRET','D:\\SECRET\\file','Wheel?key=SECRET',file.key.slice(0,8),'']
+ for(const label of labels){
+  const mesh=fixture().getObjectByProperty('isMesh',true)
+  mesh.name=mesh.material.name=label
+  mesh.userData.name='SECRET'
+  scene.add(mesh)
+ }
+ // Give the unnamed final node a path as its mesh name. The loader silently
+ // removes path separators, so the original glTF labels must be checked.
+ const bytes=await new GLTFExporter().register(()=>({
+  writeMesh(mesh,def){if(!mesh.name)def.name='folder/SECRET'}
+ })).parseAsync(scene,{binary:true})
+ const {json}=await open(await exportObjectGLB(object(file),{},glbModels(bytes)))
+ assert.doesNotMatch(JSON.stringify(json),/SECRET/)
+ assert.ok(!JSON.stringify(json).includes(file.key.slice(0,8)))
+ for(const list of [json.meshes,json.materials]){
+  const names=list.map(item=>item.name.toLowerCase())
+  assert.equal(new Set(names).size,labels.length)
+  assert.ok(names.every(Boolean))
+ }
+ assert.deepEqual(json.meshes.slice(0,2).map(m=>m.name),['Car_2','car_3'])
+ assert.deepEqual(json.materials.slice(0,2).map(m=>m.name),['Car','car_2'])
 })
 
 test('mirrored geometry keeps front faces and the Blender profile defaults to 24 fps',async()=>{

@@ -42,8 +42,22 @@ function animationInfo(doc,item,prop,rig){
  if(motion&&[12,24].includes(motion.fps))fps=motion.fps
  if(item.kind==='walk'&&rig?.id)fps=60
  return {fps,duration:Number.isFinite(motion?.duration)?motion.duration:Math.round(end*1e6)/1e6,loop:item.kind!=='take',
+  ...(item.body?{resampled:false}:{}),
   rootMotion:prop||motion||rig?.id?false:null,
   ...(motion?{samples,coverage}:{})}
+}
+
+function environmentInfo(doc){
+ // Refer to the actual nodes by glTF index. Never copy arbitrary extras
+ // or project notes into the handoff.
+ const roles={}
+ for(const role of ['Floor','Walls','Door','Window','Ground','Trees','Rocks','Grass']){
+  const index=doc.nodes.findIndex(n=>n?.name===role&&n.extras?.role===role)
+  if(index!==-1)roles[role]=index
+ }
+ const angle=doc.nodes[roles.Door]?.extras?.openingDegrees
+ const door=Number.isInteger(angle)&&angle>=0&&angle<=90?{openingDegrees:angle,axis:'-Y'}:null
+ return {roles,...(door?{door}:{})}
 }
 
 export function describeAsset(doc,item,project,preferences){
@@ -57,7 +71,8 @@ export function describeAsset(doc,item,project,preferences){
  const rig=item.body?rigInfo(doc,item):null
  const front=prop?.front??(item.body&&!rig?.id?null:'+Z')
  return {kind:item.kind,profile,profileVersion:1,units:'m',up:'+Y',front,
-  scale:prop?.scale??1,rig,animation:animationInfo(doc,item,prop,rig),...(prop?{parts:prop.parts}:{})}
+  scale:prop?.scale??1,rig,animation:animationInfo(doc,item,prop,rig),...(prop?{parts:prop.parts}:{}),
+  ...(item.kind==='environment'?{environment:environmentInfo(doc)}:{})}
 }
 
 export async function saveHandoff({query,bytes,settings,state,checkAsset}){
