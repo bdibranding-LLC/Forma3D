@@ -1,6 +1,6 @@
-# Form3D
+# Forma3D
 
-Form3D is a local 3D editor for creating characters and objects, arranging them in shared scenes, comparing variations, and exporting editable Blender files. The Windows launcher and the editor currently use the name **Forma**.
+Forma3D is a local 3D editor for creating characters and objects, arranging them in shared scenes, comparing variations, and exporting editable Blender files.
 
 ## Run from source
 
@@ -12,7 +12,7 @@ npm run build
 npm start
 ```
 
-Open [the editor](http://127.0.0.1:47831/). Leave the terminal open until you finish. After building once, you can also double-click **Launch Forma.cmd** on Windows. The launcher needs `dist/index.html` and uses the default port. If you set `FORMA_PORT`, start with `npm start` and open the address printed in the terminal.
+Open [the editor](http://127.0.0.1:47831/). Leave the terminal open until you finish. After building once, you can also double-click **Launch Forma3D.cmd** on Windows. The launcher needs `dist/index.html` and uses the default port. If you set `FORMA_PORT`, start with `npm start` and open the address printed in the terminal.
 
 The server listens on this computer only. The editor uses WebGL. Blender 5.2 is optional until you export a scene or render a still. If Blender is installed elsewhere, set `$env:FORMA_BLENDER` to the full path of `blender.exe` before starting the server.
 
@@ -22,7 +22,7 @@ For a first offline project, [try Scout](#try-the-included-character) or create 
 
 ## Work on a second PC
 
-Keep a separate checkout on each PC's local disk. On the second PC, install Git and Node.js 24. From a local parent folder, run `git clone -b main "<repository or bundle path>" Form3D`, then `cd Form3D` and follow [Run from source](#run-from-source). The first dependency install needs registry access or a populated npm cache. Set the Git author name and email in each checkout before committing.
+Keep a separate checkout on each PC's local disk. On the second PC, install Git and Node.js 24. From a local parent folder, run `git clone -b main "<repository or bundle path>" Forma3D`, then `cd Forma3D` and follow [Run from source](#run-from-source). The first dependency install needs registry access or a populated npm cache. Set the Git author name and email in each checkout before committing.
 
 A Git bundle is a snapshot with commit history and author details. For ongoing work with a shared repository, run `git pull --ff-only` before editing and push reviewed commits to that repository before switching PCs. Rebuild after pulling changes. Projects, local assets, generated exports, settings and keys stay on the computer that created them. Configure Blender and storage independently on each PC.
 
@@ -45,9 +45,9 @@ Use the download icon next to the filename for the original model. **Export → 
 
 Choose **Multiple views** in the object, head or body generator. Supply a front photo and one to three more angles of the same subject. Keep the pose, framing and lighting consistent. Use a full-length A-pose for bodies.
 
-Select several files together to fill empty slots in order, or choose **Front**, **Left**, **Back** and **Right** individually. For a front and back pair, leave both side slots empty. Drag thumbnails or use **Move or swap** to correct the order. You can also pick reference photos already saved in the project. The input limit is 20 MB per file. Forma resizes large images to a maximum of 2,048 pixels on the longest side and may ask for a smaller image if the encoded PNG exceeds the request limit.
+Select several files together to fill empty slots in order, or choose **Front**, **Left**, **Back** and **Right** individually. For a front and back pair, leave both side slots empty. Drag thumbnails or use **Move or swap** to correct the order. You can also pick reference photos already saved in the project. The input limit is 20 MB per file. Forma3D resizes large images to a maximum of 2,048 pixels on the longest side and may ask for a smaller image if the encoded PNG exceeds the request limit.
 
-Review the previews and provider before confirming. Forma sends the selected photos for one paid generation. Changing a photo, angle or provider clears the confirmation. **Recent tasks** shows the number of views and lets you resume a task. If a submission was interrupted, check your provider’s dashboard before submitting again.
+Review the previews and provider before confirming. Forma3D sends the selected photos for one paid generation. Changing a photo, angle or provider clears the confirmation. **Recent tasks** shows the number of views and lets you resume a task. If a submission was interrupted, check your provider’s dashboard before submitting again.
 
 ## Create an environment
 
@@ -62,9 +62,9 @@ Review the previews and provider before confirming. Forma sends the selected pho
 2. **Asset library** lists usable characters, objects and environments from the current workspace. Generated models appear once you add them to a project. Click an asset for automatic spacing or drag it onto the floor. Expand an object with several visible parts to use just one. **Import asset** creates a reusable project from a GLB or OBJ and places it in the scene.
 3. Select a model in the viewport or the scene list. Use **Move**, **Rotate** and **Scale**, or type exact values in the inspector. Position uses metres with Y up. **Snap to floor** places the lowest point on the grid. Double-click a list entry to focus it. Drag an empty area to orbit, scroll to zoom and use **Recenter scene** to frame everything.
 4. **Duplicate** (Ctrl+D) creates another independent copy. **Remove** (Delete) affects just that placement. Use **Open source** to edit the original, then return through the project menu. **Refresh copy** applies those changes to one placement while retaining its transform. Other copies keep their saved appearance. Undo, redo and named versions work per scene.
-5. Use **Lighting** and **Render** to save a PNG from the current camera, or **Export → Save Blender copy** for an editable scene. Only visible items are rendered or exported to Blender. **Workflow package** saves the layout and imported files, including hidden placements. Local studio assets stay in Forma.
+5. Use **Lighting** and **Render** to save a PNG from the current camera, or **Export → Save Blender copy** for an editable scene. Only visible items are rendered or exported to Blender. **Workflow package** saves the layout and imported files, including hidden placements. Local studio assets stay in Forma3D.
 
-Scenes hold up to 32 placements. Blender supports up to 100 visible imported parts and a combined four studio characters or standalone library hairstyles. Studio characters use the selected display pose. Use **Play** to preview Forma walks and object rotation loops. PNGs use the starting pose. Studio characters can take hundreds of megabytes each in Blender. Choose an export folder with enough free space in **Settings**.
+Scenes hold up to 32 placements. Blender supports up to 100 visible imported parts and a combined four studio characters or standalone library hairstyles. Studio characters use the selected display pose. Use **Play** to preview Forma3D walks and object rotation loops. PNGs use the starting pose. Studio characters can take hundreds of megabytes each in Blender. Choose an export folder with enough free space in **Settings**.
 
 ### Animate a character from a video
 
@@ -77,36 +77,36 @@ Use your own video. For a talking close-up, turn off **Body movement** and **Fin
 3. Play, pause or drag the timeline. With the slider focused, use the left and right arrow keys to step by one sample. Each character can have a different take. They start together, and shorter takes hold their last pose until the longest visible take loops.
 4. Choose **Animated GLB** to download the character and motion, or **Export → Save Blender copy** to keep the scene placements and animated rigs. **Replace animation** changes one take. **Remove animation** restores that copy's original appearance and enables **Refresh copy**. The library project stays unchanged.
 
-When capturing facial expressions or speech, the whole take uses 24 samples per second. Other takes use 12. **Face close-up** in the camera menu frames the selected Forma character. The tracking percentages show how often the feature was visible. **Not seen** means no usable detections for that part. **No rig** means the character lacks compatible controls for the detected motion.
+When capturing facial expressions or speech, the whole take uses 24 samples per second. Other takes use 12. **Face close-up** in the camera menu frames the selected Forma3D character. The tracking percentages show how often the feature was visible. **Not seen** means no usable detections for that part. **No rig** means the character lacks compatible controls for the detected motion.
 
 **Audio assist** uses sound energy, voicing and consonant cues alongside the visible lip gap and shape. Keep one speaker in view. Turn audio assist off for a soundtrack that doesn't match the speaker. Silent clips, files over 128 MiB or five minutes, and unsupported audio formats use visual timing. The tracker needs a visible face even with audio.
 
-Use the timeline speaker button to hear the original sound on audio-assisted takes while the scene is open. Sound starts muted. Reloading or leaving the scene releases the source. The video, audio and detected points stay out of saved projects and exports. Forma saves the animated GLB, timing and tracking coverage. Processing runs locally without an API key or Blender.
+Use the timeline speaker button to hear the original sound on audio-assisted takes while the scene is open. Sound starts muted. Reloading or leaving the scene releases the source. The video, audio and detected points stay out of saved projects and exports. Forma3D saves the animated GLB, timing and tracking coverage. Processing runs locally without an API key or Blender.
 
 If a detailed character skips frames during playback, try **Settings → Graphics → Viewport quality → Performance** and turn off **Shadows**. You can also pause and step through the lip movements with the arrow keys. Viewport quality does not affect the captured animation or the exported keys.
 
-Use a locally generated Forma body, a Forma or Brandon walk, the Studio character, or a self-contained humanoid GLB with a compatible skeleton (including common Mixamo names). For imports, choose **Character** and use one visible **Body**. Static photo-generated models need a rig first. Separate imported pieces return when you remove the take. Studio hair and joint bends are approximated for the portable rig.
+Use a locally generated Forma3D body, a Forma3D or Brandon walk, the Studio character, or a self-contained humanoid GLB with a compatible skeleton (including common Mixamo names). For imports, choose **Character** and use one visible **Body**. Static photo-generated models need a rig first. Separate imported pieces return when you remove the take. Studio hair and joint bends are approximated for the portable rig.
 
-Forma bodies and Studio characters have 44 facial controls and an automatic correction that opens the mouth lining. The lips can press, roll, round and shift independently of the jaw. Tongue lift, lowering, extension and lateral motion use separate shape keys. The tracker estimates these movements from visible mouth colors, opening and closing, and available speech cues. It cannot reliably recover tongue positions hidden by teeth or lips. When editing the exported shape keys by hand, keep `lipAperture` at zero with closed lips and raise it to one as the lips part.
+Forma3D bodies and Studio characters have 44 facial controls and an automatic correction that opens the mouth lining. The lips can press, roll, round and shift independently of the jaw. Tongue lift, lowering, extension and lateral motion use separate shape keys. The tracker estimates these movements from visible mouth colors, opening and closing, and available speech cues. It cannot reliably recover tongue positions hidden by teeth or lips. When editing the exported shape keys by hand, keep `lipAperture` at zero with closed lips and raise it to one as the lips part.
 
 New captures measure eyelid and lip spacing in the video and damp small movements when the face is distant. Existing animated copies keep their original motion. To use the updated expressions, choose **Replace animation** and select the source clip again.
 
-Forma binds three joints per digit on both hands. Imported characters use their own named facial blendshapes (such as `jawOpen`, `eyeBlinkLeft`, `tongueUp`, `tongueDown`, `tongueOut`, `tongueLeft` and `tongueRight`) and finger joints (such as `LeftHandIndex1` through `LeftHandIndex3`). Rigs without jaw controls can use matching speech poses such as `viseme_aa`, `viseme_PP` and `viseme_SS`. With body movement off, a GLB with named facial shapes can play a facial performance without a body skeleton.
+Forma3D binds three joints per digit on both hands. Imported characters use their own named facial blendshapes (such as `jawOpen`, `eyeBlinkLeft`, `tongueUp`, `tongueDown`, `tongueOut`, `tongueLeft` and `tongueRight`) and finger joints (such as `LeftHandIndex1` through `LeftHandIndex3`). Rigs without jaw controls can use matching speech poses such as `viseme_aa`, `viseme_PP` and `viseme_SS`. With body movement off, a GLB with named facial shapes can play a facial performance without a body skeleton.
 
 Keep the face and fingers large enough to see, with the hands clear of the face. Mirrored footage can swap sides. Occlusions, very quick blinks, extreme mouth shapes and deep bends can cause missed movement or visible seams. Finger tracking transfers curls and spread relative to the palm. Wrist rotation, airborne jumps and travel across the floor are outside this capture mode.
 
 ## Create a body
 
-From **Body & outfit**, click **Create body locally**. Drag the preview to rotate it. Set height, build, shoulder width, skin tone and shirt color, then click **Add to character**. Forma builds a clothed adult in an A-pose and saves a static GLB with its measurements. This works offline without a photo, key, Blender installation or credits. Generating again hides the previous body and keeps it in the project. Starting from the Brandon template creates a separate character.
+From **Body & outfit**, click **Create body locally**. Drag the preview to rotate it. Set height, build, shoulder width, skin tone and shirt color, then click **Add to character**. Forma3D builds a clothed adult in an A-pose and saves a static GLB with its measurements. This works offline without a photo, key, Blender installation or credits. Generating again hides the previous body and keeps it in the project. Starting from the Brandon template creates a separate character.
 
 For optional image generation, open **Settings → API keys** and add your Meshy or Tripo3D key. You can also set `MESHY_API_KEY` or `TRIPO_API_KEY` before starting the server. Turn off **Local-only mode**, save changes and test the key. Under **Head sculpt** or **Body & outfit**, choose **Generate head from image** or **Generate body from image**. Review the image and provider before confirming the upload and credit charge. Return to **Recent tasks** to resume an existing job or add its GLB to the character.
 
 ### Rig a local body
 
-Choose **Rig and walk** under **Body & outfit** or **Rig & physics**. Forma opens a separate character in **Motion**. Drag the preview to rotate, pause or scrub the timeline, or download the animated GLB. The original body and other project parts stay where they are.
+Choose **Rig and walk** under **Body & outfit** or **Rig & physics**. Forma3D opens a separate character in **Motion**. Drag the preview to rotate, pause or scrub the timeline, or download the animated GLB. The original body and other project parts stay where they are.
 
-- **Brandon · BodyRig** requires the local studio template and Blender 5.2. It fits the saved body to a copy of Brandon’s armature and selects `walk_forward_in_place`. The full, editable Blender file is saved to the export folder during rigging. Its 46 original actions remain available. The separate **Sole contact** action on **Forma | Height and floor** is specific to this walk. Clear that parent action before switching moves. The editor uses a baked GLB with only the weighted joints. Exporting that GLB again gives the playback skeleton.
-- **Forma · 22 bones** builds a 1.1-second walk cycle in the browser without Blender or studio assets.
+- **Brandon · BodyRig** requires the local studio template and Blender 5.2. It fits the saved body to a copy of Brandon’s armature and selects `walk_forward_in_place`. The full, editable Blender file is saved to the export folder during rigging. Its 46 original actions remain available. The separate **Sole contact** action on **Forma3D | Height and floor** is specific to this walk. Clear that parent action before switching moves. The editor uses a baked GLB with only the weighted joints. Exporting that GLB again gives the playback skeleton.
+- **Forma3D · 22 bones** builds a 1.1-second walk cycle in the browser without Blender or studio assets.
 
 Both walk presets use the generated body’s proportions and clothing. To capture facial expressions or individual finger motion, place the walking character in a scene and use **Video to animation**.
 
@@ -130,11 +130,11 @@ To start over, choose **New project → Character mode**. Use **Project settings
 - Keep backups private. The installation's `data/` folder can also contain settings and saved Windows credentials. Local-only mode blocks online generation and key checks. It leaves permissions for [connected apps](docs/mcp.md) under **Settings → Privacy → Local app access**. Even a read-only client can access previews and model links. Keep HTTP bridge tokens and terminal captures private.
 - Blender scenes and PNGs go to `exports/` by default. A workflow ZIP includes attached files, including hidden variants. Review it before sharing.
 - This checkout works without the private studio template, motion clips, reference images, fitting data or hair library. Controls for unavailable assets stay hidden. If a saved character needs missing assets, switch to a blank character or restore the original local pack and rebuild.
-- Use trusted inputs. Imported meshes remain separate objects. The walk tool only rigs bodies made by Forma’s local generator. Cloth simulation requires other tools.
+- Use trusted inputs. Imported meshes remain separate objects. The walk tool only rigs bodies made by Forma3D’s local generator. Cloth simulation requires other tools.
 
 ## Connect other apps
 
-The optional [Model Context Protocol server](docs/mcp.md) lets local apps browse the asset library, read scene layouts, list characters, search hairstyles and check exports. With writes enabled, trusted apps can also [create scenes and place assets](docs/mcp.md#assemble-a-scene), create variants, edit settings and start Blender jobs. Start Forma as usual, then run `node server/mcp.mjs --config` in this folder to print a read-only client configuration.
+The optional [Model Context Protocol server](docs/mcp.md) lets local apps browse the asset library, read scene layouts, list characters, search hairstyles and check exports. With writes enabled, trusted apps can also [create scenes and place assets](docs/mcp.md#assemble-a-scene), create variants, edit settings and start Blender jobs. Start Forma3D as usual, then run `node server/mcp.mjs --config` in this folder to print a read-only client configuration.
 
 ## Development
 
@@ -146,6 +146,6 @@ Run `node tools/check_release.mjs` to check indexed file names and local documen
 
 ## License and credits
 
-Design and development by **bdibranding LLC**. The original Form3D code, documentation and [Scout sample](examples/README.md#scout) are available under the [MIT License](LICENSE). Copyright © 2026 bdibranding LLC.
+Design and development by **bdibranding LLC**. The original Forma3D code, documentation and [Scout sample](examples/README.md#scout) are available under the [MIT License](LICENSE). Copyright © 2026 bdibranding LLC.
 
 The [bdibranding symbol](src/bdibranding-symbol-offwhite.svg) is excluded from the MIT license. © bdibranding LLC. All rights reserved. Third-party software, fonts and optional models retain their own terms. See [third-party notices](THIRD_PARTY_NOTICES.md).

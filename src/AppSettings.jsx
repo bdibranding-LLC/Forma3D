@@ -109,7 +109,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
     if(!devices.some(([id])=>id===p.device))devices.push([p.device,savedGPU||p.device.split(':')[0]+' · '+s('Saved GPU','GPU guardada')])
     const known=p.blenderPath===data.preferences.blenderPath
     return <>
-     <p>{s('Choose how Form3D builds scenes and renders images on this computer.','Elige cómo Form3D crea escenas y renderiza imágenes en este equipo.')}</p>
+     <p>{s('Choose how Forma3D builds scenes and renders images on this computer.','Elige cómo Forma3D crea escenas y renderiza imágenes en este equipo.')}</p>
      {path('blenderPath',s('Blender executable','Ejecutable de Blender'),paths.defaultBlender)}
      <div className="probeRow">
       <button className="outline" onClick={()=>run('probe',async()=>{tested(null);tested(await api('settings/blender','POST',{path:p.blenderPath.trim()}))})}>
@@ -211,15 +211,15 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
      <p>{s('Projects stay on this computer. The editor only listens on the loopback address.','Los proyectos se guardan en este equipo. El editor solo escucha en la dirección local.')}</p>
      {toggle('localOnly',s('Local-only mode','Modo local'),s('Block generation, key checks and links to external services.','Bloquea la generación, la verificación de claves y los enlaces a servicios externos.'))}
      {picker('integrations',s('Local app access','Acceso de apps locales'),[['off',s('Blocked','Bloqueado')],['read',s('Read only','Solo lectura')],['enabled',s('Use client permissions','Permisos del cliente')]])}
-     <small>{s('Limits the optional Forma MCP bridge. A write-enabled client also needs explicit permission at startup. This setting never starts a connection.','Limita la integración MCP de Forma. Para escribir se requiere también permiso explícito al iniciar el cliente. Esta opción no inicia conexiones.')}</small>
+     <small>{s('Limits the optional Forma3D MCP bridge. A write-enabled client also needs explicit permission at startup. This setting never starts a connection.','Limita la integración MCP de Forma3D. Para escribir se requiere también permiso explícito al iniciar el cliente. Esta opción no inicia conexiones.')}</small>
     </>
    case 'about':
     return <>
      <div className="brandCredit"><img src={companyMark} width="66" height="66" alt="bdibranding"/><div><strong>bdibranding LLC</strong><span>{s('Design and development','Diseño y desarrollo')}</span></div></div>
-     <div className="prefLine"><b>Form3D</b><span>{s('Version','Versión')} {version}</span></div>
+     <div className="prefLine"><b>Forma3D</b><span>{s('Version','Versión')} {version}</span></div>
      <p>{s('Local character and object editor and Blender export tools.','Editor local de personajes y objetos con herramientas de exportación para Blender.')}</p>
      <small>{s('The bdibranding logo is excluded from the MIT license. All rights reserved.','El logotipo de bdibranding queda excluido de la licencia MIT. Todos los derechos reservados.')}</small>
-     <details><summary>{s('MIT license · Form3D and Scout','Licencia MIT · Form3D y Scout')}</summary><pre>{license}</pre></details>
+     <details><summary>{s('MIT license · Forma3D and Scout','Licencia MIT · Forma3D y Scout')}</summary><pre>{license}</pre></details>
      <details><summary>{s('Third-party licenses','Licencias de terceros')}</summary><pre>{notices}</pre></details>
     </>
   }

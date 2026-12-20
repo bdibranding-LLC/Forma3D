@@ -1,13 +1,13 @@
-# Form3D GitHub readiness checklist
+# Forma3D GitHub readiness checklist
 
 **20 December 2026 · Local release candidate · Publication on hold**
 
-The portable editor builds without the private studio library or tracking models. The first GitHub repository will be **private**. The proposed name is **Form3D**. No GitHub remote, upload or push has been authorized.
+The portable editor builds without the private studio library or tracking models. The first GitHub repository will be **private**. The product name is **Forma3D**. No GitHub remote, upload or push has been authorized.
 
 ## Before publication
 
 - [x] Choose private visibility and set the author email for new commits in this checkout. The two earlier commits retain the previous email.
-- [ ] Confirm the GitHub owner and repository name. The editor, launcher and health response retain the name **Forma**.
+- [ ] Confirm the GitHub owner and repository name. The editor and installer use **Forma3D**. The health API keeps its existing identifier for compatibility.
 - [ ] Confirm that the original author and committer details may travel with the full history before uploading it to GitHub. Review them with `git log --format="%h %an <%ae> %cn <%ce>"`.
 - [ ] With permission to contact the npm registry, run `npm audit` from a disposable clean clone and review the results. The current lockfile has only been checked offline. The earlier advisory result predates the new dependencies.
 - [ ] Give explicit approval for the first push once the local checks below are green.
@@ -16,7 +16,7 @@ The portable editor builds without the private studio library or tracking models
 
 ### Licensing and asset boundaries
 
-- [x] Added the [MIT license](LICENSE) for original Form3D code, documentation and [Scout](examples/README.md#scout), copyright 2026 bdibranding LLC. Updated package metadata, the README and **Settings → About**.
+- [x] Added the [MIT license](LICENSE) for original Forma3D code, documentation and [Scout](examples/README.md#scout), copyright 2026 bdibranding LLC. Updated package metadata, the README and **Settings → About**.
 - [x] Verified that the approved [off-white symbol](src/bdibranding-symbol-offwhite.svg) matches the v1 master byte-for-byte and credits bdibranding LLC. The symbol retains its separate terms. The rest of the brand package stays local.
 - [x] Excluded the three tracking models, three video fixtures, all studio and public media folders, calibration files, credentials, local saves, backups, generated builds and exports. The only indexed artwork and example media are the two SVGs, Scout GLB and Scout preview.
 - [x] Made video capture optional. The build checks all three local model digests before including the tracking worker. A missing, incomplete or mismatched set disables new capture and leaves existing takes playable. See [model sources and hashes](THIRD_PARTY_NOTICES.md#optional-local-tracking-models).
@@ -31,7 +31,7 @@ The portable editor builds without the private studio library or tracking models
 - [x] Checked local-only defaults, provider consent, credential handling and [read-only MCP behavior](docs/mcp.md) using local fixtures and mocked providers. No real keys or paid generation were used. Connected apps have separate permissions under **Settings → Privacy**.
 - [x] Inspected workflow ZIPs. A sample shared scene contained its project file, environment index, room GLB and two attached GLBs. Hidden attachments and reference media can be included by design. Review each archive before sharing.
 
-### Verification record
+### Verification record for the initial portable build
 
 | Check | Local result |
 | --- | --- |

@@ -42,7 +42,7 @@ export function normalizeBrandonWalk(root){
  const meshes=[]
  root.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
  const source=meshes[0]?.skeleton
- const invalid=()=>{throw Error('Select the saved Forma body or its original Brandon walk.')}
+ const invalid=()=>{throw Error('Select the saved Forma3D body or its original Brandon walk.')}
  if(source?.bones.length!==31||meshes.some(m=>m.skeleton!==source||!m.bindMatrix.equals(new Matrix4())))invalid()
  const names=source.bones.map(b=>(b.userData.name||b.name).replace(/^DEF-/,''))
  const points=new Map(names.map((name,i)=>[name,new Vector3().setFromMatrixPosition(source.boneInverses[i].clone().invert())]))

@@ -18,7 +18,7 @@ export async function api(path,method='GET',data){
  if(activeScope)headers['X-Forma-Scope']=activeScope
  const res=await fetch('/api/'+path,{method,headers,body:binary?data:JSON.stringify(data)})
  const value=await res.json().catch(()=>undefined)
- if(!res.ok||value===undefined)throw Object.assign(Error(value?.error||'Forma could not read the server response.'),{status:res.status})
+ if(!res.ok||value===undefined)throw Object.assign(Error(value?.error||'Forma3D could not read the server response.'),{status:res.status})
  return value
 }
 
@@ -46,11 +46,11 @@ export async function buildCharacter(project,input,request=api){
  const wardrobe=necklace||piercings.length||wristwear.length||rings.length||input.parts.some(part=>part.hiddenLayers?.length)
  if(editedObjects||wardrobe){
   const health=await request('health')
-  if(editedObjects&&!health.objectEdits)throw Error('Restart Forma with Launch Forma.cmd to export object edits.')
-  if(rings.length&&!health.rings)throw Error('Restart Forma with Launch Forma.cmd to export rings.')
-  if(wristwear.length&&!health.wristwear)throw Error('Restart Forma with Launch Forma.cmd to export watches and bracelets.')
-  if((wardrobe&&!health.wardrobe)||(piercings.length&&!health.piercings))throw Error('Restart Forma with Launch Forma.cmd to enable wardrobe export.')
-  if(health.piercings<2&&piercings.some(p=>earring(p.style)))throw Error('Close the Forma server and reopen Launch Forma.cmd to export the new earrings.')
+  if(editedObjects&&!health.objectEdits)throw Error('Restart Forma3D with Launch Forma3D.cmd to export object edits.')
+  if(rings.length&&!health.rings)throw Error('Restart Forma3D with Launch Forma3D.cmd to export rings.')
+  if(wristwear.length&&!health.wristwear)throw Error('Restart Forma3D with Launch Forma3D.cmd to export watches and bracelets.')
+  if((wardrobe&&!health.wardrobe)||(piercings.length&&!health.piercings))throw Error('Restart Forma3D with Launch Forma3D.cmd to enable wardrobe export.')
+  if(health.piercings<2&&piercings.some(p=>earring(p.style)))throw Error('Close the Forma3D server and reopen Launch Forma3D.cmd to export the new earrings.')
  }
  return request('build','POST',{...input,...settings})
 }
@@ -58,7 +58,7 @@ export async function buildCharacter(project,input,request=api){
 export async function loadWorkspace(request=api){
  const value=await request('workspace')
  if(value===null)return null
- if(!value.revision)throw Error('Restart Forma to enable versioned saves.')
+ if(!value.revision)throw Error('Restart Forma3D to enable versioned saves.')
  const projects=value.projects.map(p=>{
   const project=pinHead(restoreOutfit(p))
   return project.source==='brandon'&&p.matchedLips===undefined&&p.relaxedLips!==false?
@@ -84,7 +84,7 @@ export async function openWorkspace(){
  bindWorkspace(health)
  const preferences={...preferenceDefaults,...stored}
  const saved=await loadWorkspace()
- if(!assets)throw Error('Restart Forma to check which local assets are installed.')
+ if(!assets)throw Error('Restart Forma3D to check which local assets are installed.')
  if(saved){
   if(preferences.startup!=='last'&&saved.projects.some(p=>p.id===preferences.startup))saved.current=preferences.startup
   return {assets,preferences,saved,db:saved}

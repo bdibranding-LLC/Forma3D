@@ -13,6 +13,7 @@
 !/index.html
 !/vite.config.mjs
 !/Launch Forma.cmd
+!/Launch Forma3D.cmd
 
 # Only source files inside the code directories. All calibration JSON,
 # compiled libraries, imported meshes, caches and screenshots stay local.
@@ -41,6 +42,7 @@
 
 # Never descend into private or generated folders, even when nested.
 /Form3D-Transfer/
+/Forma3D-Transfer/
 backups/
 data/
 exports/

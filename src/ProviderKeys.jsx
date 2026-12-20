@@ -71,7 +71,7 @@ export default function ProviderKeys({s,localOnly}){
  },[])
  if(!status)return error?<small role="alert" className="warning">{error}</small>:<LoaderCircle className="spin"/>
  return <>
-  <p>{s('Key changes take effect immediately across all projects. Session keys expire when the Forma server stops.',
+  <p>{s('Key changes take effect immediately across all projects. Session keys expire when the Forma3D server stops.',
    'Los cambios de clave se aplican inmediatamente a todos los proyectos. Las claves de sesión caducan al cerrar el servidor.')}</p>
   {(localOnly||status.localOnly)&&<small>{s('Turn off local-only mode and save changes to test keys or generate models.',
    'Desactiva el modo local y guarda los cambios para probar claves o generar modelos.')}</small>}

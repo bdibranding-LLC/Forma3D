@@ -1,24 +1,24 @@
-# Connect an app to Forma
+# Connect an app to Forma3D
 
-Start **Launch Forma.cmd** or `npm start` and keep Forma running. The MCP server uses the same saved workspace and Blender queue as the editor. It needs Node.js 24 and the npm dependencies. On a fresh source checkout, run `npm ci` and `npm run build` first.
+Start **Launch Forma3D.cmd** or `npm start` and keep Forma3D running. The MCP server uses the same saved workspace and Blender queue as the editor. It needs Node.js 24 and the npm dependencies. On a fresh source checkout, run `npm ci` and `npm run build` first.
 
 ## Connect by command (stdio)
 
-From the Forma folder, print the client configuration for this computer.
+From the Forma3D folder, print the client configuration for this computer.
 
 ```powershell
 node server/mcp.mjs --config
 ```
 
-Copy the `forma` entry into your app’s `mcpServers` object. If the app has separate command and argument fields, use the printed values directly. Keep existing servers in your configuration. Your app starts the Node process and manages its lifetime. Run the command again if you move Forma.
+Copy the `forma` entry into your app’s `mcpServers` object. If the app has separate command and argument fields, use the printed values directly. Keep existing servers in your configuration. Your app starts the Node process and manages its lifetime. Run the command again if you move Forma3D.
 
-The default is **read-only**. To allow a trusted app to create or edit projects, place assets in scenes and start Blender jobs, generate its configuration with `node server/mcp.mjs --config --allow-writes`. Reconnect after changing permissions. **Settings → Privacy → Local app access** in Forma can further restrict connected apps.
+The default is **read-only**. To allow a trusted app to create or edit projects, place assets in scenes and start Blender jobs, generate its configuration with `node server/mcp.mjs --config --allow-writes`. Reconnect after changing permissions. **Settings → Privacy → Local app access** in Forma3D can further restrict connected apps.
 
-Ask the connected app to “Check Forma and list my saved characters.” If your workspace is empty, save a character in the editor or use a write-enabled client to create one.
+Ask the connected app to “Check Forma3D and list my saved characters.” If your workspace is empty, save a character in the editor or use a write-enabled client to create one.
 
 ## Connect by URL (Streamable HTTP)
 
-If a local app takes a URL and an authorization header, open a second terminal in the Forma folder and run
+If a local app takes a URL and an authorization header, open a second terminal in the Forma3D folder and run
 
 ```powershell
 node server/mcp.mjs --http
@@ -30,7 +30,7 @@ node server/mcp.mjs --http
 
 Add `--allow-writes` to the HTTP command if needed. Every client connected to that process gets the same permissions. For unattended use, set `FORMA_MCP_TOKEN` to a private random value (32–256 characters, letters, digits, dot, underscore, hyphen or tilde) in the MCP process environment. Keep it out of source control.
 
-HTTP listens only on this computer and rejects foreign browser origins. Cloud-only integrations cannot reach it directly. Set `FORMA_MCP_PORT` to change the MCP port. If you changed Forma’s own port, set `FORMA_PORT` to the same value for Forma and the MCP process. The default Forma port is 47831.
+HTTP listens only on this computer and rejects foreign browser origins. Cloud-only integrations cannot reach it directly. Set `FORMA_MCP_PORT` to change the MCP port. If you changed Forma3D’s own port, set `FORMA_PORT` to the same value for Forma3D and the MCP process. The default Forma3D port is 47831.
 
 ## Available tools
 
@@ -52,7 +52,7 @@ HTTP listens only on this computer and rejects foreign browser origins. Cloud-on
 
 Character lists, library lists and hair searches accept `offset` and `limit` (default 20, maximum 50). Library pagination applies independently to assets and scenes. Use `totalAssets` and `totalScenes` to check for more results. The tools omit original reference images, private notes and version snapshots. A connected app can still see names, settings, tags, requested previews and export paths. Check how it handles that data before connecting.
 
-After a generated model has been added and saved in the editor, call `forma_get_character` with `{"projectId":"…","includeGeneratedModels":true}`. Each entry in `generatedModels` gives the source (`local`, `meshy` or `tripo`), kind, name and a `url` for the visible GLB. Fetch that URL on the Forma computer while the server is running. Request a fresh link if you switch project folders. Read-only clients can retrieve these models. MCP has no tools for provider keys, image uploads or paid generation.
+After a generated model has been added and saved in the editor, call `forma_get_character` with `{"projectId":"…","includeGeneratedModels":true}`. Each entry in `generatedModels` gives the source (`local`, `meshy` or `tripo`), kind, name and a `url` for the visible GLB. Fetch that URL on the Forma3D computer while the server is running. Request a fresh link if you switch project folders. Read-only clients can retrieve these models. MCP has no tools for provider keys, image uploads or paid generation.
 
 ## Assemble a scene
 
@@ -82,13 +82,13 @@ A placement captures the visible source appearance at that revision. Later sourc
 
 ## Work on a copy
 
-1. Wait for **Saved locally** in Forma. Read `forma_list_characters` and note the revision and original project ID.
+1. Wait for **Saved locally** in Forma3D. Read `forma_list_characters` and note the revision and original project ID.
 2. Call `forma_create_character` with that `revision`, the original ID as `fromProjectId` and a new `name`. For a first project use the listed null revision and omit `fromProjectId`.
 3. Use the **new** project ID and revision returned by the create call. For example, set `changes` to `{"lighting":{"preset":"daylight","exposure":0.5}}` in `forma_update_character`.
-4. Use the latest revision to call `forma_export` with `format` set to `preview`. Check `forma_get_job` with the returned job ID. Keep Forma open until the job finishes.
+4. Use the latest revision to call `forma_export` with `format` set to `preview`. Check `forma_get_job` with the returned job ID. Keep Forma3D open until the job finishes.
 
-Every create, edit or export needs the latest workspace revision. If another app saved first, read the project again and review the changes. Each edit stores **Before MCP edit** in History. Automatic checkpoints share the 20-entry limit. Refresh saved editor tabs to see changes. If you have unsaved edits, use Forma’s conflict options to keep a copy before reloading.
+Every create, edit or export needs the latest workspace revision. If another app saved first, read the project again and review the changes. Each edit stores **Before MCP edit** in History. Automatic checkpoints share the 20-entry limit. Refresh saved editor tabs to see changes. If you have unsaved edits, use Forma3D’s conflict options to keep a copy before reloading.
 
 The existing character tools also list Object Mode projects. You can copy an object project, change its name or lighting, retrieve its generated GLBs and export it. Use the editor to create a new object from a photo or edit individual parts.
 
-Blender 5.2 writes new files in `exports`. A Brandon scene uses about 770 MB. PNGs use saved lighting and a front view, 768 × 960 for a preview and 1920 × 2400 for a final. Object Mode and Scene Mode fit the visible assembly in the frame at the starting pose. Character projects keep the fixed camera. Use the editor for a custom camera. Job IDs expire when Forma stops. Finished files remain on disk.
+Blender 5.2 writes new files in `exports`. A Brandon scene uses about 770 MB. PNGs use saved lighting and a front view, 768 × 960 for a preview and 1920 × 2400 for a final. Object Mode and Scene Mode fit the visible assembly in the frame at the starting pose. Character projects keep the fixed camera. Use the editor for a custom camera. Job IDs expire when Forma3D stops. Finished files remain on disk.

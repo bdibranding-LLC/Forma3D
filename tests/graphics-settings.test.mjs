@@ -2,6 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {createStudioLighting} from '../src/studioLighting.js'
+import {preferenceDefaults} from '../src/preferenceDefaults.js'
+import {exportStem} from '../src/exportName.js'
+
+test('Forma3D is the default export prefix and the fallback for an empty custom label',()=>{
+ assert.equal(preferenceDefaults.prefix,'Forma3D')
+ assert.match(exportStem('Scout',{naming:'custom',prefix:'  '}),/^Forma3D-/)
+})
 
 test('shadows off disables the depth pass and the contact plane but keeps the studio lights',()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(28)
@@ -42,8 +49,7 @@ test('FPS limits follow elapsed time, support uncapped mode and never burst afte
  }
 })
 
-test('export stems follow the selected order and prevent paths, hidden names and control characters',async()=>{
- const {exportStem}=await import('../src/exportName.js')
+test('export stems follow the selected order and prevent paths, hidden names and control characters',()=>{
  const at=new Date('2026-12-17T12:03:05.860Z')
  assert.equal(exportStem('Scout',{naming:'character'},at),'Scout-2026-12-17T120305')
  assert.equal(exportStem('Scout',{naming:'date'},at),'2026-12-17T120305-Scout')

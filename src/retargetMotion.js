@@ -8,7 +8,7 @@ import {prepareFace} from './faceMotion.js'
 import {fingerTracks,prepareFingers} from './fingerMotion.js'
 
 const sides=['Left','Right']
-const unsupported='Use a rigged humanoid GLB with hips, arms, hands, legs and feet, or a local Forma body.'
+const unsupported='Use a rigged humanoid GLB with hips, arms, hands, legs and feet, or a local Forma3D body.'
 const point=bone=>bone.getWorldPosition(new Vector3())
 const rotation=bone=>bone.getWorldQuaternion(new Quaternion())
 const difference=(a,b)=>a.clone().sub(b)
@@ -240,7 +240,7 @@ export function performanceClip(root,capture,{source,settings,json,onBindings}={
   clip.tracks.push(...weights)
  }
  if(!clip.tracks.length)
-  throw Error('The tracked details do not match this rig. Use a Forma character or a GLB with named facial shapes or finger joints.')
+  throw Error('The tracked details do not match this rig. Use a Forma3D character or a GLB with named facial shapes or finger joints.')
  onBindings?.(bound)
  return clip
 }
@@ -267,7 +267,7 @@ export async function retargetMotion(bytes,file,capture,onBindings){
   const clip=performanceClip(glb.skeleton.root,capture,{json:glb.json,onBindings})
   return animateRiggedGLB(glb,clip,file.videoMotion===true)
  }
- const manager=new LoadingManager().setURLModifier(()=>{throw Error('Choose a self-contained local Forma body.')})
+ const manager=new LoadingManager().setURLModifier(()=>{throw Error('Choose a self-contained local Forma3D body.')})
  const {scene}=await new GLTFLoader(manager).parseAsync(bytes,'')
  if(glb.native)(await import('./brandonWalkRig.js')).normalizeBrandonWalk(scene)
  const root=glb.native||glb.skeleton?scene:rigBody(scene,file.bodySettings).root

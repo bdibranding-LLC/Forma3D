@@ -39,6 +39,6 @@ export async function buildScene(p,render,request=api){
  const input=buildSceneInput(p,render)
  const server=await request('health')
  if(!server.sceneMode||(!server.environmentMode&&input.instances.some(i=>i.project.mode==='environment')))
-  throw Error('Restart Forma with Launch Forma.cmd to export scenes.')
+  throw Error('Restart Forma3D with Launch Forma3D.cmd to export scenes.')
  return request('build','POST',input)
 }

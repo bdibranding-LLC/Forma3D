@@ -8,7 +8,7 @@ export async function walkingBody(bytes,settings){
  // Rig the saved geometry. A change to the body generator must not silently
  // change the face, proportions or clothing of a previously saved model.
  const manager=new LoadingManager()
- manager.setURLModifier(()=>{throw Error('Use a self-contained local Forma body.')})
+ manager.setURLModifier(()=>{throw Error('Use a self-contained local Forma3D body.')})
  const {scene}=await new GLTFLoader(manager).parseAsync(bytes,'')
  const {root,bones}=rigBody(scene,settings)
  const clip=walkClip(bones,settings.height)

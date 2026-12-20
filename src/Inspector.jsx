@@ -97,7 +97,7 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
  }
  return <div className="hair">
   {base&&<HairColor skin value={p.sculpt?.skinTone} onChange={skinTone=>{update({sculpt:{...sculptFor(p),skinTone},active:null});modeTo('3D model')}}/>}
-  {assets.hair&&<button className="browseCuts" disabled={!library.length} onClick={()=>open('hair')}><Scissors/><span>{t('GTA6 hairstyles')}<small>{t(catalogError?'Library unavailable · reload Forma':library.length?'{count} styles · Browse library':'Loading styles…',{count:library.length})}</small></span><ChevronRight/></button>}
+  {assets.hair&&<button className="browseCuts" disabled={!library.length} onClick={()=>open('hair')}><Scissors/><span>{t('GTA6 hairstyles')}<small>{t(catalogError?'Library unavailable · reload Forma3D':library.length?'{count} styles · Browse library':'Loading styles…',{count:library.length})}</small></span><ChevronRight/></button>}
   {currentKey&&<div className="currentCut"><span><strong>{label}</strong>{current&&!preset&&<small>{[current.presentation,current.length,...current.types].join(' · ')}</small>}</span>
    <HairFavorite id={currentKey} label={label} saved={keys.includes(currentKey)}/>
    {!base&&<button className="textButton" onClick={()=>update({hair:0,hairFit:null})}>{t('Remove')}</button>}</div>}
@@ -199,7 +199,7 @@ export default function Inspector(props){
     i===5&&p.files.some(f=>f.walkCycle&&f.enabled)?(language==='es'?'Arrastra para girar. Usa la línea de tiempo para revisar cada paso.':'Drag to rotate. Scrub the timeline to inspect each step.'):
     i===5&&(p.source==='import'||!props.assets.moves)?'Add a video to review motion and timing.':
     i===1&&p.source==='brandon'?'Adjust Brandon’s features in 3D.':
-    i===3&&p.source==='brandon'?'Choose the clothing type before importing. Forma automatically fits shirts, pants and shoes to Brandon.':s.hint)}</p>
+    i===3&&p.source==='brandon'?'Choose the clothing type before importing. Forma3D automatically fits shirts, pants and shoes to Brandon.':s.hint)}</p>
    <StageTools {...props}/>
    <div className="notes"><label className="field">{t('Review notes')}<textarea rows={3} value={p.notes[i]||''} onChange={e=>update({notes:{...p.notes,[i]:e.target.value}})} placeholder={t('Add a note…')}/></label></div>
    {!localOnly&&<a className="watch" href={chapter(s.time)} target="_blank" rel="noreferrer"><CirclePlay/>{t('Watch this step')}<span>{clock(s.time)}</span></a>}

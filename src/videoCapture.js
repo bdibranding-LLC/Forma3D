@@ -116,7 +116,7 @@ export async function captureVideo({video,file,start,end,signal,onProgress,body=
  }catch(e){
   worker?.terminate()
   signal.throwIfAborted()
-  throw Error('Could not start local tracking. Restart Forma and use a browser with WebGL 2 and WebAssembly enabled.',{cause:e})
+  throw Error('Could not start local tracking. Restart Forma3D and use a browser with WebGL 2 and WebAssembly enabled.',{cause:e})
  }
  try{
   for(let i=0;i<count;i++){

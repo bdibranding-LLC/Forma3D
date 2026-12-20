@@ -1,4 +1,4 @@
-# Form3D settings
+# Forma3D settings
 
 Click the toolbar gear or choose **App settings** from the project menu. **Save changes** applies preferences across projects. **Reset section** restores the current section’s defaults when you save.
 
@@ -16,7 +16,7 @@ Scene exports and PNG renders require Blender 5.2. Choose `blender.exe` and clic
 
 Choose how long to wait after the last edit. Press **Ctrl+S** to save immediately and wait for **Saved locally** before closing. **Backups to keep** applies to the whole workspace. Lowering it removes older backups on the next project save.
 
-To recover a project, open **Review autosaves**, choose a timestamp, then select **Restore → Restore version**. Form3D keeps the previous version in **History**.
+To recover a project, open **Review autosaves**, choose a timestamp, then select **Restore → Restore version**. Forma3D keeps the previous version in **History**.
 
 ## Assets
 
@@ -44,4 +44,4 @@ In **API keys**, key changes take effect immediately. Session keys expire when t
 
 ## About
 
-Find the Form3D version, bdibranding LLC credit and third-party license notices.
+Find the Forma3D version, bdibranding LLC credit and third-party license notices.

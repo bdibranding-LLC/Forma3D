@@ -8,7 +8,7 @@ const tracked=new Set(execFileSync('git',['ls-files','--cached','-z'],{encoding:
 const blocked=[]
 const allowedMedia=new Set(['src/mark.svg','src/bdibranding-symbol-offwhite.svg','examples/Scout.glb','examples/Scout.png'])
 for(const path of tracked){
- if(/(?:^|\/)(?:backups|data|design|dist|exports|Form3D-Transfer|node_modules|public|studio|\.temp)\//i.test(path)||
+ if(/(?:^|\/)(?:backups|data|design|dist|exports|Forma?3D-Transfer|node_modules|public|studio|\.temp)\//i.test(path)||
     /(?:^|\/)\.env(?:\.|$)|\.(?:task|dpapi|blend\d*|dll|exe|pyd|pyc|pem|key)$/i.test(path)||
     (/\.(?:mp4|mp3|wav|webm|jpg|jpeg|png|webp|svg|glb|gltf|obj|bin|hair|npz|fbx|zip|bundle|uasset|umap)$/i.test(path)&&!allowedMedia.has(path))||
     (/\.json$/i.test(path)&&!['package.json','package-lock.json'].includes(path)))blocked.push(path)

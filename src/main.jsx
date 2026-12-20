@@ -48,7 +48,7 @@ function Header({db,save,choose,open,retry,stepBack,compare,loading,missing}){
  return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',close)}},[])
  return <header>
   {!missing&&<button className="icon mobile" aria-label={t(scene?'Open asset library':current.mode==='environment'?'Environment presets':'Open workflow')} onClick={()=>open('workflow')}><Menu/></button>}
-  <div className="brand"><img src={mark} alt=""/>Forma</div><i className="separator"/>
+  <div className="brand"><img src={mark} alt=""/>Forma3D</div><i className="separator"/>
   <div ref={menu} className="switcher">
    <button className="selectName" onClick={()=>setShow(!show)} aria-expanded={show}><Folder/><span>{db.projects.find(p=>p.id===db.current).name}</span><ChevronDown size={17}/></button>
    {show&&<div className="dropdown"><div className="menuTitle">{t('Projects')}</div>{db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
@@ -146,7 +146,7 @@ function App(){
    close={()=>open(null)} recovery={db&&!missing?()=>open('recovery'):null}
    changed={next=>{if(!db||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(next.preferences.language==='es'?'Configuración guardada':'Settings saved')}}/>
- if(!db)return <div className="boot">{error?<><p>{t('Could not open your local projects.')} {error}</p><button className="primary" onClick={()=>location.reload()}>{t('Retry')}</button><button className="outline" onClick={()=>open('settings')}>{t('Settings')}</button>{settings}</>:t('Opening Forma…')}</div>
+ if(!db)return <div className="boot">{error?<><p>{t('Could not open your local projects.')} {error}</p><button className="primary" onClick={()=>location.reload()}>{t('Retry')}</button><button className="outline" onClick={()=>open('settings')}>{t('Settings')}</button>{settings}</>:t('Opening Forma3D…')}</div>
  const p=db.projects.find(c=>c.id===db.current)
  function update(change){
   const time=Date.now()
@@ -237,7 +237,7 @@ function App(){
   <Header db={db} save={save} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing}/>
   {missing?<section className="empty">
    <h2>{t('This character needs the local {asset}.',{asset:t(missing)})}</h2>
-   <p>{t('Restore the files and rebuild Forma, or switch to another character.')}</p>
+   <p>{t('Restore the files and rebuild Forma3D, or switch to another character.')}</p>
    <button className="primary" onClick={()=>open('create')}><Plus/>{t('Create a blank character')}</button>
   </section>:p.mode==='scene'?<SceneWorkspace key={p.id} {...common} projects={db.projects} choose={switchProject} drawer={modal==='workflow'} importAsset={importAsset}/>:
    p.mode==='environment'?<EnvironmentWorkspace key={p.id} {...common} drawer={modal==='workflow'}/>:

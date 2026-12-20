@@ -130,7 +130,7 @@ export default function HistoryDialog({p,db,setDb,save,open,library,compare,swit
   {pending?<div className="confirmVersion">
    <strong>{pending.entry.name}</strong>
    <small>{describe(pending.entry.project,library,t)}</small>
-   {pending.action==='review'?tools(pending.entry):<p>{t(pending.action==='delete'?'Remove this version from the history? The current project and uploaded files will stay in place.':'Restore this project’s settings and attached files? Forma will save your current version first. Other projects will stay in place.')}</p>}
+   {pending.action==='review'?tools(pending.entry):<p>{t(pending.action==='delete'?'Remove this version from the history? The current project and uploaded files will stay in place.':'Restore this project’s settings and attached files? Forma3D will save your current version first. Other projects will stay in place.')}</p>}
    <div className="actions"><button onClick={()=>setPending(null)}>{t(pending.action==='review'?'Back to autosaves':'Cancel')}</button>
     {pending.action!=='review'&&<button className="primary" onClick={commit} disabled={loading}>{t(pending.action==='delete'?'Delete version':'Restore version')}<ArrowRight/></button>}</div>
   </div>:tab==='versions'?<div className="versionList">

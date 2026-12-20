@@ -35,7 +35,7 @@ function TagEditor({item,save,close}){
   <div><strong>Type and texture</strong><div className="tagChoices">{types.map(x=><button type="button" key={x} aria-pressed={draft.types.includes(x)} onClick={()=>toggle(x)}>{x}</button>)}</div>
   {!draft.types.length&&<small className="warning">Choose at least one type.</small>}</div>
   <label className="field">Shape and custom tags<input placeholder="Add tags separated by commas" value={draft.tags} maxLength={800} onChange={e=>patch('tags',e.target.value)}/><small>{invalid?'Use up to 18 tags, each 44 characters or fewer.':'Separate tags with commas. Search for them or use the Shape filter.'}</small></label>
-  <div className="row"><button type="button" className="textButton" onClick={()=>set({...item.base,tags:item.base.tags.join(', ')})}><RotateCcw/>Restore Forma tags</button>
+  <div className="row"><button type="button" className="textButton" onClick={()=>set({...item.base,tags:item.base.tags.join(', ')})}><RotateCcw/>Restore Forma3D tags</button>
   <button className="primary" disabled={invalid||!draft.types.length}>Save tags</button></div>
  </form>
 }

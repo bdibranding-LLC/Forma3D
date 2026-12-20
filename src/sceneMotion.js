@@ -7,7 +7,7 @@ export function motionTarget(project){
  if(project.source==='brandon')return {studio:true,
   hint:'Studio hair and joint bends are approximated on the animated copy.'}
  const parts=included(project),bodies=parts.filter(f=>f.kind==='Body'&&f.type==='glb')
- if(bodies.length!==1)return {error:'Use one visible GLB body. Choose a local Forma body or a rigged humanoid.'}
+ if(bodies.length!==1)return {error:'Use one visible GLB body. Choose a local Forma3D body or a rigged humanoid.'}
  return {body:bodies[0],hint:parts.length>1||typeof project.hair==='string'?
   'Only the body GLB and its built-in clothing will appear during this take. Remove the animation to restore separate pieces.':''}
 }

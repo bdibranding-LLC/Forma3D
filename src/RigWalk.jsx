@@ -11,7 +11,7 @@ async function brandonWalk(name,key,signal){
   signal.throwIfAborted()
   job=await api('build/'+job.id)
  }
- if(job.status!=='done'||!job.walkAsset?.key)throw Error(job.error||'Restart the Forma server to use the Brandon rig.')
+ if(job.status!=='done'||!job.walkAsset?.key)throw Error(job.error||'Restart the Forma3D server to use the Brandon rig.')
  return {...job.walkAsset,rigSource:'brandon',rigFile:job.path.split(/[\\/]/).at(-1)}
 }
 
@@ -58,7 +58,7 @@ export default function RigWalk({p,mode,update,modeTo,loading,addWalk,assets}){
   {assets.template&&<label className="field">{s('Skeleton','Esqueleto')}
    <select value={native?'brandon':'local'} disabled={busy} onChange={e=>{choose(e.target.value==='brandon');warn('')}}>
     <option value="brandon">Brandon · BodyRig</option>
-    <option value="local">{s('Forma · 22 bones','Forma · 22 huesos')}</option>
+    <option value="local">{s('Forma3D · 22 bones','Forma3D · 22 huesos')}</option>
    </select>
   </label>}
   <button className="primary full" onClick={rig} disabled={loading||busy}>

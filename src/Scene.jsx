@@ -270,7 +270,7 @@ export async function loadModel(key, signal, pose, lip='previous') {
       const bare = model.scenes.find(scene => scene.name === 'BareLip')
       if (!bare?.getObjectByName('BareHead') || !bare.getObjectByName('BareMouth')) {
         for (const scene of model.scenes) disposeModel(scene)
-        throw Error('This head preview is out of date. Refresh Forma to load both beard surfaces.')
+        throw Error('This head preview is out of date. Refresh Forma3D to load both beard surfaces.')
       }
       root.add(bare)
     }
@@ -285,7 +285,7 @@ export async function loadModel(key, signal, pose, lip='previous') {
     const meta = root.userData
     if (meta.pose !== pose || meta.hairMatrix?.length !== 16 || !meta.hairMatrix.every(Number.isFinite)) {
       disposeModel(root)
-      throw Error('The body pose is out of date. Refresh Forma to reload the model.')
+      throw Error('The body pose is out of date. Refresh Forma3D to reload the model.')
     }
     fitLipSeal(group)
     matchLowerLip(group,lip)
@@ -1077,7 +1077,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     syncBeard()
     syncFace(entries.get(STUDIO))
     attachGroom()
-    if (!supported(state.project)) report('This character uses a different head revision. Restore the matching Forma assets.')
+    if (!supported(state.project)) report('This character uses a different head revision. Restore the matching Forma3D assets.')
     if (assembly) return draw()
     if (state.comparison && state.comparison.frame) return compareCamera()
     camera.zoom = editing ? 1 : (state.zoom || 100) / 100
