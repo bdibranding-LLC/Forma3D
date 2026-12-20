@@ -28,6 +28,8 @@
 !/tests/*.mjs
 !/tests/*.py
 !/tools/*.mjs
+!/tools/windows-start.txt
+!/tools/installer.nsi
 !/tools/*.py
 !/tools/*.cpp
 !/worker/*.py

@@ -4,9 +4,13 @@ Click the toolbar gear or choose **App settings** from the project menu. **Save 
 
 ## Blender
 
-Scene exports and PNG renders require Blender 5.2. Choose `blender.exe` and click **Test connection** to verify the version and list Cycles devices. **Automatic** prefers a compatible GPU and falls back to the CPU. For portable Blender, set `FORMA_BLENDER` to the executable’s full path before starting the server.
+Scene exports and PNG renders require Blender 5.2. Choose a detected installation or browse to `blender.exe`. Click **Test connection** to verify the version and list Cycles devices. **Automatic** prefers a compatible GPU and falls back to the CPU. Forma3D checks the explicit `FORMA_BLENDER` path first, then Program Files, then machine-wide Windows install entries on local drives. Restart Forma3D after installing Blender. For a portable copy, set `FORMA_BLENDER` to the executable’s full path before starting the server.
 
 ## Storage
+
+New Windows installations keep these folders under `%LOCALAPPDATA%\Forma3D User Data`. A source checkout keeps them in the project root. The active paths are visible here.
+
+**When updating**, back up your projects and close Forma3D first. Setup offers to move the old default folders together, including settings, keys, media and exports. Choose **No** to keep using the existing folders. Silent updates never move them. Custom folders stay where they are. Setup refuses to merge existing destinations or move folders containing links. If an absolute setting points inside the old location, review it before retrying setup.
 
 - **Project folder** defaults to `data/`. Choose an empty local folder or a workspace containing `workspace.json`. Switching reloads the editor and leaves existing files in place. Back up the entire folder, including media and revisions.
 - **Export folder** defaults to `exports/` and receives Blender scenes and PNGs. Your browser handles ZIP downloads.
@@ -35,6 +39,23 @@ Adjust viewport quality, frame rate, shadows and anti-aliasing. For smoother int
 Choose a default format and filename pattern. PNGs use the current camera, with a longest edge of 960 or 2400 pixels. You can change the format and resolution in **Export**.
 
 Choose **Export → Workflow package (.zip) → Download ZIP** for the brief, project settings, notes, prompts and attached files. **Review the ZIP before sharing.** It includes hidden parts. Studio templates and libraries stay local.
+
+## Game Development
+
+Pick **Unreal Engine 5**, **AIO Studio / Stage**, **Blender** or **Standard GLB**. Each profile remembers a prop scale multiplier, front axis, rotation sampling rate and loop switch. GLB uses metres and +Y up. A scale of 1 keeps the model’s size. Changing the front rotates the exported prop around its vertical axis. Start with +Z and check facing in the target importer before changing it. Spin rates are 24, 30 or 60 frames per second. They do not change viewport playback or resample a character.
+
+Choose an existing **Studio handoff folder** on a local drive, or leave it blank for `Handoff` under your export folder. **Export → Game asset → Save game asset** saves a new subfolder with two matching files. **Copy path** gives you the GLB path for a local importer. This action never opens Unreal or sends anything to another computer.
+
+| Selection | Contents |
+| --- | --- |
+| Object | Visible parts, each named, with edits to transforms, material, stretch and pivot. Optional rotation tracks contain one six-second turn. Enable repeat in the target application if needed. |
+| Environment | One self-contained room or terrain GLB at its original size. |
+| Local walk | The original skinned walking body, including its walk animation. |
+| Scene | Choose a single visible walk or captured video take. The body keeps its own animation, bone names, facial shapes and timing. Scene placements and other attachments stay in the scene. |
+
+Private template characters and Brandon-rig derivatives are excluded from this handoff. A static assembled character can still use **Blender scene**. Source imports can have embedded textures or author information. Inspect a GLB before sharing it.
+
+The `.forma.json` file uses schema `forma3d/handoff/1`. It records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The 22-bone local skeleton is `forma-humanoid/1`. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
 
 ## Privacy
 

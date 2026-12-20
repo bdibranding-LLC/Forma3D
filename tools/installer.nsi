@@ -1,0 +1,116 @@
+Unicode true
+RequestExecutionLevel user
+Name "Forma3D"
+OutFile "Forma3D-Setup-@BUILD@-x64.exe"
+InstallDir "$LOCALAPPDATA\Forma3D"
+SetCompressor /SOLID lzma
+SetCompressorDictSize 32
+CRCCheck force
+BrandingText "bdibranding LLC"
+VIProductVersion "1.0.0.0"
+VIAddVersionKey "ProductName" "Forma3D"
+VIAddVersionKey "FileDescription" "Forma3D per-user installer for Windows x64"
+VIAddVersionKey "CompanyName" "bdibranding LLC"
+VIAddVersionKey "LegalCopyright" "Copyright 2026 bdibranding LLC"
+VIAddVersionKey "FileVersion" "1.0.0.0"
+VIAddVersionKey "ProductVersion" "1.0.0 (@BUILD@)"
+!include "MUI2.nsh"
+!include "x64.nsh"
+!define MUI_ICON "Forma3D.ico"
+!define MUI_UNICON "Forma3D.ico"
+!define MUI_WELCOMEPAGE_TITLE "Install Forma3D"
+!define MUI_WELCOMEPAGE_TEXT "Set up Forma3D for this Windows account. The app includes its own Node.js runtime and the Scout example.$\r$\n$\r$\nBefore updating, close Forma3D and back up your work. Projects and exports stay on this PC.$\r$\n$\r$\nBlender 5.2 is optional for exports and rendering."
+!define MUI_FINISHPAGE_TEXT "Open Forma3D from your desktop or Start menu. Your browser will open the editor. Keep its console window open while editing.$\r$\n$\r$\nFind the Scout sample in the Forma3D Start menu folder."
+!define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\START-HERE.txt"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Open the quick start guide"
+!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Forma3D-bdibranding"
+Var LegacyDefaults
+Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "Forma3D requires 64-bit Windows." /SD IDOK
+    Abort
+  ${EndIf}
+  IfFileExists "$INSTDIR\*.*" 0 ready
+  IfFileExists "$INSTDIR\.forma3d-managed" check_existing
+  MessageBox MB_ICONSTOP "The Forma3D target folder contains other files. Setup has left that folder unchanged." /SD IDOK
+  Abort
+  check_existing:
+  ; Detect an upgrade before this run creates its management marker.
+  IfSilent ready
+  IfFileExists "$INSTDIR\data\*.*" found
+  IfFileExists "$INSTDIR\exports\*.*" found ready
+  found:
+  StrCpy $LegacyDefaults "1"
+  ready:
+FunctionEnd
+
+Section "Forma3D"
+  SetShellVarContext current
+  SetOverwrite on
+  SetOutPath "$INSTDIR"
+  FileOpen $0 "$INSTDIR\.forma3d-managed" w
+  FileWrite $0 "bdibranding LLC Forma3D Windows x64 @BUILD@"
+  FileClose $0
+  !include "install.nsh"
+  SetOutPath "$INSTDIR"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  IfSilent done
+  CreateDirectory "$SMPROGRAMS\Forma3D"
+  CreateShortCut "$SMPROGRAMS\Forma3D\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico"
+  CreateShortCut "$DESKTOP\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico"
+  CreateShortCut "$SMPROGRAMS\Forma3D\Scout sample.lnk" "$INSTDIR\examples"
+  CreateShortCut "$SMPROGRAMS\Forma3D\Quick start.lnk" "$INSTDIR\START-HERE.txt"
+  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Forma3D"
+  WriteRegStr HKCU "${APPKEY}" "Publisher" "bdibranding LLC"
+  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "1.0.0 (@BUILD@)"
+  WriteRegStr HKCU "${APPKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Forma3D.ico"
+  WriteRegStr HKCU "${APPKEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
+  WriteRegDWORD HKCU "${APPKEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${APPKEY}" "NoRepair" 1
+
+  ; Never assume consent to move projects. The bundled runtime owns all
+  ; preflight checks, the same-volume move and any rollback.
+  StrCmp $LegacyDefaults "1" 0 done
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Move existing Forma3D storage outside the install folder?$\r$\n$\r$\nSetup can move the existing data and exports folders from$\r$\n$INSTDIR$\r$\nto$\r$\n$INSTDIR User Data$\r$\n$\r$\nThis includes projects, settings and saved keys in those folders. Custom locations stay unchanged.$\r$\n$\r$\nChoose Yes only after closing Forma3D and backing up your work. Choose No to keep the current folders." /SD IDNO IDYES move_storage IDNO done
+  Goto done
+  move_storage:
+  nsExec::ExecToStack '"$INSTDIR\runtime\node.exe" "$INSTDIR\server\runtime.mjs" --migrate-data'
+  Pop $0
+  Pop $1
+  DetailPrint "$1"
+  StrCmp $0 "0" moved
+  StrCmp $1 "" 0 report_error
+  StrCpy $1 "The storage helper could not finish. Check both folders before restarting Forma3D."
+  report_error:
+  MessageBox MB_OK|MB_ICONEXCLAMATION "Forma3D was installed, but the storage move did not complete.$\r$\n$\r$\n$1" /SD IDOK
+  Goto done
+  moved:
+  MessageBox MB_OK|MB_ICONINFORMATION "Forma3D now uses separate storage in$\r$\n$INSTDIR User Data" /SD IDOK
+  done:
+SectionEnd
+
+Section "Uninstall"
+  SetShellVarContext current
+  IfFileExists "$INSTDIR\.forma3d-managed" +2
+  Abort
+  !include "uninstall.nsh"
+  Delete "$INSTDIR\Uninstall.exe"
+  IfSilent done
+  Delete "$DESKTOP\Forma3D.lnk"
+  Delete "$SMPROGRAMS\Forma3D\Forma3D.lnk"
+  Delete "$SMPROGRAMS\Forma3D\Quick start.lnk"
+  Delete "$SMPROGRAMS\Forma3D\Scout sample.lnk"
+  RMDir "$SMPROGRAMS\Forma3D"
+  DeleteRegKey HKCU "${APPKEY}"
+  done:
+  ; Retain the marker for a future reinstall if project data remains.
+SectionEnd

@@ -1,0 +1,39 @@
+Forma3D for Windows x64  |  bdibranding LLC  |  Build @BUILD@
+
+1. Close any running copy and back up your projects before updating.
+   Verify the checksum and run Forma3D-Setup-@BUILD@-x64.exe from a local
+   folder. This unsigned build includes its own Node runtime.
+2. Open Forma3D from your desktop or Start menu. Keep the console open.
+   The default address is http://127.0.0.1:47831/ on this PC only.
+   You can set FORMA_PORT before launching to choose another local port.
+3. New installs store projects, settings and exports in
+   %LOCALAPPDATA%\Forma3D User Data. When updating an older install,
+   choose Yes to move the default folders after closing the editor and
+   backing them up. Choose No to keep them in place. Custom locations
+   are unchanged. Check Settings > Storage to see your active paths.
+
+Try a game export
+
+1. Create an Object project and use Import model to select
+   %LOCALAPPDATA%\Forma3D\examples\Scout.glb
+2. Try a tint, stretch or rotation loop. Choose Settings > Game Development
+   and select your target profile. Leave the Studio handoff folder blank
+   to use Handoff under your export folder, or pick a local folder.
+3. Save changes. Choose Export > Game asset > Save game asset.
+   Use Copy path to locate the GLB. The .forma.json beside it identifies
+   the source revision, profile, file checksum and animation details.
+4. Import into a test project and check scale, orientation, pivot, materials
+   and motion. Use a local walker or a video take for character animation.
+   Shape names and existing rigs are preserved. No FBX conversion or rig
+   retargeting occurs in the game export.
+
+Blender 5.2 is required for saving .blend files and rendering PNGs.
+Check Settings > Blender and select Test connection. For FBX, open a
+saved Blender copy and use File > Export > FBX.
+
+Your projects, keys and installed content stay on this PC. Studio assets
+and tracking models are excluded. The portable build plays existing takes.
+See docs\settings.md for details. Close the console before uninstalling.
+
+See LICENSE, THIRD_PARTY_NOTICES.md, runtime\NODE-LICENSE.rtf and the
+included package licenses for terms.

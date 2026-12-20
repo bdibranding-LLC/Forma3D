@@ -7,19 +7,38 @@ dialog.settingsSheet{
 :root[data-theme=light] dialog.settingsSheet{
  --sheet:#fff;--side:#f6f6fa;--edge:#dedee6;--field:#f9f9fc;--ink:#20212c;--selection:#eee7fd
 }
-.settingsFrame{height:min(38rem,90dvh);display:flex;flex-direction:column}
+.settingsFrame{height:min(45rem,90dvh);display:flex;flex-direction:column}
 .settingsTop,.settingsBottom,.settingsNav button,.prefReset,.probeRow,.prefLine,.prefMessage,.prefPath>div,.packLine,.packLine span,.probeRow>.positive{display:flex;align-items:center}
 .settingsTop,.settingsBottom{padding:.95rem 1.35rem;gap:.75rem;flex:none}
 .settingsTop{border-bottom:1px solid var(--edge)}
 .settingsTop>svg{color:var(--accent);width:1.44rem;height:1.44rem}
 .settingsTop h1{flex:1;font-size:1.24rem;letter-spacing:-.025em}
-.settingsBody{display:grid;grid-template-columns:13.2rem minmax(0,1fr);min-height:0;flex:1}
+.settingsBody{display:grid;grid-template-columns:15.6rem minmax(0,1fr);min-height:0;flex:1}
 .settingsNav{padding:.85rem .75rem;border-right:1px solid var(--edge);background:var(--side);overflow:auto}
 .settingsNav button{
  color:var(--muted);justify-content:flex-start;padding:0 .72rem;gap:.7rem;height:2.38rem;
  font-size:.94rem;letter-spacing:-.015em;width:100%;margin-bottom:.16rem
 }
-.settingsNav button>svg{width:1.22em;height:1.22em}
+.settingsNav button>svg{width:1.22em;height:1.22em;flex:none}
+.gameTargets,.gameOptions,.blenderDetected{display:grid;gap:.55rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.gameTargets button,.blenderDetected button{display:flex;align-items:center;gap:.65rem;min-height:2.9rem;border:1px solid var(--edge);border-radius:.6rem;color:var(--ink);background:var(--field);padding:.58rem .76rem;text-align:left;font-size:.9rem;transition:none}
+.gameTargets button svg,.blenderDetected button svg{width:1.15rem;height:1.15rem;flex:none;color:var(--muted)}
+.gameTargets span,.blenderDetected span{flex:1;overflow-wrap:anywhere}
+.gameTargets button:hover,.blenderDetected button:hover{border-color:var(--accent)}
+.gameTargets button[aria-pressed=true],.blenderDetected button[aria-pressed=true]{color:var(--accent);background:var(--selection);border-color:var(--accent)}
+.gameTargets button[aria-pressed=true] svg,.blenderDetected button[aria-pressed=true] svg{color:inherit}
+.blenderDetected{grid-template-columns:minmax(0,1fr);margin-top:.9rem}
+.blenderDetected button{font-size:.83rem;line-height:1.4}
+.gameOptions{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:.8rem}
+.gameOptions label{display:flex;flex-direction:column;gap:.4rem;justify-content:space-between}
+.gameOptions input,.gameOptions select{min-width:0;width:100%}
+.settingsSheet .gameOptions input{background:var(--field);color:var(--ink);font-weight:400}
+.settingsPane small.gameNote{display:block;margin-top:.85rem}
+.settingsPane:has(.gameTargets) h3{margin-top:1rem}
+.settingsPane:has(.gameTargets) .prefLine{padding:.72rem 0}
+@media(max-width:520px){
+ .gameTargets,.gameOptions{grid-template-columns:minmax(0,1fr)}
+}
 .settingsNav button:hover,.prefReset:hover{background:var(--hover);color:var(--ink)}
 .settingsNav button[aria-current]{color:var(--accent);background:var(--selection);font-weight:600}
 .settingsNav button svg:last-child{margin-left:auto;visibility:hidden;width:1rem}

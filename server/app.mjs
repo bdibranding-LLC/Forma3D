@@ -15,13 +15,15 @@ import {validLighting,renderSizes} from '../src/renderSettings.js'
 import {randomUUID} from 'node:crypto'
 import {writeFile,readFile,mkdir,stat,lstat,unlink} from 'node:fs/promises'
 import {createPreferences} from './preferences.mjs'
+import {storagePaths} from './runtime.mjs'
+import {saveHandoff} from './gameHandoff.mjs'
 import {chooseLocalPath} from './picker.mjs'
 import {studioLibrary,blenderExecutable,blenderEnvironment} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
 import {exportStem} from '../src/exportName.js'
 import {validSculpt,sculptFor} from '../src/sculpt.js'
 import {createReadStream,lstatSync,statSync} from 'node:fs'
-import {join,extname,resolve,sep} from 'node:path'
+import {join,dirname,extname,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -274,8 +276,10 @@ export function buildSceneJob(input,assets,library){
  // Scene parts are local to their instances. Retain the empty array for job cleanup.
  return {source,mode,parts:[],instances:list}
 }
-export function createApp(base=join(root,'data'),generationOptions){
- const jobs=new Map(), settings=createPreferences(base,jobs)
+export function createApp(base,generationOptions){
+ const locations=base?{exports:join(dirname(base),'exports')}:storagePaths()
+ base??=locations.data
+ const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
  let queue=Promise.resolve()
  return http.createServer(async(req,res)=>{
@@ -310,6 +314,12 @@ export function createApp(base=join(root,'data'),generationOptions){
     const bound=req.headers['x-forma-scope']||url.searchParams.get('scope')
     demand(!bound||bound===scope,
      'Another window switched folders. Reload to open the new workspace.',409)
+   }
+   if(path==='/api/handoff'){
+    demand(!bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
+    const state=settings.active
+    const bytes=await body(req,200*1024*1024)
+    return send(res,await saveHandoff({query:url.searchParams,bytes,settings,state,checkAsset}),201)
    }
    if(path.startsWith('/api/generation/')){
     demand(!bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma editor.',403)

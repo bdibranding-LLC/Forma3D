@@ -1,7 +1,10 @@
+import {profileDefaults} from './gameProfiles.js'
+
 export const preferenceDefaults=Object.freeze({
  blenderPath:'',device:'auto',projectPath:'',exportPath:'',libraryPath:'',
  saveDelay:160,retention:30,startup:'last',theme:'dark',language:'en',
  quality:'auto',shadows:true,antialias:true,fps:60,
  exportFormat:'blend',renderQuality:'final',naming:'character',prefix:'Forma3D',
+ handoffPath:'',gameProfile:'unreal',gameProfiles:profileDefaults,
  localOnly:true,integrations:'enabled'
 })

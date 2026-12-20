@@ -4,8 +4,10 @@ import {execFile,execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
 
 const app=resolve(import.meta.dirname,'..')
-export const defaultBlenderPath=process.env.FORMA_BLENDER||'C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe'
 const windows=process.platform==='win32'
+const programFiles=process.env.ProgramFiles||'C:\\Program Files'
+const standard=join(programFiles,'Blender Foundation','Blender 5.2','blender.exe')
+const override=process.env.FORMA_BLENDER
 const runFile=promisify(execFile)
 export function blenderEnvironment(){
  return Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(MESHY_API_KEY|TRIPO_API_KEY|FORMA_MCP_TOKEN)$/i.test(k)))
@@ -39,25 +41,84 @@ function childOf(parent,path){
  return rel!==''&&!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)
 }
 
-// Settings may select an installed copy, not turn a browser-supplied filename
-// into an arbitrary executable. Portable installs require an explicit trusted
-// FORMA_BLENDER environment variable before server startup.
-export function blenderExecutable(path=''){
- if(path==='')path=defaultBlenderPath
- if(!localVolume(path))return null
+// Query both machine-wide uninstall views. Never read user registrations,
+// execute uninstall strings or substitute client paths in shell commands.
+const blenderQuery=String.raw`
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$keys = Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+  'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue
+$raw = [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
+$rows = foreach ($key in $keys) {
+    if ($key.GetValue('DisplayName', '', $raw) -notlike 'Blender*') { continue }
+    $record = @{}
+    foreach ($name in 'DisplayName','Publisher','DisplayVersion','InstallLocation','DisplayIcon') {
+        $record[$name] = $key.GetValue($name, '', $raw)
+    }
+    $record
+}
+ConvertTo-Json -InputObject @($rows) -Compress
+`
+function registryPath(row){
+ if(row?.Publisher!=='Blender Foundation'||!/^Blender(?: 5\.2(?:\.\d+)?(?: LTS)?)?$/i.test(row.DisplayName)||
+    !/^5\.2(?:\.\d+)*(?: LTS)?$/i.test(row.DisplayVersion))return null
+ const dir=row.InstallLocation
+ // Some installers omit InstallLocation but supply "path\blender.exe",0.
+ const icon=typeof row.DisplayIcon==='string'&&/^("[^"]+"|[^"]+?)(?:,-?\d+)?$/.exec(row.DisplayIcon)
+ const path=dir&&typeof dir==='string'?dir.replace(/[\\/]+$/,'')+'\\blender.exe':icon&&icon[1].replaceAll('"','')
+ if(!local(path)||basename(path).toLowerCase()!=='blender.exe'||dirname(path)===dirname(dirname(path)))return null
+ return resolve(path)
+}
+function regularBlenderFile(path){
+ const actual=realpathSync.native(path)
+ return local(actual)&&!relative(path,actual)&&statSync(actual).isFile()?actual:null
+}
+function checkedBlender(path){
  try{
-  const exe=realpathSync.native(path)
-  if(!local(exe)||!statSync(exe).isFile())return null
+  const exe=regularBlenderFile(path)
   const name=windows?'blender.exe':'blender'
-  if(basename(exe).toLowerCase()!==name||basename(path).toLowerCase()!==name)return null
+  if(!exe||basename(exe).toLowerCase()!==name)return null
   const dir=dirname(exe)
-  const installed=windows&&childOf(process.env.ProgramFiles||'C:\\Program Files',exe)
-  const trusted=local(defaultBlenderPath)&&relative(resolve(defaultBlenderPath),exe)===''
-  if(!trusted&&!installed)return null
-  if(windows&&(!statSync(join(dir,'5.2/scripts/addons_core/cycles/__init__.py')).isFile()||
-                !statSync(join(dir,'python313.dll')).isFile()))return null
+  if(windows&&(!regularBlenderFile(join(dir,'5.2/scripts/addons_core/cycles/__init__.py'))||
+                !regularBlenderFile(join(dir,'python313.dll'))))return null
   return exe
  }catch{return null}
+}
+
+// Snapshot local machine registrations once per process. A disconnected
+// drive or redirected executable still fails the file checks on each use.
+let registered
+function installedBlenders(){
+ if(!windows)return []
+ if(registered)return registered
+ registered=[]
+ try{
+  const ps=join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
+  const rows=JSON.parse(execFileSync(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',blenderQuery],
+   {env:blenderEnvironment(),windowsHide:true,timeout:5000,encoding:'utf8',stdio:['ignore','pipe','pipe']}))
+  for(const path of new Set(rows.map(registryPath).filter(Boolean))){
+   const exe=localVolume(path)&&checkedBlender(path)
+   if(exe)registered.push(exe)
+  }
+ }catch{/* A missing registry reader must not block the editor. */}
+ return registered
+}
+const trustedOverride=override&&localVolume(override)
+const systemInstall=windows&&localVolume(programFiles)
+export const defaultBlenderPath=override||(systemInstall&&checkedBlender(standard))||installedBlenders()[0]||standard
+export function blenderExecutable(path=''){
+ if(path==='')path=defaultBlenderPath
+ if(!local(path))return null
+ if((trustedOverride&&!relative(override,path))||(systemInstall&&childOf(programFiles,path)))return checkedBlender(path)
+ return installedBlenders().some(exe=>!relative(exe,path))?checkedBlender(path):null
+}
+export function blenderInstallations(){
+ const paths=[]
+ for(const path of [override,standard,...installedBlenders()]){
+  if(!path||paths.some(p=>!relative(p,path)))continue
+  const exe=blenderExecutable(path)
+  if(exe)paths.push(exe)
+ }
+ return paths
 }
 
 let checking=false

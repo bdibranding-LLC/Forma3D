@@ -43,6 +43,7 @@ export function createSaveQueue(saved,send,report,delay=160){
   return flush()
  }
  return {edit,flush,retry,setDelay(value){delay=value;if(timer!==null)edit(latest)},dispose(){disposed=true;cancel()},
+  get savedRevision(){return !disposed&&!blocked&&!busy&&!pending&&latest===saved?revision:null},
   get conflict(){return blocked==='Save conflict'},
   get latest(){return latest}}
 }

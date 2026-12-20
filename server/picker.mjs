@@ -2,7 +2,7 @@ import childProcess from 'node:child_process'
 import {win32} from 'node:path'
 import {blenderEnvironment} from './studio.mjs'
 
-const dialogKinds=new Set(['blenderPath','projectPath','exportPath','libraryPath'])
+const dialogKinds=new Set(['blenderPath','projectPath','exportPath','libraryPath','handoffPath'])
 let active=false
 function fail(status,message){throw Object.assign(new Error(message),{status})}
 
@@ -36,6 +36,7 @@ try {
         $dialog.Description = switch ($env:FORMA_PICKER) {
             'projectPath' { 'Choose a local workspace folder' }
             'exportPath' { 'Choose the local export folder' }
+            'handoffPath' { 'Choose the local Studio handoff folder' }
             'libraryPath' { 'Choose the local asset library root' }
         }
         $dialog.ShowNewFolderButton = $env:FORMA_PICKER -ne 'libraryPath'

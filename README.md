@@ -12,9 +12,9 @@ npm run build
 npm start
 ```
 
-Open [the editor](http://127.0.0.1:47831/). Leave the terminal open until you finish. After building once, you can also double-click **Launch Forma3D.cmd** on Windows. The launcher needs `dist/index.html` and uses the default port. If you set `FORMA_PORT`, start with `npm start` and open the address printed in the terminal.
+Open [the editor](http://127.0.0.1:47831/). Leave the terminal open until you finish. After building once, you can also double-click **Launch Forma3D.cmd** on Windows. The launcher needs `dist/index.html`. Both launchers and the server use `FORMA_PORT` when set. For example, run `$env:FORMA_PORT = '8405'` in PowerShell before starting Forma3D in the same window. Use the same port for the optional MCP server.
 
-The server listens on this computer only. The editor uses WebGL. Blender 5.2 is optional until you export a scene or render a still. If Blender is installed elsewhere, set `$env:FORMA_BLENDER` to the full path of `blender.exe` before starting the server.
+The server listens on this computer only. The editor uses WebGL. Blender 5.2 is needed for Blender scenes and still renders. Forma3D detects machine-wide Windows installations across local drives. For portable copies, set `$env:FORMA_BLENDER` to the full path of `blender.exe` before starting the server.
 
 Open **Settings** with the gear in the header or **App settings** in the project menu. The [settings guide](docs/settings.md) covers Blender, local storage, recovery, asset libraries, graphics and export defaults.
 
@@ -27,6 +27,10 @@ Keep a separate checkout on each PC's local disk. On the second PC, install Git 
 A Git bundle is a snapshot with commit history and author details. For ongoing work with a shared repository, run `git pull --ff-only` before editing and push reviewed commits to that repository before switching PCs. Rebuild after pulling changes. Projects, local assets, generated exports, settings and keys stay on the computer that created them. Configure Blender and storage independently on each PC.
 
 ### Try an Unreal Engine handoff
+
+For a GLB prop, create an **Object** project and import [Scout.glb](examples/Scout.glb). Adjust the pivot, tint or stretch. Choose **Settings → Game Development → Unreal Engine 5** and save. In **Export**, select **Game asset (.glb + .forma.json)** and click **Save game asset**. Both files go into a fresh local folder. Review the [handoff settings](docs/settings.md#game-development) before importing the GLB into a test project. This route also supports environments, local walks and individual video takes.
+
+For an FBX via Blender, follow these steps.
 
 Start with [Scout](#try-the-included-character). Choose **Export → Save Blender copy**, open the saved `.blend` and select the meshes you want. In Blender, use **File → Export → FBX** with **Selected Objects**. For a static prop, export meshes with animation off. For a rigged character, include the armature and any animation you want to test. Import the FBX into a test folder in Unreal Editor. Check scale, facing direction, pivot and materials before using it in a level. For a character, also check the skeleton and play the imported animation.
 

@@ -1,0 +1,183 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js'
+import {describeAsset} from '../server/gameHandoff.mjs'
+import {objectProject} from '../src/objectModel.js'
+import {createObjectPreview} from '../src/objectPreview.js'
+import {exportObjectGLB,objectExportInfo} from '../src/objectExport.js'
+
+if(!globalThis.FileReader){
+ globalThis.FileReader=class{
+  async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}
+ }
+ test.after(()=>{delete globalThis.FileReader})
+}
+
+function prop(name,objectEdits={}){
+ const type=name.split('.').at(-1)
+ return {name,kind:'Prop',key:crypto.randomUUID()+'.'+type,type,enabled:true,objectEdits}
+}
+const object=(...files)=>({...objectProject('Demo'),files})
+const near=(a,b)=>assert.ok(a.distanceTo(b)<1e-5,`Expected ${b.toArray()}, got ${a.toArray()}`)
+async function open(bytes){
+ assert.ok(bytes instanceof Uint8Array)
+ const data=Buffer.from(bytes)
+ const json=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)))
+ assert.ok(!json.buffers[0].uri)
+ const model=await new GLTFLoader().parseAsync(bytes.buffer,'')
+ return {...model,json}
+}
+function fixture(){
+ const mat=new T.MeshStandardMaterial({color:0xacdeaa})
+ const mesh=new T.Mesh(new T.BoxGeometry(1,2,3),mat)
+ mesh.position.set(1,-.2,.3)
+ mesh.rotation.y=.2
+ mesh.userData={token:'SECRET'}
+ mesh.geometry.userData={token:'SECRET'}
+ mat.userData={token:'SECRET'}
+ mat.name='private/SECRET'
+ return new T.Group().add(new T.Group().add(mesh))
+}
+const firstPoint=mesh=>mesh.localToWorld(mesh.getVertexPosition(0,new T.Vector3()))
+
+test('edited GLB contains only named visible parts, baked pivots and finishes, and no private extras',async()=>{
+ const wheel=prop('C:\\SECRET\\Wheel.glb',{pivot:[1,2,3],size:[2,3,4],roughness:.25,metalness:.5,color:'#aabbcc'})
+ const obj=prop('Wheel.obj')
+ const project=object(wheel,obj,{...prop('SECRET.glb'),enabled:false},{...prop('SECRET.png'),kind:'Reference'})
+ const before=structuredClone(project)
+ const loaded=[],disposed=[]
+ const models={
+  async loadModel(key){
+   loaded.push(key)
+   return key===wheel.key?fixture():new T.Group().add(new OBJLoader().parse('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3'))
+  },
+  disposeModel(root){disposed.push(root)}
+ }
+ const {scene,json,animations}=await open(await exportObjectGLB(project,{},models))
+ assert.deepEqual(loaded,[wheel.key,obj.key])
+ assert.equal(disposed.length,2)
+ assert.deepEqual(project,before)
+ assert.deepEqual(animations,[])
+ assert.deepEqual(json.meshes.map(m=>m.name),['Wheel','Wheel_2'])
+ assert.deepEqual(json.scenes[0].extras.forma3d,objectExportInfo(project))
+ assert.ok(!JSON.stringify(json).includes(wheel.key))
+ assert.doesNotMatch(JSON.stringify(json),/SECRET/)
+ const mesh=scene.getObjectByName('Wheel')
+ near(mesh.position,new T.Vector3(1,2,3))
+ near(mesh.scale,new T.Vector3(1,1,1))
+ assert.equal(mesh.material.roughness,.25)
+ assert.equal(mesh.material.metalness,.5)
+ const tint=new T.Color(0xacdeaa).multiply(new T.Color('#aabbcc'))
+ assert.equal(mesh.material.color.getHex(),tint.getHex())
+ const reference=fixture()
+ createObjectPreview(reference).update(wheel)
+ near(firstPoint(mesh),firstPoint(reference.getObjectByProperty('isMesh',true)))
+})
+
+test('a full six-second turn matches the viewport at quarter points on each axis with facing and scale',async()=>{
+ for(const spin of ['x','y','z']){
+  const part={...prop('Door.glb',{pivot:[-.5,.3,1],size:[2,1,.5],spin}),
+   position:[.45,2,-3],rotation:[10,35,80],scale:.5}
+  const options={profile:'unreal',front:'+X',scale:2,fps:24}
+  const project=object(part)
+  const models={loadModel:fixture,disposeModel(){}}
+  const {scene,animations,json}=await open(await exportObjectGLB(project,options,models))
+  assert.deepEqual(json.scenes[0].extras.forma3d,objectExportInfo(project,options))
+  assert.equal(json.animations[0].extras.forma3d.loop,true)
+  assert.equal(animations[0].duration,6)
+  assert.equal(animations[0].tracks[0].times.length,6*24+1)
+  const mixer=new T.AnimationMixer(scene)
+  mixer.clipAction(animations[0]).play()
+  const group=fixture(),preview=createObjectPreview(group)
+  preview.update(part)
+  const mesh=scene.getObjectByName('Door')
+  assert.equal(mesh.userData.forma3d.spin,spin)
+  for(const seconds of [0,1.5,3,4.5,6]){
+   preview.animate(seconds*1000)
+   mixer.setTime(seconds)
+   const point=firstPoint(group.getObjectByProperty('isMesh',true))
+   near(firstPoint(mesh),new T.Vector3(point.z,point.y,-point.x).multiplyScalar(2))
+  }
+ }
+})
+
+test('static export keeps multi-mesh parts together and suppresses spin',async()=>{
+ const body=prop('Car.glb',{spin:'y'})
+ const models={loadModel:()=>new T.Group().add(fixture(),fixture()),disposeModel(){}}
+ const {scene,animations,json}=await open(await exportObjectGLB(object(body),{includeSpin:false},models))
+ assert.equal(scene.getObjectByName('Car').children.length,2)
+ assert.equal(new Set(json.meshes.map(m=>m.name)).size,2)
+ assert.equal(animations.length,0)
+ assert.equal(json.scenes[0].extras.forma3d.parts[0].spin,null)
+})
+
+test('mirrored geometry keeps front faces and the Blender profile defaults to 24 fps',async()=>{
+ const obj=prop('Lid.obj',{spin:'x',pivot:[-.5,0,1]})
+ const models={loadModel(){
+  const g=new OBJLoader().parse('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3')
+  g.scale.x=-1
+  return new T.Group().add(g)
+ },disposeModel(){}}
+ const {scene}=await open(await exportObjectGLB(object(obj),{profile:'blender'},models))
+ const geometry=scene.getObjectByName('Lid').geometry
+ const pt=i=>new T.Vector3().fromBufferAttribute(geometry.attributes.position,geometry.index.getX(i))
+ const face=new T.Triangle(pt(0),pt(1),pt(2))
+ near(face.getNormal(new T.Vector3()),new T.Vector3(0,0,1))
+ assert.equal(scene.userData.forma3d.fps,24)
+})
+
+test('the handoff describes each visible part, hides generation identifiers and rejects a stale profile',async()=>{
+ const part=prop('Wheel.glb',{spin:'x'})
+ part.name='Wheel '+part.key.slice(0,8)+'.glb?secret=sensitive'
+ const project=object(part),profile={front:'-X',scale:1.2,fps:60,includeSpin:true}
+ const {json}=await open(await exportObjectGLB(project,{profile:'aio',...profile},{loadModel:fixture,disposeModel(){}}))
+ const describe=p=>describeAsset(json,{kind:'prop'},project,{gameProfile:'aio',gameProfiles:{aio:p}})
+ const info=describe(profile)
+ assert.deepEqual(info.parts,[{name:'Wheel',pivot:[0,0,0],spin:'x'}])
+ assert.equal(info.front,'-X')
+ assert.equal(info.scale,1.2)
+ assert.equal(info.animation.duration,6)
+ assert.equal(info.animation.fps,60)
+ assert.equal(info.animation.loop,true)
+ assert.throws(()=>describe({...profile,includeSpin:false}),{status:409})
+})
+
+test('repeated geometry preserves per-instance transforms, color and nonuniform stretch',async()=>{
+ const item=prop('Pegs.glb',{size:[1,2,3],pivot:[-.75,.5,.4]})
+ const models={loadModel(){
+  const pegs=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),2)
+  pegs.setMatrixAt(0,new T.Matrix4().identity())
+  pegs.setMatrixAt(1,new T.Matrix4().makeTranslation(1,2,3))
+  pegs.setColorAt(1,new T.Color('#0040ff'))
+  pegs.rotation.y=.6
+  pegs.userData={unused:'SECRET'}
+  return new T.Group().add(pegs)
+ },disposeModel(){}}
+ const {scene,json}=await open(await exportObjectGLB(object(item),{scale:.5},models))
+ assert.doesNotMatch(JSON.stringify(json),/SECRET/)
+ const pegs=scene.getObjectByProperty('isInstancedMesh',true)
+ assert.equal(pegs.count,2)
+ const m=new T.Matrix4(),color=new T.Color()
+ pegs.getColorAt(1,color)
+ assert.equal(color.getHex(),0x0040ff)
+ pegs.getMatrixAt(1,m)
+ const expected=new T.Vector3(1,2,3).applyAxisAngle(new T.Vector3(0,1,0),.6).multiply(new T.Vector3(.5,1,1.5))
+ near(pegs.localToWorld(new T.Vector3().setFromMatrixPosition(m)),expected)
+})
+
+test('unavailable, hidden, invalid or cancelled exports fail without leaking loaded parts',async()=>{
+ const part=prop('Wheel.glb'),project=object(part)
+ for(const bad of [{...project,mode:'scene'},object({...part,enabled:false}),object({...part,key:'studio'})]){
+  await assert.rejects(exportObjectGLB(bad),/prop|object|visible|model/i)
+ }
+ for(const bad of [{scale:Infinity},{scale:0},{profile:'secret'},{front:'+Y'},{fps:-1}]){
+  assert.throws(()=>objectExportInfo(project,bad))
+ }
+ let disposed=0
+ const controller=new AbortController()
+ const models={loadModel(){controller.abort();return fixture()},disposeModel(){disposed++}}
+ await assert.rejects(exportObjectGLB(project,{signal:controller.signal},models),{name:'AbortError'})
+ assert.equal(disposed,1)
+})

@@ -89,7 +89,7 @@ function Rail({p,go,open,drawer}){
 }
 
 function App(){
- const {db,setDb,assets,save,error,conflict,resolveConflict,retry,preferences,configure,flush}=useWorkspace()
+ const {db,setDb,assets,save,error,conflict,resolveConflict,retry,preferences,configure,flush,savedRevision}=useWorkspace()
  const renderRequest=useRef(null)
  useAppearance(preferences)
  const t=translator(preferences.language)
@@ -142,7 +142,7 @@ function App(){
    window.addEventListener('keydown',shortcut)
    return()=>window.removeEventListener('keydown',shortcut)
  })
- const settings=(modal==='settings'||modal==='apiKeys')&&<AppSettings initialTab={modal==='apiKeys'?'keys':'blender'} projects={db?.projects||[]} save={save} flush={flush} loading={loading}
+ const settings=['settings','apiKeys','gameSettings'].includes(modal)&&<AppSettings initialTab={modal==='apiKeys'?'keys':modal==='gameSettings'?'game':'blender'} projects={db?.projects||[]} save={save} flush={flush} loading={loading}
    close={()=>open(null)} recovery={db&&!missing?()=>open('recovery'):null}
    changed={next=>{if(!db||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(next.preferences.language==='es'?'Configuración guardada':'Settings saved')}}/>
@@ -259,7 +259,7 @@ function App(){
   {modal==='hairline'&&<HairlineEditor p={p} onCancel={()=>open(null)} onApply={line=>{
    update({...hairlinePatch(p,line),active:null});modeTo('3D model');open(null);window.scrollTo(0,0)
   }}/>}
-  {modal==='export'&&<ExportDialog {...common} job={jobs[p.id]} onJob={j=>setJobs(old=>({...old,[p.id]:j}))}/>}
+  {modal==='export'&&<ExportDialog {...common} savedRevision={savedRevision} flush={flush} job={jobs[p.id]} onJob={j=>setJobs(old=>({...old,[p.id]:j}))}/>}
   {message&&<div className="toast" role="status">{message}<button aria-label={t('Dismiss message')} onClick={()=>notify('')}><X size={16}/></button></div>}
   {conflict&&<Conflict resolve={async action=>{const chosen=await resolveConflict(action);if(!chosen)return;showRestored(chosen);notify(action==='copy'?t('Local edits opened in a new project.'):t('Loaded the latest workspace.'))}}/>}
  </div></Preferences.Provider>

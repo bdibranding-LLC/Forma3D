@@ -24,6 +24,7 @@ import {translator} from './locale.js'
 import {exportStem} from './exportName.js'
 import {RenderOptions} from './RenderTools'
 import {lightingFor} from './renderSettings.js'
+import GameAssetExport from './GameAssetExport.jsx'
 
 export function Modal({open,title,children}){
  const t=translator(usePreferences().language)
@@ -133,7 +134,7 @@ async function saveArchive(p,hairInfo,preferences){
  }
  download(new Blob([zipSync(files,{level:0})],{type:'application/zip'}),exportStem(p.name,preferences)+'-workflow.zip')
 }
-export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeTo,renderRequest}){
+export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeTo,renderRequest,savedRevision,flush}){
  const preferences=usePreferences()
  const t=translator(preferences.language)
  const [format,setFormat]=useState(preferences.exportFormat)
@@ -172,11 +173,13 @@ export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeT
   <label className="field">{t('Export format')}
    <select value={format} onChange={e=>setFormat(e.target.value)} disabled={busy}>
     <option value="blend">{t('Blender scene (.blend)')}</option>
+    <option value="game">{preferences.language==='es'?'Recurso de juego':'Game asset'} (.glb + .forma.json)</option>
     <option value="png">{t('Rendered image (.png)')}</option>
     <option value="zip">{t('Workflow package (.zip)')}</option>
    </select>
   </label>
-  {format!=='zip'&&<>
+  {format==='game'&&<GameAssetExport project={p} {...{open,notify,busy,setBusy,savedRevision,flush}}/>}
+  {format!=='zip'&&format!=='game'&&<>
    {empty&&<p className="warning">{t(scene?'Show at least one scene item to export.':!object&&assets.hair?'Choose a library hairstyle or add a GLB or OBJ mesh to enable Blender export.':'Add a GLB or OBJ mesh to enable Blender export.')}</p>}
    {connected===false&&<p className="warning">{t('Blender is unavailable. Check the local installation.')}</p>}
    {!supported(p)&&<p className="warning">{t('Restore the saved head revision before exporting this character.')}</p>}

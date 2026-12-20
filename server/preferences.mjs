@@ -4,16 +4,17 @@ import {join,resolve,isAbsolute,dirname,relative,sep} from 'node:path'
 import {randomUUID,createHash} from 'node:crypto'
 import {preferenceDefaults as defaults} from '../src/preferenceDefaults.js'
 import {createWorkspaceStore} from './workspace.mjs'
-import {studioLibrary,defaultBlenderPath,blenderExecutable,testBlender,isLocalPath,localVolume} from './studio.mjs'
+import {studioLibrary,defaultBlenderPath,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume} from './studio.mjs'
+import {profileNames,validProfiles} from '../src/gameProfiles.js'
 
 const root=resolve(import.meta.dirname,'..')
 const options={
  theme:['dark','light','system'], language:['en','es'], saveDelay:[160,1000,5000,15000,30000],
  retention:[5,10,30,60,100], quality:['auto','low','high'], fps:[0,30,60],
- exportFormat:['blend','png','zip'], renderQuality:['preview','final'],
+ exportFormat:['blend','png','zip','game'], renderQuality:['preview','final'],gameProfile:Object.keys(profileNames),
  naming:['character','date','custom'], integrations:['enabled','read','off']
 }
-const paths=['blenderPath','projectPath','exportPath','libraryPath']
+const paths=['blenderPath','projectPath','exportPath','libraryPath','handoffPath']
 function requireSetting(ok,message,status=400){
  if(!ok)throw Object.assign(new Error(message),{status})
 }
@@ -24,6 +25,7 @@ function localPath(v){
 function validate(input){
  requireSetting(input&&typeof input==='object'&&!Array.isArray(input)&&Object.keys(input).every(k=>Object.hasOwn(defaults,k)),'Unknown settings.')
  const p={...defaults,...input}
+ requireSetting(validProfiles(p.gameProfiles),'Check the game export profiles.')
  for(const [key,allowed] of Object.entries(options))requireSetting(allowed.includes(p[key]),'Unsupported '+key+' option.')
  for(const field of paths)requireSetting(localPath(p[field]),'Choose an absolute local path for '+field+'.')
  requireSetting(!/[{}#]/.test(p.exportPath),'Choose a folder without Blender frame or template characters (#, {, }).')
@@ -88,7 +90,7 @@ async function records(dir,jobs,clear=false){
  return {count,bytes}
 }
 
-export function createPreferences(base,jobs){
+export function createPreferences(base,jobs,{exports:defaultExports=join(root,'exports'),legacy=false}={}){
  const file=join(base,'settings.json')
  let issue='',saved={preferences:defaults,revision:null}
  if(existsSync(file)){
@@ -102,14 +104,15 @@ export function createPreferences(base,jobs){
  function runtime(p,revision,library=studioLibrary(p.libraryPath)){
   const data=p.projectPath?folder(p.projectPath):base
   if(p.projectPath)checkWorkspaceFiles(data)
-  const exports=p.exportPath?folder(p.exportPath):join(root,'exports')
+  const exports=p.exportPath?folder(p.exportPath):defaultExports
   if(p.libraryPath){
    for(const area of ['public','dist','studio']){
     const assets=join(library.summary.path,area)
     requireSetting(!inside(assets,data)&&!inside(assets,exports),'Keep project and export folders outside the asset library files.')
    }
   }
-  return {preferences:p,revision,data,exports,library,jobSession:randomUUID(),workspace:createWorkspaceStore(data,p.retention),
+  const handoff=p.handoffPath||join(exports,'Handoff')
+  return {preferences:p,revision,data,exports,handoff,library,jobSession:randomUUID(),workspace:createWorkspaceStore(data,p.retention),
    scope:createHash('sha256').update(JSON.stringify([data,p.libraryPath])).digest('hex')}
  }
  let current
@@ -129,9 +132,31 @@ export function createPreferences(base,jobs){
  }
  async function describe(){
   const {data,exports,preferences,revision,library,blocked}=current
-  return {preferences,revision,issue:blocked||issue,defaults,picker:process.platform==='win32',paths:{data,exports,defaultData:base,defaultExports:join(root,'exports'),defaultLibrary:root,defaultBlender:defaultBlenderPath},
+  return {preferences,revision,issue:blocked||issue,defaults,picker:process.platform==='win32',legacy,blenderInstallations:blenderInstallations(),
+   paths:{data,exports,handoff:current.handoff,defaultHandoff:join(exports,'Handoff'),defaultData:base,defaultExports,defaultLibrary:root,defaultBlender:defaultBlenderPath},
    blender:!!blenderExecutable(preferences.blenderPath),gpuName:current.gpuName,library:library.summary,
    cache:blocked?{count:0,bytes:0}:await records(data,jobs)}
+ }
+ // An unplugged handoff drive must never prevent opening the workspace.
+ async function handoffDirectory(state,create=false){
+  const {handoff,data,exports,preferences:p}=state
+  const validateDir=dir=>{
+   requireSetting(!inside(data,dir)&&!inside(base,dir),'Choose a handoff folder outside your project data.')
+   if(p.libraryPath)for(const name of ['public','dist','studio']){
+    requireSetting(!inside(join(state.library.summary.path,name),dir),'Choose a handoff folder outside asset packages.')
+   }
+  }
+  if(!p.handoffPath){
+   validateDir(handoff)
+   if(!create)return
+   if(!p.exportPath)await mkdir(exports,{recursive:true})
+   folder(exports)
+   try{await mkdir(handoff)}catch(e){if(e.code!=='EEXIST')throw e}
+  }
+  const dir=folder(handoff)
+  validateDir(dir)
+  await writable(dir)
+  return dir
  }
  async function probe(path){
   requireSetting(localPath(path),'Choose the local Blender executable.')
@@ -165,6 +190,8 @@ export function createPreferences(base,jobs){
     p.startup='last'
    }
    if(p.exportPath)await writable(next.exports)
+   if(p.handoffPath!==old.handoffPath||p.projectPath!==old.projectPath||p.libraryPath!==old.libraryPath||p.exportPath!==old.exportPath)
+    await handoffDirectory(next)
    if(p.libraryPath&&p.libraryPath!==old.libraryPath)requireSetting(Object.values(next.library.assets).some(Boolean),'No supported asset packages found in this folder.')
    await mkdir(base,{recursive:true})
    const temp=file+'.'+next.revision+'.tmp'
@@ -185,5 +212,5 @@ export function createPreferences(base,jobs){
   requireSetting(!current.blocked,'Restore the workspace before clearing its cache.')
   return records(current.data,jobs,true)
  }
- return {get active(){return current},get updating(){return updating},describe,update,probe,clean}
+ return {get active(){return current},get updating(){return updating},describe,update,probe,clean,handoffDirectory}
 }

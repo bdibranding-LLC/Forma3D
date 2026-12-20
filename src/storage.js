@@ -159,7 +159,8 @@ export function useWorkspace(){
   install(latest,next)
   return next.projects.find(p=>p.id===next.current)
  },[install])
- return {db,setDb,assets,preferences,configure,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry}
+ return {db,setDb,assets,preferences,configure,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry,
+  savedRevision:()=>writer.current?.savedRevision}
 }
 
 export function download(blob,name){

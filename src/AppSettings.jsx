@@ -10,6 +10,8 @@ import notices from '../THIRD_PARTY_NOTICES.md?raw'
 import license from '../LICENSE?raw'
 import {KeyRound} from 'lucide-react'
 import ProviderKeys from './ProviderKeys.jsx'
+import {Gamepad2,Clapperboard,Boxes,Hexagon} from 'lucide-react'
+import {profileNames,fronts,frameRates} from './gameProfiles.js'
 
 const sections=[
  ['blender',Box,'Blender','Blender',['blenderPath','device']],
@@ -19,6 +21,7 @@ const sections=[
  ['general',SlidersHorizontal,'General','General',['startup','language','theme']],
  ['graphics',Monitor,'Graphics','Gráficos',['quality','fps','shadows','antialias']],
  ['export',PackageOpen,'Export','Exportar',['exportFormat','renderQuality','naming','prefix']],
+ ['game',Gamepad2,'Game Development','Desarrollo de juegos',['handoffPath','gameProfile','gameProfiles']],
  ['privacy',ShieldCheck,'Privacy','Privacidad',['localOnly','integrations']],
  ['keys',KeyRound,'API keys','Claves API',[]],
  ['about',Info,'About','Acerca de',[]]
@@ -43,7 +46,10 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
   let live=true
   const dialog=ref.current
   dialog.showModal()
-  api('settings').then(result=>{if(live){setData(result);edit(result.preferences)}}).catch(e=>{if(live)warn(e.message)})
+  api('settings').then(result=>{
+   if(!result.preferences?.gameProfiles)throw Error('Restart Forma3D to use the updated settings.')
+   if(live){setData(result);edit(result.preferences)}
+  }).catch(e=>{if(live)warn(e.message)})
   return ()=>{live=false;dialog.close()}
  },[])
  function go(key){
@@ -65,7 +71,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
  function apply(){
   run('save',async()=>{
    const preferences={...p}
-   for(const key of ['projectPath','exportPath','libraryPath','blenderPath'])preferences[key]=p[key].trim()
+   for(const key of ['projectPath','exportPath','libraryPath','blenderPath','handoffPath'])preferences[key]=p[key].trim()
    changed(await api('settings','POST',{revision:data.revision,preferences,refreshLibrary:!!scan}))
   })
  }
@@ -111,6 +117,13 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
     return <>
      <p>{s('Choose how Forma3D builds scenes and renders images on this computer.','Elige cómo Forma3D crea escenas y renderiza imágenes en este equipo.')}</p>
      {path('blenderPath',s('Blender executable','Ejecutable de Blender'),paths.defaultBlender)}
+     {!!data.blenderInstallations?.length&&<div className="blenderDetected">
+      <small>{s('Detected on this PC','Detectado en este equipo')}</small>
+      {data.blenderInstallations.map(exe=><button type="button" key={exe} title={exe}
+       aria-pressed={(p.blenderPath||paths.defaultBlender)===exe} onClick={()=>set('blenderPath',exe)}>
+       <Box/><span>{exe}</span>{(p.blenderPath||paths.defaultBlender)===exe&&<Check/>}
+      </button>)}
+     </div>}
      <div className="probeRow">
       <button className="outline" onClick={()=>run('probe',async()=>{tested(null);tested(await api('settings/blender','POST',{path:p.blenderPath.trim()}))})}>
        {spin('probe')||<RefreshCw/>}{s('Test connection','Probar conexión')}
@@ -127,6 +140,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
    }
    case 'storage':
     return <>
+     {data.legacy&&<p className="warning">{s('This installation still uses the original folders. Close the editor and run Setup again to move them outside the app.','La instalación conserva las carpetas originales. Cierra el editor y ejecuta el instalador para moverlas fuera de la aplicación.')}</p>}
      <p>{s('Use local folders. Leave a path blank to use its default.','Usa carpetas locales. Deja la ruta vacía para usar la predeterminada.')}</p>
      {path('projectPath',s('Project folder','Carpeta de proyectos'),paths.defaultData)}
      <small>{s('Select an empty folder or a workspace with workspace.json. Switching folders leaves all current files where they are.','Elige una carpeta vacía o un espacio de trabajo con workspace.json. Los archivos actuales se conservarán en su lugar.')}</small>
@@ -192,14 +206,50 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
      {toggle('shadows',s('Shadows','Sombras'),s('Show model shadows in the 3D view.','Mostrar sombras en la vista 3D.'))}
      {toggle('antialias',s('Anti-aliasing','Suavizado'),s('Smooth edges on silhouettes and fine details.','Suavizar bordes y detalles finos.'))}
     </>
+   case 'game':{
+    const id=p.gameProfile,profile=p.gameProfiles[id]
+    const update=(key,value)=>set('gameProfiles',{...p.gameProfiles,[id]:{...profile,[key]:value}})
+    const icons={unreal:Gamepad2,aio:Clapperboard,blender:Boxes,glb:Hexagon}
+    const exportFolder=p.exportPath.trim()||paths.defaultExports
+    return <>
+     <p>{s('Choose a target for game exports. Each profile keeps its own prop settings.','Elige un destino para los recursos de juego. Cada perfil guarda los ajustes de sus objetos.')}</p>
+     <div className="gameTargets" role="group" aria-label={s('Export profile','Perfil de exportación')}>
+      {Object.entries(profileNames).map(([key,label])=>{
+       const Icon=icons[key]
+       return <button type="button" key={key} aria-pressed={id===key} onClick={()=>set('gameProfile',key)}>
+        <Icon/><span>{label}</span>{id===key&&<Check/>}
+       </button>
+      })}
+     </div>
+     {path('handoffPath',s('Studio handoff folder','Carpeta de entrega a Studio'),exportFolder+(exportFolder.includes('\\')?'\\':'/')+'Handoff')}
+     <small>{s('Each export saves one GLB and its .forma.json metadata in a new local folder.','Cada exportación guarda un GLB y sus metadatos .forma.json en una carpeta local nueva.')}</small>
+     <h3>{s('Object settings','Ajustes del objeto')} · {profileNames[id]}</h3>
+     <div className="gameOptions">
+      <label>{s('Scale multiplier','Factor de escala')}<input type="number" min="0.001" max="1000" step="any" value={profile.scale??''}
+       onChange={e=>update('scale',e.target.value===''?null:e.target.valueAsNumber)}/></label>
+      <label>{s('Front axis','Eje frontal')}<select value={profile.front} onChange={e=>update('front',e.target.value)}>
+       {fronts.map(value=><option key={value}>{value}</option>)}
+      </select></label>
+      <label>{s('Spin frame rate','Frecuencia de giro')}<select value={profile.fps} onChange={e=>update('fps',Number(e.target.value))}>
+       {frameRates.map(n=><option value={n} key={n}>{n} FPS</option>)}
+      </select></label>
+     </div>
+     <label className="prefLine">
+      <span><b>{s('Include rotation loops','Incluir bucles de giro')}</b><small>{s('Bake one full turn in six seconds for each spinning part.','Guarda una vuelta completa en seis segundos por cada pieza giratoria.')}</small></span>
+      <input type="checkbox" role="switch" aria-label={s('Include rotation loops','Incluir bucles de giro')} checked={profile.includeSpin} onChange={e=>update('includeSpin',e.target.checked)}/>
+     </label>
+     <small className="gameNote">{s('GLB uses metres and +Y up. Export walks and video takes in their original rig with bone names, timing, root motion and facial shapes preserved.','El GLB usa metros y +Y hacia arriba. Las caminatas y tomas conservan el esqueleto, los nombres de huesos, los tiempos, el movimiento de raíz y las formas faciales.')}</small>
+    </>
+   }
    case 'export':
     return <>
-     {picker('exportFormat',s('Default format','Formato predeterminado'),[['blend',s('Blender scene','Escena de Blender')],['png',s('PNG image','Imagen PNG')],['zip',s('Workflow ZIP','ZIP del proyecto')]])}
+     {picker('exportFormat',s('Default format','Formato predeterminado'),[['blend',s('Blender scene','Escena de Blender')],['game',s('Game asset','Recurso de juego')],['png',s('PNG image','Imagen PNG')],['zip',s('Workflow ZIP','ZIP del proyecto')]])}
      {picker('renderQuality',s('PNG resolution','Resolución PNG'),[['preview','960 px'],['final','2400 px']],s('Length of the longest edge.','Longitud del lado más largo.'))}
      {picker('naming',s('Filename pattern','Patrón del nombre'),[['character',s('Project first','Proyecto primero')],['date',s('Date first','Fecha primero')],['custom',s('Custom prefix','Prefijo personalizado')]])}
      {p.naming==='custom'&&<label className="prefPath">{s('Filename prefix','Prefijo del archivo')}<input maxLength={40} value={p.prefix} onChange={e=>set('prefix',e.target.value)}/></label>}
      <h3>{s('Example filename','Ejemplo de nombre')}</h3>
-     <code>{exportStem('Scout',p,new Date('2026-01-08T12:00:00Z'))}{p.exportFormat==='zip'?'-workflow.zip':'-a1b2c3d4.'+p.exportFormat}</code>
+     <code>{(p.exportFormat==='game'?['glb','forma.json']:[p.exportFormat]).map(ext=>
+      exportStem('Scout',p,new Date('2026-01-08T12:00:00Z'))+(ext==='zip'?'-workflow.zip':'-a1b2c3d4.'+ext)).join('\n')}</code>
     </>
    case 'keys':
     return <>
