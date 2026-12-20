@@ -1,0 +1,11 @@
+.walkSkeleton{padding:0 .9rem;flex-shrink:0}
+.walkAngles{display:flex;position:absolute;top:4.7rem;gap:2px;padding:3px;z-index:1}
+.walkAngles button{height:2.05rem;padding:0 .85rem;font-size:.88rem;white-space:nowrap}
+.walkAngles button[aria-pressed=true]{color:#f5f2ff;background:#514966}
+.walkSkeleton[aria-pressed=true]{background:#d1c3ff;color:#221c36}
+.motionCanvas .sceneMount{position:relative}
+@container (max-width:440px){
+ .walkAngles button{padding:0 .5rem;font-size:.81rem}
+ .walkSkeleton{padding:0 .62rem}
+ .walkSkeleton svg{display:none}
+}

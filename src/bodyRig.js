@@ -1,0 +1,163 @@
+import * as T from 'three'
+
+const c=Math.cos(.55),s=Math.sin(.55)
+
+// Bind axes match bodyModel (Y up, +Z forward). Place pivots in its
+// millimetre coordinate system, then convert to parent-local metres.
+function skeleton(scale,legs,span){
+ const bones={}
+ const add=(parent,name,x,y,z)=>{
+  const bone=new T.Bone()
+  bones[name]=bone
+  bone.name=name
+  bone.position.set(x,y,z).multiplyScalar(scale)
+  if(parent){
+   parent.add(bone)
+   bone.position.sub(parent.getWorldPosition(new T.Vector3()))
+  }
+  return bone
+ }
+ const root=add(null,'Root',0,0,0)
+ const hips=add(root,'Hips',0,915,-9)
+ const spine=add(hips,'Spine',0,1060,-14)
+ const chest=add(spine,'Chest',0,1260,-15)
+ const neck=add(chest,'Neck',0,1492,-14)
+ add(neck,'Head',0,1585,-10)
+ for(const side of [-1,1]){
+  const prefix=side>0?'Left':'Right'
+  const limb=(parent,name,x,y,z)=>add(parent,prefix+name,x*side,y,z)
+  const thigh=limb(hips,'UpperLeg',86*legs,915,-9)
+  const shin=limb(thigh,'LowerLeg',103*legs,484,17)
+  const foot=limb(shin,'Foot',121*legs,89,0)
+  limb(foot,'Toes',121*legs+12,0,132)
+  const shoulder=limb(chest,'Shoulder',43*span,1430,-12)
+  const upper=limb(shoulder,'UpperArm',177*span,1424,0)
+  const lower=limb(upper,'LowerArm',177*span+315*s,1424-315*c,-6)
+  limb(lower,'Hand',177*span+578*s,1424-578*c,46)
+ }
+ return bones
+}
+
+function smooth(a,b,value){
+ const t=Math.max(0,Math.min(1,(value-a)/(b-a)))
+ return t*t*(3-2*t)
+}
+
+// Work from the generator's part names. Spatial proximity alone would
+// attach fingertips to trousers and split the mirrored pants at the inseam.
+function partType(mesh){
+ const name=(mesh.userData.name||mesh.name).replaceAll('_',' ').replace(/ \d+$/,'')
+ const label=name.replace(/^(Left|Right) /,'')
+ if(['arm','short sleeve','sleeve trim','sleeve piping','palm','thumb','nail'].includes(label)||label.endsWith(' finger'))return 'arm'
+ if(['joggers','ankle ribbing','articulated knee','outside seam','pocket binding','pocket tape','cuff accent'].includes(label))return 'leg'
+ if(['outsole','midsole','knit trainer','heel piping','toe seam','eyelet stay','lace','ankle binding'].includes(label))return 'shoe'
+ if(['Performance tee','Turned hem','Crew collar','Front raglan stitch','Side panel','Reflective detail','Neck'].includes(label))return 'torso'
+ return 'head'
+}
+
+function weightField(bones,span,joints,weights){
+ const ids=Object.fromEntries(Object.keys(bones).map((key,i)=>[key,i]))
+ const sides=['Right','Left'].map(side=>Object.fromEntries(
+  Object.keys(ids).filter(key=>key.startsWith(side)).map(key=>[key.slice(side.length),ids[key]])))
+ let slot
+ const blend=(a,b,t)=>{
+  joints[slot]=a;weights[slot]=1-t
+  joints[slot+1]=b;weights[slot+1]=t
+ }
+ return (i,part,x,y,z)=>{
+  slot=i*4
+  const side=sides[x>0?1:0],ax=Math.abs(x)
+  if(part==='head'){
+   joints[slot]=ids.Head;weights[slot]=1
+  }else if(part==='arm'){
+   // Distance down the oblique sleeve axis of the original A-pose.
+   const d=(ax-177*span)*s+(1424-y)*c
+   if(d<190)blend(side.Shoulder,side.UpperArm,smooth(-22,113,d))
+   else if(d<460)blend(side.UpperArm,side.LowerArm,smooth(254,376,d))
+   else blend(side.LowerArm,side.Hand,smooth(551,607,d))
+  }else if(part==='shoe'){
+   // Keep the sole flat when the heel rises, smoothing the toe box above it.
+   const upper=smooth(0,64,y)
+   blend(side.Foot,side.Toes,smooth(103-28*upper,132+24*upper,z))
+  }else if(part==='leg'&&y<946){
+   if(y<305)blend(side.Foot,side.LowerLeg,smooth(117,186,y))
+   else if(y<640)blend(side.LowerLeg,side.UpperLeg,smooth(418,550,y))
+   else{
+    // Both halves share the centre line down to y=803. Anchor this to
+    // the pelvis and progressively allow more movement on the outside.
+    const outside=smooth(0,95,ax)
+    blend(side.UpperLeg,ids.Hips,smooth(705+77*outside,803+141*outside,y))
+   }
+  }else if(y<1145)blend(ids.Hips,ids.Spine,smooth(970,1140,y))
+  else if(y<1300)blend(ids.Spine,ids.Chest,smooth(1150,1300,y))
+  else if(y<1540){
+   const shoulder=smooth(42,162,ax/span)*smooth(1300,1420,y)
+   const neck=(1-shoulder)*smooth(1450,1540,y)
+   joints[slot]=ids.Chest;weights[slot]=1-shoulder-neck
+   joints[slot+1]=side.Shoulder;weights[slot+1]=shoulder
+   joints[slot+2]=ids.Neck;weights[slot+2]=neck
+  }else blend(ids.Neck,ids.Head,smooth(1540,1600,y))
+ }
+}
+
+// The generated body has one shared origin and solid materials. Keep all
+// vertices, sharing one skin and batching the triangle groups by material.
+function skin(group,bones,scale,span){
+ const batches=new Map()
+ let count=0,indices=0
+ group.traverse(mesh=>{
+  if(!mesh.isMesh)return
+  const {geometry:g,material}=mesh
+  if(mesh.isSkinnedMesh||Array.isArray(material)||!g.index||!g.attributes.normal)
+   throw Error('Choose an original generated Forma body.')
+  if(!batches.has(material))batches.set(material,[])
+  batches.get(material).push(mesh)
+  count+=g.attributes.position.count
+  indices+=g.index.count
+ })
+ if(!count)throw Error('The body contains no geometry.')
+ const geometry=new T.BufferGeometry()
+ const positions=new Float32Array(count*3),normals=new Float32Array(count*3)
+ const joints=new Uint8Array(count*4),weights=new Float32Array(count*4)
+ const faces=new Uint32Array(indices)
+ const setWeights=weightField(bones,span,joints,weights)
+ let vertex=0,face=0
+ const materials=[]
+ for(const [material,meshes] of batches){
+  const start=face
+  for(const mesh of meshes){
+   const {index,attributes:{position,normal}}=mesh.geometry
+   const part=partType(mesh)
+   for(let i=0;i<index.count;i++)faces[face++]=vertex+index.getX(i)
+   for(let i=0;i<position.count;i++,vertex++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i),k=3*vertex
+    positions[k]=x;positions[k+1]=y;positions[k+2]=z
+    normals[k]=normal.getX(i);normals[k+1]=normal.getY(i);normals[k+2]=normal.getZ(i)
+    setWeights(vertex,part,x/scale,y/scale,z/scale)
+   }
+  }
+  geometry.addGroup(start,face-start,materials.length)
+  materials.push(material.clone())
+ }
+ geometry.setIndex(new T.BufferAttribute(faces,1))
+ geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+ geometry.setAttribute('normal',new T.BufferAttribute(normals,3))
+ geometry.setAttribute('skinIndex',new T.BufferAttribute(joints,4))
+ geometry.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
+ const mesh=new T.SkinnedMesh(geometry,materials)
+ mesh.name='Body'
+ mesh.castShadow=mesh.receiveShadow=true
+ mesh.bind(new T.Skeleton(Object.values(bones)))
+ return mesh
+}
+
+export function rigBody(group,{height=1.78,build=1,shoulders=1}={}){
+ const scale=height/1780,legs=1+(build-1)*.7,span=1+(shoulders-1)*.85+(build-1)*.22
+ const root=new T.Group()
+ root.name='Forma'
+ const bones=skeleton(scale,legs,span)
+ root.add(bones.Root)
+ root.updateMatrixWorld(true)
+ root.add(skin(group,bones,scale,span))
+ return {root,bones}
+}

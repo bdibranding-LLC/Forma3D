@@ -19,25 +19,34 @@ import {editedLine} from './hairline'
 import {Scissors,Layers} from 'lucide-react'
 import {LockKeyhole} from 'lucide-react'
 
+import {translator} from './locale.js'
+import {usePreferences} from './preferences.jsx'
+import GenerateModel from './GenerateModel.jsx'
+import LocalBody from './LocalBody.jsx'
+import RigWalk from './RigWalk.jsx'
+
 export function ImportButton({label,accept,kind,add,loading}){
+ const t=translator(usePreferences().language)
  const file=useRef()
- return <><button className="outline full" disabled={loading} onClick={()=>file.current.click()}><Upload/>{loading?'Adding files…':label}</button><input hidden type="file" accept={accept} ref={file} multiple onChange={e=>{add([...e.target.files],kind);e.target.value=''}}/></>
+ return <><button className="outline full" disabled={loading} onClick={()=>file.current.click()}><Upload/>{t(loading?'Adding files…':label)}</button><input hidden type="file" accept={accept} ref={file} multiple onChange={e=>{add([...e.target.files],kind);e.target.value=''}}/></>
 }
 export function FileList({p,update,files,focus}){
+ const t=translator(usePreferences().language)
  function toggle(f){
   const patch=hiddenTop(f)?{enabled:true,hiddenLayers:undefined}:{enabled:!f.enabled}
   update({files:setPart(p,{...f,...patch})})
  }
  return <div className="fileList">{files.map(f=>['Pendant','Piercing'].includes(f.kind)?<div className="fileRow" key={f.key}>
-  <span className="fileTitle"><Box/><span>{f.name}<small>{f.kind} · Edit in Wardrobe</small></span></span>
+  <span className="fileTitle"><Box/><span>{f.name}<small>{t(f.kind)} · {t('Edit in Wardrobe')}</small></span></span>
  </div>:<div key={f.key} className={'fileRow'+(p.active===f.key?' activeFile':'')}>
   <button className="fileTitle" onClick={()=>{if(isMesh(f)&&!f.enabled)toggle(f);focus(f)}} title={f.name}>
-   {isPhoto(f)?<img src={asset(f)} alt=""/>:isMesh(f)?<Box/>:<Film/>}<span>{f.name}<small>{f.kind} · {(f.size/1048576).toFixed(1)} MB{f.hiddenLayers?.length?' · Hidden '+f.hiddenLayers.join(', '):''}</small></span>
-  </button>{isMesh(f)&&<button className="icon" title={f.enabled&&!hiddenTop(f)?'Exclude from model and export':'Include in model and export'} aria-label={(f.enabled&&!hiddenTop(f)?'Hide ':'Show ')+f.name} onClick={()=>toggle(f)}>{f.enabled&&!hiddenTop(f)?<Eye/>:<EyeOff/>}</button>}
+   {isPhoto(f)?<img src={asset(f)} alt=""/>:isMesh(f)?<Box/>:<Film/>}<span>{f.name}<small>{t(f.kind)} · {(f.size/1048576).toFixed(1)} MB{f.hiddenLayers?.length?' · '+t('Hidden')+' '+f.hiddenLayers.map(layer=>t(layer)).join(', '):''}</small></span>
+  </button>{isMesh(f)&&<button className="icon" title={t(f.enabled&&!hiddenTop(f)?'Exclude from model and export':'Include in model and export')} aria-label={t(f.enabled&&!hiddenTop(f)?'Hide {name}':'Show {name}',{name:f.name})} onClick={()=>toggle(f)}>{f.enabled&&!hiddenTop(f)?<Eye/>:<EyeOff/>}</button>}
  </div>)}</div>
 }
 const partLabel=kind=>kind==='Top'?'Top (shirt)':kind==='Trousers'?'Trousers (pants)':kind
 export function Transform({p,update,file,hair=false,title}){
+ const t=translator(usePreferences().language)
  const shoes=!hair&&isFootwear(p,file)
  const slot=hair?null:garmentSlot(p,file)
  const fitted=shoes?isFittedShoe(p,file):Boolean(slot&&isFittedGarment(p,file))
@@ -50,18 +59,19 @@ export function Transform({p,update,file,hair=false,title}){
   else edit(patch)
  }
  function change(prop,value){apply({[prop]:value})}
- return <div className="transform"><div className="row"><strong>{title||(hair?'Fit hairstyle':shoes||slot?partLabel(file.kind):'Fit part')}</strong><button className="textButton" onClick={()=>apply(defaultFit)}>Reset</button></div>
- {shoes&&<div className="checkList"><label><input type="checkbox" checked={fitted} onChange={e=>edit({fitFeet:e.target.checked})}/>Fit to feet</label>
- <small>{fitted?'Adjust both shoes from their fitted positions. Hide this pair to restore the original shoes.':'Free placement keeps the original shoes visible.'}</small></div>}
+ return <div className="transform"><div className="row"><strong>{t(title||(hair?'Fit hairstyle':shoes||slot?partLabel(file.kind):'Fit part'))}</strong><button className="textButton" onClick={()=>apply(defaultFit)}>{t('Reset')}</button></div>
+ {shoes&&<div className="checkList"><label><input type="checkbox" checked={fitted} onChange={e=>edit({fitFeet:e.target.checked})}/>{t('Fit to feet')}</label>
+ <small>{t(fitted?'Adjust both shoes from their fitted positions. Hide this pair to restore the original shoes.':'Free placement keeps the original shoes visible.')}</small></div>}
  {slot&&<div className="checkList">
-  <label><input type="checkbox" checked={fitted} onChange={e=>edit({fitBody:e.target.checked})}/>Fit to body</label>
-  <small>{fitted?'Fine-tune the fit below. Hide this file to restore the original '+original+'.':'Free placement keeps the original '+original+' visible.'}</small>
+  <label><input type="checkbox" checked={fitted} onChange={e=>edit({fitBody:e.target.checked})}/>{t('Fit to body')}</label>
+  <small>{t(fitted?'Fine-tune the fit below. Hide this file to restore the original '+original+'.':'Free placement keeps the original '+original+' visible.')}</small>
  </div>}
- {['position','rotation'].map(name=><div key={name}><small>{name==='position'?(fitted?'Offset (m)':'Position (m)'):'Rotation (°)'}</small><div className="vector">{settings[name].map((n,i)=><label key={i}>{'XYZ'[i]}<input type="number" step={name==='position'?(fitted?.001:.01):fitted?1:5} value={n} onChange={e=>change(name,settings[name].map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}</div></div>)}
- <label className="row">Scale<input className="shortInput" type="number" step={fitted?.01:.05} min=".00001" max="10000" value={settings.scale} onChange={e=>change('scale',Math.min(10000,Math.max(.00001,Number(e.target.value))))}/></label>
+ {['position','rotation'].map(name=><div key={name}><small>{t(name==='position'?(fitted?'Offset (m)':'Position (m)'):'Rotation (°)')}</small><div className="vector">{settings[name].map((n,i)=><label key={i}>{'XYZ'[i]}<input type="number" step={name==='position'?(fitted?.001:.01):fitted?1:5} value={n} onChange={e=>change(name,settings[name].map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}</div></div>)}
+ <label className="row">{t('Scale')}<input className="shortInput" type="number" step={fitted?.01:.05} min=".00001" max="10000" value={settings.scale} onChange={e=>change('scale',Math.min(10000,Math.max(.00001,Number(e.target.value))))}/></label>
  </div>
 }
 function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
+ const t=translator(usePreferences().language)
  const base=p.source==='brandon',current=selectedHair(library,p)
  const {keys,temporary}=useFavorites()
  const {favorites,defaults}=quickPicks(library,p.source,keys)
@@ -87,17 +97,17 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
  }
  return <div className="hair">
   {base&&<HairColor skin value={p.sculpt?.skinTone} onChange={skinTone=>{update({sculpt:{...sculptFor(p),skinTone},active:null});modeTo('3D model')}}/>}
-  {assets.hair&&<button className="browseCuts" disabled={!library.length} onClick={()=>open('hair')}><Scissors/><span>GTA6 hairstyles<small>{catalogError?'Library unavailable · reload Forma':library.length?library.length+' styles · Browse library':'Loading styles…'}</small></span><ChevronRight/></button>}
+  {assets.hair&&<button className="browseCuts" disabled={!library.length} onClick={()=>open('hair')}><Scissors/><span>{t('GTA6 hairstyles')}<small>{t(catalogError?'Library unavailable · reload Forma':library.length?'{count} styles · Browse library':'Loading styles…',{count:library.length})}</small></span><ChevronRight/></button>}
   {currentKey&&<div className="currentCut"><span><strong>{label}</strong>{current&&!preset&&<small>{[current.presentation,current.length,...current.types].join(' · ')}</small>}</span>
    <HairFavorite id={currentKey} label={label} saved={keys.includes(currentKey)}/>
-   {!base&&<button className="textButton" onClick={()=>update({hair:0,hairFit:null})}>Remove</button>}</div>}
-  {temporary&&<small role="status" className="warning">Browser storage is unavailable. Favorites will last until you reload.</small>}
+   {!base&&<button className="textButton" onClick={()=>update({hair:0,hairFit:null})}>{t('Remove')}</button>}</div>}
+  {temporary&&<small role="status" className="warning">{t('Browser storage is unavailable. Favorites will last until you reload.')}</small>}
   {hasGroom(p)&&<HairColor value={p.hairColor} onChange={hairColor=>{update({hairColor,active:null});modeTo('3D model')}}/>}
   {assets.hair&&<HairlineButton p={p} onClick={()=>open(hasGroom(p)?'hairline':'hair')} disabled={!hasGroom(p)&&!library.length}/>}
-  {!base&&current&&<><Transform p={p} update={patch=>{update(patch);modeTo('3D model')}} hair file={p.hairFit||defaultFit}/><small>Adjust placement to match your head mesh. Check the fit from each side before export.</small></>}
-  {(base||favorites.length>0)&&<section className="quickPicks" aria-label="Quick picks">
-   <div className="row"><strong>Quick picks</strong>
-    {favorites.length>6&&<button className="textButton" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{expanded?'Show fewer':'All '+favorites.length+' favorites'}</button>}
+  {!base&&current&&<><Transform p={p} update={patch=>{update(patch);modeTo('3D model')}} hair file={p.hairFit||defaultFit}/><small>{t('Adjust placement to match your head mesh. Check the fit from each side before export.')}</small></>}
+  {(base||favorites.length>0)&&<section className="quickPicks" aria-label={t('Quick picks')}>
+   <div className="row"><strong>{t('Quick picks')}</strong>
+    {favorites.length>6&&<button className="textButton" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t(expanded?'Show fewer':'All {count} favorites',{count:favorites.length})}</button>}
    </div>
    <div className="hairGrid">
     {(expanded?favorites:favorites.slice(0,6)).map(s=>tile(s,true))}
@@ -109,13 +119,16 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
 }
 
 function Direction({p,notify}){
+ const t=translator(usePreferences().language)
  const [show,toggle]=useState(false)
- return <div className="direction"><button className="linkRow" onClick={()=>toggle(!show)} aria-expanded={show}>Step prompt <ChevronRight className={show?'turned':''}/></button>
- {show&&<><p>{promptFor(p)}</p><button className="subtle full" onClick={async()=>{try{await navigator.clipboard.writeText(promptFor(p));notify('Prompt copied.')}catch{notify('Select the prompt text to copy it.')}}}><Copy/>Copy prompt</button></>}
+ return <div className="direction"><button className="linkRow" onClick={()=>toggle(!show)} aria-expanded={show}>{t('Step prompt')}<ChevronRight className={show?'turned':''}/></button>
+ {show&&<><p>{promptFor(p)}</p><button className="subtle full" onClick={async()=>{try{await navigator.clipboard.writeText(promptFor(p));notify(t('Prompt copied.'))}catch{notify(t('Select the prompt text to copy it.'))}}}><Copy/>{t('Copy prompt')}</button></>}
  </div>
 }
 const kinds=[['Body sheet','Head sheet','Reference'],['Meshy','Tripo','Other head'],['Hair','Groom reference','Texture'],['Body','Top','Trousers','Footwear','Left arm','Right arm','Accessory','Other part'],['Cloth','Prop','Collision reference'],['Motion reference'],['Lighting reference','Environment'],['Review capture']]
 function StageTools(props){
+ const {language,localOnly}=usePreferences()
+ const t=translator(language)
  const {p,update,modeTo,moves,assets}=props,i=p.stage,brandon=p.source==='brandon'
  const [kind,setKind]=useState(i===3&&kinds[i].includes(p.partLabel)?p.partLabel:kinds[i][0])
  const files=p.files.filter(f=>f.stage===i),selected=files.find(f=>f.key===p.active&&isMesh(f))
@@ -123,35 +136,41 @@ function StageTools(props){
  const accept=i===0?'.jpg,.jpeg,.webp,.png':i===5?'.mp4,.webm':i===7?'.webm,.mp4,.jpg,.png,.jpeg,.webp':i===1?'.glb,.obj':'.glb,.obj,.png,.jpg,.jpeg,.webp'
  const mesh=accept.includes('.glb')
  return <div className="stageTools">
- {i===1&&brandon&&<button className="sourceLock" onClick={()=>props.compare()}><LockKeyhole/><span><strong>Original Meshy</strong><small>Locked reference · Compare in 3D</small></span><ChevronRight/></button>}
+ {i===3&&<LocalBody {...props}/>}
+ {!brandon&&[3,4,5].includes(i)&&<RigWalk {...props}/>}
+ {[1,3].includes(i)&&<GenerateModel {...props}/>}
+ {i===1&&brandon&&<button className="sourceLock" onClick={()=>props.compare()}><LockKeyhole/><span><strong>{t('Original Meshy')}</strong><small>{t('Locked reference · Compare in 3D')}</small></span><ChevronRight/></button>}
  {i===1&&brandon&&<HeadSculpt p={p} update={update} modeTo={modeTo} hideBeard={props.hideBeard} setHideBeard={props.setHideBeard}/>}
  {i===2&&assets.hair&&<Hair {...props}/>}
- {i===0&&<label className="field">Character brief<textarea rows={3} placeholder="Describe the silhouette, face and clothing…" value={p.brief} onChange={e=>update({brief:e.target.value})}/></label>}
- {i===3&&<><button className="outline full wardrobeLaunch" onClick={props.wardrobe}><Layers/>Open wardrobe<ChevronRight/></button>
+ {i===0&&<label className="field">{t('Character brief')}<textarea rows={3} placeholder={t('Describe the silhouette, face and clothing…')} value={p.brief} onChange={e=>update({brief:e.target.value})}/></label>}
+ {i===3&&<><button className="outline full wardrobeLaunch" onClick={props.wardrobe}><Layers/>{t('Open wardrobe')}<ChevronRight/></button>
  <OutfitColors files={files} update={update} modeTo={modeTo}/></>}
- {i===3&&brandon&&!files.some(f=>f.enabled&&!hiddenTop(f)&&f.kind==='Top'&&isFittedGarment(p,f))&&<div><div className="row"><strong>Shirt color</strong><button className="textButton" onClick={()=>update({shirt:null})}>Original</button></div>
- <div className="swatches">{['#21505a','#272735','#80433f','#546c48','#ccc2ad'].map(c=><button key={c} aria-label={'Shirt '+c} aria-pressed={(p.shirt||'#21505a')===c} style={{background:c}} onClick={()=>{update({shirt:c});modeTo('3D model')}}/>)}<input type="color" aria-label="Custom shirt color" value={p.shirt||'#21505a'} onChange={e=>{update({shirt:e.target.value});modeTo('3D model')}}/></div><small>Color changes appear in 3D and Blender.</small></div>}
- {i===5&&brandon&&moves.length>0&&<label className="field">Blender action<select aria-label="Blender action" value={p.move} onChange={e=>{update({move:+e.target.value,active:null});modeTo('Motion')}}>{moves.map(m=><option key={m.id} value={m.id}>{m.id}. {readable(m.name)}</option>)}</select><small>30 fps · {moves.find(m=>m.id===p.move)?.frames} frames. The rig preview shows joint motion.{assets.reel&&' The studio reel is a separate recording.'}</small></label>}
- {kinds[i].length>1&&<label className="field">{i===1?'Head source':'Part or reference'}<select value={kind} onChange={e=>{setKind(e.target.value);if(i===3)update({partLabel:e.target.value})}}>{kinds[i].map(k=><option key={k} value={k}>{partLabel(k)}</option>)}</select></label>}
+ {i===3&&brandon&&!files.some(f=>f.enabled&&!hiddenTop(f)&&f.kind==='Top'&&isFittedGarment(p,f))&&<div><div className="row"><strong>{t('Shirt color')}</strong><button className="textButton" onClick={()=>update({shirt:null})}>{t('Original')}</button></div>
+ <div className="swatches">{['#21505a','#272735','#80433f','#546c48','#ccc2ad'].map(c=><button key={c} aria-label={t('Shirt')+' '+c} aria-pressed={(p.shirt||'#21505a')===c} style={{background:c}} onClick={()=>{update({shirt:c});modeTo('3D model')}}/>)}<input type="color" aria-label={t('Custom shirt color')} value={p.shirt||'#21505a'} onChange={e=>{update({shirt:e.target.value});modeTo('3D model')}}/></div><small>{t('Color changes appear in 3D and Blender.')}</small></div>}
+ {i===5&&brandon&&moves.length>0&&<label className="field">{t('Blender action')}<select aria-label={t('Blender action')} value={p.move} onChange={e=>{update({move:+e.target.value,active:null});modeTo('Motion')}}>{moves.map(m=><option key={m.id} value={m.id}>{m.id}. {readable(m.name)}</option>)}</select><small>30 fps · {moves.find(m=>m.id===p.move)?.frames} {t('frames. The rig preview shows joint motion.')}{assets.reel&&' '+t('The studio reel is a separate recording.')}</small></label>}
+ {kinds[i].length>1&&<label className="field">{t(i===1?'Head source':'Part or reference')}<select value={kind} onChange={e=>{setKind(e.target.value);if(i===3)update({partLabel:e.target.value})}}>{kinds[i].map(k=><option key={k} value={k}>{t(partLabel(k))}</option>)}</select></label>}
  <div><ImportButton {...props} label={i===0?'Add concept images':i===5?'Add motion video':i===1?'Import head mesh':i===7?'Add review capture':'Import files'} accept={accept} kind={kind}/>
- <small>{mesh?'Self-contained GLB or plain OBJ'+(i===1?'':' · images for reference'):i===5?'MP4 or WebM':i===7?'Images or video':'PNG, JPEG or WebP'}</small></div>
+ <small>{mesh?t('Self-contained GLB or plain OBJ')+(i===1?'':' · '+t('images for reference')):t(i===5?'MP4 or WebM':i===7?'Images or video':'PNG, JPEG or WebP')}</small></div>
  {files.length>0&&<FileList {...props} files={files}/>}
  {selected&&<Transform {...props} file={selected}/>}
- {i===1&&<div className="external"><a target="_blank" rel="noreferrer" href="https://fal.ai/models/meshy/v7.5/image-to-3d">Meshy <ArrowUpRight/></a><a target="_blank" rel="noreferrer" href="https://fal.ai/tripo-h3.5">Tripo <ArrowUpRight/></a></div>}
- {i===4&&<a className="external" href="https://dev.epicgames.com/documentation/metahuman/from-mesh" target="_blank" rel="noreferrer">Mesh to MetaHuman guide <ArrowUpRight/></a>}
+ {!localOnly&&i===1&&<div className="external"><a target="_blank" rel="noreferrer" href="https://fal.ai/models/meshy/v7.5/image-to-3d">Meshy <ArrowUpRight/></a><a target="_blank" rel="noreferrer" href="https://fal.ai/tripo-h3.5">Tripo <ArrowUpRight/></a></div>}
+ {!localOnly&&i===4&&<a className="external" href="https://dev.epicgames.com/documentation/metahuman/from-mesh" target="_blank" rel="noreferrer">{t('Mesh to MetaHuman guide')}<ArrowUpRight/></a>}
  {i===7&&<Budget {...props}/>}
  <Direction {...props}/>
- <div className="checkList"><strong>Review checklist</strong>{steps[i].tasks.map((task,k)=><label key={task}><input type="checkbox" checked={!!p.tasks[i+'-'+k]} onChange={e=>update({tasks:{...p.tasks,[i+'-'+k]:e.target.checked}})}/>{task}</label>)}</div>
+ <div className="checkList"><strong>{t('Review checklist')}</strong>{steps[i].tasks.map((task,k)=><label key={task}><input type="checkbox" checked={!!p.tasks[i+'-'+k]} onChange={e=>update({tasks:{...p.tasks,[i+'-'+k]:e.target.checked}})}/>{t(task)}</label>)}</div>
  </div>
 }
 
 export function Budget({p,update}){
+ const t=translator(usePreferences().language)
  const total=Object.values(p.costs).reduce((n,v)=>n+(Number(v)||0),0)
- return <div className="budget"><div className="row"><strong>Project cost</strong><strong className={+p.budget>0&&total>+p.budget?'warning':''}>${total.toFixed(2)}</strong></div>
- {['Budget','Generation','Agent time','Other'].map(key=><label key={key} className="row">{key} ($)<input className="shortInput" placeholder="0.00" type="number" min="0" step=".01" value={key==='Budget'?p.budget:p.costs[key]||''} onChange={e=>{const v=e.target.value;if(+v>=0)update(key==='Budget'?{budget:v}:{costs:{...p.costs,[key]:v}})}}/></label>)}
- {p.budget&&<small>{total>+p.budget?'Over budget by $':'Remaining $'}{Math.abs(+p.budget-total).toFixed(2)}</small>}</div>
+ return <div className="budget"><div className="row"><strong>{t('Project cost')}</strong><strong className={+p.budget>0&&total>+p.budget?'warning':''}>${total.toFixed(2)}</strong></div>
+ {['Budget','Generation','Agent time','Other'].map(key=><label key={key} className="row">{t(key)} ($)<input className="shortInput" placeholder="0.00" type="number" min="0" step=".01" value={key==='Budget'?p.budget:p.costs[key]||''} onChange={e=>{const v=e.target.value;if(+v>=0)update(key==='Budget'?{budget:v}:{costs:{...p.costs,[key]:v}})}}/></label>)}
+ {p.budget&&<small>{t(total>+p.budget?'Over budget by $':'Remaining $')}{Math.abs(+p.budget-total).toFixed(2)}</small>}</div>
 }
 export default function Inspector(props){
+ const {language,localOnly}=usePreferences()
+ const t=translator(language)
  const {p,update,complete,notify}=props,i=p.stage,s=steps[i],done=p.done.includes(i)
  const [before,setBefore]=useState(null)
  function resetStage(){
@@ -171,20 +190,21 @@ export default function Inspector(props){
    if(p.files.some(f=>f.stage===3&&f.outfitColors))patch.files=resetOutfitColors(p.files)
   }
   if(i===5)patch.move=2
-  setBefore(Object.fromEntries(Object.keys(patch).map(k=>[k,p[k]])));update(patch);notify('Step settings reset. Use Undo to restore them.')
+  setBefore(Object.fromEntries(Object.keys(patch).map(k=>[k,p[k]])));update(patch);notify(t('Step settings reset. Use Undo to restore them.'))
  }
  return <aside className="inspector">
   <div className="scroll">
-   <div className="row"><h1>{s.title}</h1><button className="icon reset" aria-label={before?'Undo reset':'Reset step settings'} title={before?'Undo reset':'Reset step settings'} onClick={resetStage}>{before?<Undo2/>:<RotateCcw/>}</button></div>
-   <p className="hint">{i===2&&p.source==='import'?'Fit separate hair meshes or add a reference for the groom.':
+   <div className="row"><h1>{t(s.title)}</h1><button className="icon reset" aria-label={t(before?'Undo reset':'Reset step settings')} title={t(before?'Undo reset':'Reset step settings')} onClick={resetStage}>{before?<Undo2/>:<RotateCcw/>}</button></div>
+   <p className="hint">{t(i===2&&p.source==='import'?'Fit separate hair meshes or add a reference for the groom.':
+    i===5&&p.files.some(f=>f.walkCycle&&f.enabled)?(language==='es'?'Arrastra para girar. Usa la línea de tiempo para revisar cada paso.':'Drag to rotate. Scrub the timeline to inspect each step.'):
     i===5&&(p.source==='import'||!props.assets.moves)?'Add a video to review motion and timing.':
     i===1&&p.source==='brandon'?'Adjust Brandon’s features in 3D.':
-    i===3&&p.source==='brandon'?'Choose the clothing type before importing. Forma automatically fits shirts, pants and shoes to Brandon.':s.hint}</p>
+    i===3&&p.source==='brandon'?'Choose the clothing type before importing. Forma automatically fits shirts, pants and shoes to Brandon.':s.hint)}</p>
    <StageTools {...props}/>
-   <div className="notes"><label className="field">Review notes<textarea rows={3} value={p.notes[i]||''} onChange={e=>update({notes:{...p.notes,[i]:e.target.value}})} placeholder="Add a note…"/></label></div>
-   <a className="watch" href={chapter(s.time)} target="_blank" rel="noreferrer"><CirclePlay/>Watch this step <span>{clock(s.time)}</span></a>
-   {i===5&&<a className="watch" href={chapter(1311)} target="_blank" rel="noreferrer"><CirclePlay/>Video to motion <span>21:51</span></a>}
+   <div className="notes"><label className="field">{t('Review notes')}<textarea rows={3} value={p.notes[i]||''} onChange={e=>update({notes:{...p.notes,[i]:e.target.value}})} placeholder={t('Add a note…')}/></label></div>
+   {!localOnly&&<a className="watch" href={chapter(s.time)} target="_blank" rel="noreferrer"><CirclePlay/>{t('Watch this step')}<span>{clock(s.time)}</span></a>}
+   {!localOnly&&i===5&&<a className="watch" href={chapter(1311)} target="_blank" rel="noreferrer"><CirclePlay/>{t('Video to motion')}<span>21:51</span></a>}
   </div>
-  <div className="action"><button className={done?'outline full':'primary full'} onClick={complete}>{done?<Undo2/>:<Check/>}{done?'Reopen step':'Complete step'}</button></div>
+  <div className="action"><button className={done?'outline full':'primary full'} onClick={complete}>{done?<Undo2/>:<Check/>}{t(done?'Reopen step':'Complete step')}</button></div>
  </aside>
 }

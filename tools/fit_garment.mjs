@@ -1,5 +1,6 @@
 // Binary bridge for Blender. No filenames or executable code come from the mesh.
 import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {fitGarment,readGarmentReference} from '../src/garmentFit.js'
 import {fitStandaloneShirt,fitHoodFold} from '../src/standaloneShirt.js'
 
@@ -11,7 +12,7 @@ if(slot==='standalone-shirt' || slot==='hood-fold'){
   else fitStandaloneShirt(positions)
   process.stdout.write(Buffer.from(positions.buffer))
 }else{
-  const reference=readFileSync(new URL('../public/studio/garment-reference.bin',import.meta.url))
+  const reference=readFileSync(process.env.FORMA_LIBRARY?join(process.env.FORMA_LIBRARY,'public/studio/garment-reference.bin'):new URL('../public/studio/garment-reference.bin',import.meta.url))
   const fit=fitGarment(positions,slot,[pose],readGarmentReference(raw(reference)))
   process.stdout.write(Buffer.from(fit[pose].buffer))
 }

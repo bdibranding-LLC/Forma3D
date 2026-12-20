@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createSaveQueue, copyConflict} from '../src/saveQueue.js'
 import {api} from '../src/storage.js'
+import {addInstance,sceneProject} from '../src/sceneModel.js'
+import {objectProject} from '../src/objectModel.js'
+import {makeVersion} from '../src/versions.js'
 
 function client(t,send,saved={revision:'r0'}){
  const statuses=[]
@@ -132,4 +135,37 @@ test('save a copy preserves the newer projects and makes an independent local hi
  assert.equal(saved.project.files[0].key,'existing.glb')
  assert.equal(local.versions.p[0].project.id,'p')
  assert.equal(remote.projects.length,2)
+})
+
+test('keeping a scene conflict also keeps missing library sources used by the scene and its versions',()=>{
+ const asset=name=>({...objectProject(name),files:[{key:crypto.randomUUID()+'.glb',type:'glb',kind:'Prop',enabled:true}]})
+ const lamp=asset('Lamp'),chair=asset('Chair'),shared=asset('Table'),other=asset('Unrelated')
+ const scene=sceneProject('Room')
+ const earlier={...scene,...addInstance(scene,chair)}
+ const current={...scene,...addInstance(scene,lamp)}
+ Object.assign(current,addInstance(current,lamp))
+ Object.assign(current,addInstance(current,shared))
+ const local={current:scene.id,projects:[current,lamp,chair,shared,other],versions:{
+  [scene.id]:[makeVersion(earlier,'Chair')],[lamp.id]:[makeVersion(lamp,'First lamp')],
+  [shared.id]:[makeVersion(shared,'Local table')]
+ }}
+ const remote={current:shared.id,projects:[scene,asset('LAMP'),{...shared,name:'Remote table'}],
+  versions:{[shared.id]:[makeVersion(shared,'New table')]},revision:'latest'}
+ const before=structuredClone([local,remote])
+ const next=copyConflict(local,remote)
+ const find=id=>next.projects.find(p=>p.id===id)
+ assert.equal(next.projects.length,remote.projects.length+3)
+ assert.equal(find(next.current).mode,'scene')
+ assert.notEqual(next.current,scene.id)
+ assert.equal(find(lamp.id).name,'Lamp (local copy)')
+ assert.equal(find(chair.id).name,'Chair')
+ assert.equal(find(shared.id).name,'Remote table')
+ assert.equal(find(other.id),undefined)
+ assert.deepEqual(next.versions[shared.id],remote.versions[shared.id])
+ assert.deepEqual(next.versions[lamp.id],local.versions[lamp.id])
+ assert.notEqual(next.versions[lamp.id][0].project,local.versions[lamp.id][0].project)
+ for(const p of [find(next.current),next.versions[next.current][0].project]){
+  for(const item of p.instances)assert.ok(find(item.sourceId))
+ }
+ assert.deepEqual([local,remote],before)
 })

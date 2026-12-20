@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Forma - Character Studio
+title Forma - 3D Studio
 where node.exe >nul 2>&1
 if errorlevel 1 (
  echo Node.js 24 is required to start Forma.

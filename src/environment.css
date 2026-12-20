@@ -1,0 +1,47 @@
+.genProviders.projectModes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32rem}
+.genProviders.projectModes button{height:3.12rem;font-size:.9rem;gap:.52rem;padding:.25rem}
+.projectModes button svg{font-size:1.04rem}
+.environmentRail h2,.environmentInspector h1,.environmentInspector span{display:flex;align-items:center;gap:.6rem}
+.environmentRail h2{font-size:1.17rem}
+.environmentRail h2 svg,.environmentInspector h1 svg{color:var(--accent);width:1.45rem}
+.environmentRail{overflow:hidden}
+.environmentPresets{overflow:auto;flex:1;padding:0 var(--pad) 1rem}
+.environmentPresets h3{font-size:.88rem;font-weight:550;color:var(--muted);margin:1.35rem 0 .72rem}
+.environmentPresets button{width:100%;gap:.72rem;margin-bottom:.6rem;justify-content:start;padding:.45rem;border-radius:10px;border:1px solid var(--border)}
+.environmentPresets .assetThumb{width:clamp(64px,5.6vw,105px);background:radial-gradient(circle at 60% 30%,#87a2ac,#405565)}
+.environmentPresets .assetThumb img{transform:scale(1.14)}
+.environmentPresets button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.environmentPresets button>svg{color:var(--accent);margin-left:auto;width:1.16rem}
+.environmentPresets button>span:nth-child(2){text-align:left;font-size:.9rem;min-width:0}
+.environmentPresets small{display:block;font-size:.8rem;font-weight:450;margin-top:.22rem}
+.environmentInspector h1{font-size:1.39rem}
+.environmentInspector .textButton{font-size:.84rem}
+.environmentInspector section{border-top:1px solid var(--border);margin-top:1.14rem;padding-top:1.12rem}
+.environmentInspector h2{font-size:1.05rem;margin-bottom:.9rem}
+.environmentInspector .scroll{font-size:.92rem}
+.environmentInspector .envDimension+.envDimension{margin-top:.76rem}
+.envDimension .row>span{font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums;gap:.42rem}
+.envDimension input[type=number]{font-size:.9rem;min-width:0;width:5.1rem;color:var(--ink,#f5f5f8);text-align:right;padding:.31rem .42rem;background:var(--bg)}
+.envDimension input[type=range]{width:100%;display:block;margin:.46rem 0 0;accent-color:var(--accent);cursor:pointer}
+.envToggle,.envColor{cursor:pointer;min-height:2rem}
+.envToggle+.envToggle,.envColor+.envColor,.envDimension+.envToggle{margin-top:.6rem}
+.envToggle input{cursor:pointer;accent-color:var(--accent);width:1.15rem;height:1.15rem}
+.envColor span{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.envColor input[type=color]{width:3rem;height:1.84rem;background:none;padding:0;cursor:pointer;border:none}
+.envColor input::-webkit-color-swatch-wrapper{padding:0}
+.envColor input::-webkit-color-swatch{border:1px solid #8885;border-radius:6px}
+.envActions{border-top:1px solid var(--border);display:grid;gap:.65rem;padding:1rem var(--pad)}
+.envView .envCamera{position:absolute;left:1.4rem;top:clamp(14px,1.9vh,22px);height:calc(2.18rem + 10px)}
+.envArea{color:white;text-shadow:0 1px 3px #172235;font-size:.85rem;font-weight:550;font-variant-numeric:tabular-nums}
+.envView .viewControls>.tools{position:static}
+@container (max-width:33rem){.envView .envCamera{left:1rem;top:12px}}
+@media (min-width:966px) and (max-width:1200px){
+ .environmentPresets{padding-inline:.8rem}
+ .environmentPresets button{gap:.5rem}
+ .environmentPresets button>svg{display:none}
+}
+@media (max-width:760px){
+ .environmentInspector .scroll{padding-bottom:1.4rem}
+ .genProviders.projectModes button{font-size:.83rem;gap:.32rem}
+ .genProviders.projectModes button svg{font-size:.89rem}
+}

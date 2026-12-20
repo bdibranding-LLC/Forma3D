@@ -19,6 +19,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Check repository paths, documentation and portable build contents
+        run: node tools/check_release.mjs --build
       - run: npm test
       - name: Verify a clean checkout after building and testing
         shell: pwsh

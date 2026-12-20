@@ -181,7 +181,7 @@ function contactPlane() {
   return { plane, position, dispose() { plane.geometry.dispose(); material.dispose() } }
 }
 
-export function createStudioLighting(scene, renderer) {
+export function createStudioLighting(scene, renderer, shadows = true) {
   const uniforms = lightUniforms()
   const lamps = lobes.map(() => new THREE.DirectionalLight())
   const [key] = lamps
@@ -189,7 +189,7 @@ export function createStudioLighting(scene, renderer) {
   const floor = contactPlane()
   scene.add(ambient, floor.plane)
   for (const light of lamps) scene.add(light, light.target)
-  key.castShadow = true
+  key.castShadow = shadows
   const shadow = key.shadow
   // Filtering moments ahead of the lighting pass avoids a dither pattern
   // across the thin shirt. Low-end GPUs can use hardware depth comparisons.
@@ -197,7 +197,7 @@ export function createStudioLighting(scene, renderer) {
   shadow.mapSize.setScalar(Math.min(moments ? 1024 : 1536, renderer.capabilities.maxTextureSize))
   shadow.blurSamples = 7
   shadow.bias = moments ? -.00028 : -.0006
-  renderer.shadowMap.enabled = true
+  renderer.shadowMap.enabled = shadows
   renderer.shadowMap.type = moments ? THREE.VSMShadowMap : THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.toneMapping = THREE.AgXToneMapping
@@ -262,11 +262,11 @@ export function createStudioLighting(scene, renderer) {
       lamps[i].position.copy(uniforms[id + 'Direction'].value)
         .applyQuaternion(orientation).multiplyScalar(2*sphere.radius).add(center)
     })
-    renderer.shadowMap.needsUpdate = true
+    renderer.shadowMap.needsUpdate = shadows
   }
 
   configure()
-  return { uniforms, configure, track, setStudio: floor.position,
+  return { uniforms, configure, track, setStudio(root) { if (shadows) floor.position(root) },
     invalidate() { dirty = true }, dispose() { shadow.dispose(); floor.dispose() } }
 }
 

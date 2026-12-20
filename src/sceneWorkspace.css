@@ -1,0 +1,118 @@
+.projectChoice svg:first-child{color:var(--muted)}
+.assetRail{gap:1rem;overflow:hidden}
+.assetRail h2,.sceneInspector h1,.placement form,.assetSearch,.sceneDrop{display:flex;align-items:center;gap:.6rem}
+.assetRail h2 svg,.sceneInspector h1 svg{color:var(--accent);width:1.36rem;height:1.36rem}
+.assetRail h2{font-size:1.19rem;letter-spacing:-.035em}
+.assetSearch{margin:0 var(--pad);position:relative;color:var(--muted)}
+.assetSearch svg{position:absolute;left:.75rem;width:1.08rem;pointer-events:none}
+.assetSearch input{width:100%;min-width:0;padding:.6rem .6rem .6rem 2.22rem;font-size:.9rem;background:var(--bg);color:inherit;border:1px solid var(--border);border-radius:8px}
+.assetSearch input::placeholder{color:var(--muted)}
+.assetFilters{display:grid;grid-template-columns:1fr 1fr;gap:.2rem;margin:-.3rem calc(var(--pad) - .38rem) 0}
+.assetFilters button{flex:auto;padding:.4rem .26rem;font-size:.82rem;color:var(--muted)}
+.assetFilters button[aria-pressed=true],.instanceRow.selected{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+.assetResults{overflow:auto;flex:1;min-height:0;padding:0 calc(var(--pad) - .55rem) .45rem}
+.assetResults p,.instanceList p,.sceneInspector p{font-size:.92rem;line-height:1.55}
+.assetResults p{padding:.55rem}
+.libraryEntry+.libraryEntry{margin-top:.25rem}
+.assetButton{padding:.55rem;width:100%;text-align:left;gap:.8rem;justify-content:start}
+.assetButton[draggable=true]{cursor:grab}
+.assetButton[draggable=true]:active{cursor:grabbing}
+.assetThumb{display:grid;place-items:center;flex:none;width:clamp(44px,4.2vw,68px);aspect-ratio:1;border-radius:8px;overflow:hidden;background:linear-gradient(140deg,#445467,#283646);color:#c7d4ea}
+.assetThumb img{height:100%;width:100%;object-fit:cover;pointer-events:none}
+.assetThumb svg{font-size:1.56rem;stroke-width:1.35}
+.assetButton span:nth-child(2){min-width:0;flex:1}
+.assetButton b,.instanceRow span,.placement h2,.instanceTitle{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.assetButton b{font-size:.95rem;line-height:1.45;font-weight:580}
+.assetButton small{display:block;font-weight:420;margin-top:.14rem}
+.assetButton>svg:last-child{font-size:.9rem;color:var(--muted)}
+.assetButton:hover>svg:last-child{color:var(--accent)}
+.partExpand,.partButton{color:var(--muted);font-size:.85rem;padding:.4rem .55rem;gap:.46rem}
+.partExpand[aria-expanded=true] svg{transform:rotate(180deg)}
+.partButton{padding-left:1.25rem}
+.partButton b{font-size:.86rem;font-weight:480}
+.libraryActions{padding:1rem var(--pad);border-top:1px solid var(--border);display:grid;gap:.64rem}
+.libraryActions .textButton{min-height:2.36rem}
+.sceneView .sceneTools{position:absolute;left:1.4rem;top:clamp(14px,1.9vh,22px);padding:4px;gap:2px}
+.sceneTools button{padding:0 .66rem;gap:.43rem;height:2.18rem;font-size:.9rem;color:#d5d4e1}
+.sceneTools button:hover{background:#ffffff14}
+.sceneTools button[aria-pressed=true]{color:#ede6ff;background:#564879;box-shadow:inset 0 0 0 1px #c7b8ff44}
+.sceneLoading,.sceneEmpty,.sceneDrop{position:absolute;pointer-events:none;color:#f6f6fa}
+.sceneLoading{padding:.48rem .78rem;top:5rem}
+.sceneDrop{inset:12px;justify-content:center;border-radius:12px;border:2px dashed #bca6ff;background:#28234099;font-weight:600;z-index:4}
+.sceneEmpty{display:flex;flex-direction:column;align-items:center;gap:.68rem;max-width:85%;text-align:center;text-shadow:0 1px 4px #18181d}
+.sceneEmpty>svg{font-size:2rem;color:#ddccff}
+.sceneEmpty h2{font-size:1.5rem}
+.sceneEmpty p{color:#dce5ee}
+.sceneEmpty .outline{pointer-events:auto;color:white;width:auto;margin-top:.48rem;background:#182433ce;border-color:#a3b3c9;padding-inline:1rem}
+.sceneEmpty .outline:hover{background:#292532}
+.sceneInspector h1{font-size:1.36rem}
+.sceneInspector .muted{font-size:.88rem;font-variant-numeric:tabular-nums}
+.instanceList{margin:.75rem 0;max-height:clamp(8.2rem,23vh,19rem);overflow:auto;padding:.15rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.14rem}
+.instanceRow{display:flex;align-items:center;border-radius:7px;min-width:0;padding-right:.17rem}
+.instanceRow:not(.selected):hover{background:var(--hover)}
+.instanceRow button:first-child{justify-content:start;min-width:0;flex:1;font-size:.93rem;padding:.6rem .65rem}
+.instanceRow button:first-child svg{opacity:.8}
+.instanceRow button.icon{color:var(--muted);font-size:.87rem}
+.placement{display:grid;grid-template-columns:minmax(0,1fr);gap:.82rem;border-top:1px solid var(--border);padding-top:.78rem}
+.placement>*{min-width:0}
+.placement h2{font-size:1.24rem;letter-spacing:-.025em}
+.placement .icon{font-size:.85rem;color:var(--muted)}
+.placement input{min-width:0;width:100%;background:var(--bg);border-radius:6px;border:1px solid var(--border);padding:.5rem .58rem}
+.placement .textButton{font-size:.84rem;gap:.42rem}
+.sceneMotion{display:grid;gap:.5rem}
+.sceneMotion>.outline{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 42%,transparent);background:color-mix(in srgb,var(--accent) 7%,transparent);font-size:.93rem;min-height:2.6rem}
+.sceneMotion>.outline:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.sceneMotion small{font-size:.84rem;font-variant-numeric:tabular-nums}
+.sceneMotion .row{flex-wrap:wrap;gap:.42rem}
+.sceneMotion a{color:var(--accent)}
+.syncSummary{display:grid;gap:.25rem}
+.takeChannels{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.26rem 1.1rem}
+.takeChannels small{display:flex;justify-content:space-between;gap:.3rem;flex-wrap:wrap}
+.takeChannels b{color:var(--green);font-weight:550}
+.takeChannels .warning b{color:inherit}
+.sceneTimeline{position:absolute;left:50%;transform:translateX(-50%);bottom:4.8rem;width:min(calc(100% - 2.6rem),37rem);padding:.18rem .8rem .18rem .25rem;color:#f5f4ff;z-index:2}
+.sceneTimeline input{min-width:2rem;flex:1;margin:0 .72rem 0 .24rem;accent-color:#bda6ff;cursor:pointer}
+.sceneTimeline output{font-size:.82rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sceneView .sceneTimeline+.viewControls>.tools{position:static}
+.placement .transform{display:grid;gap:.66rem;font-size:.92rem;padding:.85rem}
+.placement .transform small,.sourceAsset small{display:block;font-size:.85rem}
+.placement .vector,.instanceActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.24rem}
+.placement .vector label{display:flex;align-items:center;gap:.3rem;font-size:.8rem;font-weight:580}
+.placement .vector label:first-child{color:#f797a0}
+.placement .vector label:nth-child(2){color:#83d5b4}
+.placement .vector label:last-child{color:#9cbdfd}
+[data-theme=light] .placement .vector label:first-child{color:#b33254}
+[data-theme=light] .placement .vector label:nth-child(2){color:#237555}
+[data-theme=light] .placement .vector label:last-child{color:#2d65b4}
+.placement .vector label input{font-size:.9rem;font-weight:440;color:var(--ink,#ededf3);padding:.42rem .36rem;margin-top:0}
+.placement .transform .row input{width:43%;text-align:right}
+.instanceActions{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:.2rem}
+.instanceActions button,.sceneSettings{font-size:.88rem;gap:.45rem;min-height:2.53rem;border:1px solid var(--border);padding:.32rem}
+.instanceActions button:hover:not(:disabled),.sceneSettings:hover{background:var(--hover)}
+.instanceActions svg{color:var(--muted)}
+.sourceAsset{border-top:1px solid var(--border);padding:.78rem 0 .5rem}
+.sourceAsset strong{margin-top:.22rem}
+.sourceAsset .row{margin:.65rem 0;flex-wrap:wrap}
+.sceneSettings{border-radius:0;min-height:3.68rem;color:var(--muted);border-width:1px 0 0}
+@container (max-width:44rem){
+ .sceneView .sceneTools{left:1rem}
+ .sceneTools button span{display:none}
+ .sceneTools button{width:2.36rem;padding:0}
+}
+@container (max-width:33rem){
+ .sceneView .renderTools{left:auto;right:1rem;top:12px;bottom:auto}
+ .sceneView .renderActions button span,.sceneView .renderActions button i{display:none}
+ .sceneView .renderActions button svg:not(.spin){display:block}
+ .sceneView .renderPopover{left:auto;right:0;top:calc(100% + .6rem);bottom:auto;max-width:calc(100cqw - 2rem)}
+ .sceneView .sceneTools{top:12px}
+ .sceneView .viewControls>.camera{flex-shrink:1}
+ .sceneView .viewControls .tools{flex-shrink:0}
+}
+@media(max-width:1140px){.assetButton{gap:.56rem}.assetFilters button{font-size:.77rem}}
+@media(max-width:965px){.sceneEmpty .sceneAdd{display:none}}
+@media(max-width:760px){
+ .sceneTimeline{bottom:4.1rem;width:calc(100% - 2rem)}
+ .sceneInspector .instanceList{max-height:10.8rem}
+ .sceneWorkspace .sceneSettings{flex-shrink:0}
+ .assetThumb{width:3.7rem}
+}

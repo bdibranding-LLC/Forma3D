@@ -6,6 +6,7 @@ import tempfile
 
 import bpy
 from mathutils import Matrix, Quaternion, Vector
+from render_devices import select as enable_gpu
 
 # Positions in camera right, up, backward coordinates relative to the subject.
 # Power follows the square of the scene scale. Units are meters and watts.
@@ -172,23 +173,6 @@ def light_scene(scene, spec, alignment, meshes):
     bpy.context.view_layer.update()
 
 
-def enable_gpu(scene):
-    prefs = bpy.context.preferences.addons['cycles'].preferences
-    for backend in ('OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI'):
-        try:
-            prefs.compute_device_type = backend
-            prefs.get_devices()
-            for device in prefs.devices:
-                device.use = device.type == backend
-            if any(d.use for d in prefs.devices):
-                scene.cycles.device = 'GPU'
-                return backend
-        except (RuntimeError, TypeError):
-            continue
-    scene.cycles.device = 'CPU'
-    return 'CPU'
-
-
 def configure(scene, spec):
     settings = scene.render
     settings.engine = 'CYCLES'
@@ -237,7 +221,7 @@ def render(scene, spec, alignment, meshes, output):
         try:
             result = bpy.ops.render.render(write_still=True)
         except RuntimeError:
-            if scene.cycles.device != 'GPU':
+            if scene.cycles.device != 'GPU' or os.environ.get('FORMA_DEVICE', 'auto') != 'auto':
                 raise
             print('FORMA_RENDER GPU failed, retrying on CPU', flush=True)
             scene.cycles.device = 'CPU'

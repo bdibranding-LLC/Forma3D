@@ -14,9 +14,11 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 APP = Path(__file__).resolve().parents[1]
-STUDIO = APP / 'studio' / 'Brandon-Hair-v48'
-if not STUDIO.is_dir():
-    STUDIO = APP.parent / 'Brandon-Hair-v48'
+# Library settings may relocate the data, never the trusted helper code.
+HELPERS = APP / 'studio' / 'Brandon-Hair-v48'
+if not HELPERS.is_dir() and 'FORMA_LIBRARY' not in os.environ:
+    HELPERS = APP.parent / 'Brandon-Hair-v48'
+STUDIO = Path(os.environ['FORMA_LIBRARY']) / 'studio' / 'Brandon-Hair-v48' if 'FORMA_LIBRARY' in os.environ else HELPERS
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hairline
@@ -43,6 +45,11 @@ def local_mesh(path):
             for item in document.get(key, []):
                 if 'uri' in item and not item['uri'].startswith('data:'):
                     raise ValueError('Use a GLB with embedded buffers and images.')
+        clips = document.get('animations', [])
+        if len(clips) == 1 and document.get('skins'):
+            name = clips[0].get('name')
+            if name in ('Forma Walk', 'walk_forward_in_place', 'Video motion'):
+                return name
 
 
 def transform(part):
@@ -60,22 +67,36 @@ def transform(part):
     return axis @ matrix @ Matrix.Scale(scale, 4) @ axis.inverted()
 
 
-def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_surfaces=None):
+def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_surfaces=None, single_body=False,
+             motion_bounds=None):
     path = Path(part['file'])
     matrix = transform(part)
     if alignment is not None:
         matrix = alignment @ matrix
-    local_mesh(path)
+    clip = local_mesh(path)
+    animated = bool(clip and single_body)
     initial = set(bpy.data.objects)
     camera = scene.camera
     garment = part.get('fitBody') if brandon else None
     if path.suffix.lower() == '.glb':
+        if animated:
+            # Keep imported keys on the same time base as scene playback.
+            scene.render.fps, scene.render.fps_base = 30, 1.
         # Bone display meshes would distort the fitted garment's bounds.
         result = bpy.ops.import_scene.gltf(filepath=str(path), import_pack_images=True,
-                                           disable_bone_shape=bool(garment))
+                                           disable_bone_shape=bool(garment or animated))
     else:
         result = bpy.ops.wm.obj_import(filepath=str(path), forward_axis='NEGATIVE_Z', up_axis='Y')
     created = set(bpy.data.objects) - initial
+    if animated:
+        for obj in created:
+            if obj.type == 'ARMATURE' and obj.animation_data and obj.animation_data.action:
+                # Only the walk cycles duplicate the first pose on the last key.
+                start, end = obj.animation_data.action.frame_range
+                scene.frame_start = round(start)
+                scene.frame_end = max(scene.frame_start, round(end) - (0 if clip == 'Video motion' else 1))
+                scene.frame_set(scene.frame_start)
+                break
     meshes = [ob for ob in created if ob.type == 'MESH' and len(ob.data.vertices)]
     if 'FINISHED' not in result or not meshes:
         raise ValueError(f'No mesh geometry in {path.name}.')
@@ -92,14 +113,20 @@ def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_sur
     fitting = brandon and part.get('fitFeet') is True
     if not fitting and not garment:
         root.matrix_world = matrix
+    parent = root
+    if part.get('objectEdits'):
+        from object_edits import apply_edits, orbit_bounds
+        parent = apply_edits(scene, root, meshes, part, linear_color, animate=motion_bounds is not None)
     for ob in created:
         if ob.parent is None:
-            ob.parent = root
+            ob.parent = parent
         if ob.type in {'CAMERA', 'LIGHT'} or (garment and ob.type == 'ARMATURE'):
             ob.hide_render = True
             ob.hide_set(True)
     scene.camera = camera
     bpy.context.view_layer.update()
+    if motion_bounds is not None and part.get('objectEdits', {}).get('spin'):
+        motion_bounds.extend(orbit_bounds(root, meshes, part['objectEdits']['spin']))
     if garment:
         from garment import attach
         meshes = attach(scene, root, meshes, garment, pose, matrix, part.get('hiddenLayers', ()))
@@ -173,8 +200,16 @@ def color_groom(scene, objects, color, rgb, slot=None):
     scene['Forma hair color'] = color
 
 
+def verified_template():
+    source = STUDIO / 'Brandon-hair-v48.blend'
+    with source.open('rb') as base:
+        if hashlib.file_digest(base, 'sha256').hexdigest() != 'f51d4b63f06acf2bd2d950045de443891ba95a7ccf36d5adab02074b0965ff66':
+            raise ValueError('The approved Brandon source has changed. Restore the verified v48 template.')
+    return source
+
+
 def brandon_scene(job, hair_rgb=None):
-    sys.path.insert(0, str(STUDIO))
+    sys.path.insert(0, str(HELPERS))
     import select_move
     hair, move = job.get('hair', 2), job.get('move', 2)
     if type(move) is not int or move not in range(1, 47):
@@ -192,10 +227,7 @@ def brandon_scene(job, hair_rgb=None):
     line = hairline.settings(job.get('hairline'))
     # Never export a silent replacement of the approved editable head.
     # All edits and job saves happen on a separate in-memory Blender copy.
-    with open(select_move.DEFAULT_INPUT, 'rb') as base:
-        if hashlib.file_digest(base, 'sha256').hexdigest() != 'f51d4b63f06acf2bd2d950045de443891ba95a7ccf36d5adab02074b0965ff66':
-            raise ValueError('The approved Brandon source has changed. Restore the verified v48 template.')
-    bpy.ops.wm.open_mainfile(filepath=str(select_move.DEFAULT_INPUT), load_ui=True, use_scripts=False)
+    bpy.ops.wm.open_mainfile(filepath=str(verified_template()), load_ui=True, use_scripts=False)
     scene = bpy.context.scene
     from head_surface import refine_head
     from eyelid_detail import refine_lids
@@ -270,8 +302,9 @@ def brandon_scene(job, hair_rgb=None):
     return scene
 
 
-def frame_assembly(scene, meshes):
+def frame_assembly(scene, meshes, motion_bounds=()):
     corners = [ob.matrix_world @ Vector(p) for ob in meshes for p in ob.bound_box]
+    corners.extend(motion_bounds)
     lo = Vector(map(min, zip(*corners)))
     hi = Vector(map(max, zip(*corners)))
     center, radius = (lo + hi) / 2, max((hi - lo).length / 2, .001)
@@ -361,6 +394,42 @@ def build(job_path):
     if rendering:
         print('FORMA_STAGE preparing', flush=True)
     parts = job.get('parts', [])
+    if job.get('walkOutput'):
+        if rendering or job['source'] != 'import' or len(parts) != 1:
+            raise ValueError('Choose one local Forma body for the walk.')
+        source = Path(parts[0]['file'])
+        local_mesh(source)
+        import brandon_walk
+        scene, rig, mesh = brandon_walk.create(verified_template(), HELPERS, source)
+        frame_assembly(scene, [mesh])
+        save_new(output)
+        from walk_export import export_walk
+        export_walk(scene, rig, mesh, Path(job['walkOutput']))
+        print('FORMA SAVED', str(output), flush=True)
+        return
+    if job.get('mode') == 'scene':
+        from scene_assembly import assemble
+        scene, meshes, motion_bounds = assemble(job, prepare_project, transform)
+        alignment = None
+    else:
+        scene, meshes, alignment, motion_bounds = prepare_project(job)
+    if rendering:
+        import still
+        if job['source'] == 'import' and job['render'].get('fitObject'):
+            from object_edits import front_camera
+            job['render']['camera'] = front_camera(meshes, job['render'])
+        still.render(scene, job['render'], alignment, meshes, output)
+    else:
+        if job['source'] == 'import':
+            frame_assembly(scene, meshes, motion_bounds)
+        save_new(output)
+    print('FORMA SAVED', str(output), flush=True)
+
+
+def prepare_project(job, scene=None):
+    """Build one project, optionally adding ordinary imported parts to an open scene."""
+    parts = job.get('parts', [])
+    rendering = job.get('render') is not None
     hair_rgb = linear_color(job['hairColor'], 'hair') if job.get('hairColor') is not None else None
     meshes = []
     if job['source'] == 'brandon':
@@ -370,15 +439,16 @@ def build(job_path):
         line = hairline.settings(job.get('hairline'))
         selection = catalog_hair.find_style(job['hair'])
         scene, meshes = catalog_hair.standalone(
-            STUDIO / 'Brandon-hair-v48.blend', selection, transform(job.get('hairFit') or {}))
+            verified_template(), selection, transform(job.get('hairFit') or {}))
         if line:
             hairline.apply(scene, meshes, line)
         if hair_rgb is not None:
             color_groom(scene, meshes, job['hairColor'], hair_rgb)
         groom_material.refine_scalp(meshes)
     elif job['source'] == 'import' and parts:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        scene = bpy.context.scene
+        if scene is None:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            scene = bpy.context.scene
     else:
         raise ValueError('Choose Brandon or import at least one GLB or OBJ mesh.')
     alignment = None
@@ -389,9 +459,11 @@ def build(job_path):
     pose = job['render'].get('pose', 'a') if rendering else 'rest'
     necklace = job.get('necklace')
     surfaces = {} if necklace and necklace.get('enabled') else None
+    motion_bounds = [] if not rendering and job['source'] == 'import' else None
     for part in parts:
         meshes.extend(add_part(scene, part, alignment, brandon=job['source'] == 'brandon',
-                               pose=pose, top_surfaces=surfaces))
+                               single_body=job['source'] == 'import' and len(parts) == 1,
+                               pose=pose, top_surfaces=surfaces, motion_bounds=motion_bounds))
     if surfaces is not None:
         if job['source'] != 'brandon':
             raise ValueError('This necklace requires the Brandon rig.')
@@ -408,8 +480,6 @@ def build(job_path):
         jewelry = attach_piercings(scene, job['piercings'])
         meshes.extend(jewelry)
         part_facial_hair(scene, jewelry)
-    if job['source'] == 'import' and not rendering:
-        frame_assembly(scene, meshes)
     record_hairstyle(scene, job)
     if job.get('wristwear') and job['source'] != 'brandon':
         raise ValueError('Watches and bracelets require the Brandon rig.')
@@ -433,11 +503,7 @@ def build(job_path):
             from rings import attach_rings
             meshes.extend(attach_rings(scene, job['rings']))
     bpy.context.view_layer.update()
-    if rendering:
-        still.render(scene, job['render'], alignment, meshes, output)
-    else:
-        save_new(output)
-    print('FORMA SAVED', str(output), flush=True)
+    return scene, meshes, alignment, motion_bounds
 
 
 if __name__ == '__main__':

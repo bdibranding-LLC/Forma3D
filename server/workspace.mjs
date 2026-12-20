@@ -46,7 +46,7 @@ function serialize(file,operation){
  return result.finally(()=>{if(queues.get(file)===result)queues.delete(file)})
 }
 
-export function createWorkspaceStore(data){
+export function createWorkspaceStore(data,limit=LIMIT){
  const file=resolve(data,'workspace.json'),folder=resolve(data,'revisions')
  const summaries=new Map()
 
@@ -102,7 +102,7 @@ export function createWorkspaceStore(data){
   await atomicWrite(file,JSON.stringify({...content,revision:writeId,_parentRevision:revision}))
   // The commit has already succeeded. A locked old backup should not cause
   // the client to retry a completed save. Prune again on the next commit.
-  for(const id of backups.slice(LIMIT)){
+  for(const id of backups.slice(limit)){
    await unlink(join(folder,id+'.json')).catch(()=>{})
    summaries.delete(id)
   }
@@ -116,7 +116,7 @@ export function createWorkspaceStore(data){
   },
   async list(){
    const items=[]
-   for(const id of (await ids()).slice(0,LIMIT)){
+   for(const id of (await ids()).slice(0,limit)){
     try{
      if(!summaries.has(id))summaries.set(id,describe(id,await readBackup(id)))
      items.push(summaries.get(id))

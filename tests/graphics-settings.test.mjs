@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import {createStudioLighting} from '../src/studioLighting.js'
+
+test('shadows off disables the depth pass and the contact plane but keeps the studio lights',()=>{
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(28)
+ const renderer={extensions:{has:()=>true},capabilities:{maxTextureSize:2048},shadowMap:{}}
+ const models=new THREE.Group()
+ for(const name of ['Shoe_L','Shoe_R']){
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.1,.3,.2))
+  shoe.name=name
+  models.add(shoe)
+ }
+ const lights=createStudioLighting(scene,renderer,false)
+ lights.setStudio(models)
+ lights.track(camera,models)
+ assert.equal(renderer.shadowMap.enabled,false)
+ assert.equal(renderer.shadowMap.needsUpdate,false)
+ assert.equal(scene.children.filter(o=>o.isDirectionalLight).length,3)
+ assert.equal(scene.children.some(o=>o.castShadow||o.visible&&o.isMesh),false)
+ lights.dispose()
+})
+
+test('viewport resolution responds to quality and remains bounded on high-DPI displays',async()=>{
+ const {viewportRatio}=await import('../src/graphicsSettings.js')
+ assert.equal(viewportRatio('low',3),1)
+ assert.equal(viewportRatio('auto',1),1.65)
+ assert.equal(viewportRatio('auto',4),2)
+ assert.ok(viewportRatio('high',1)>viewportRatio('auto',1))
+ assert.ok(viewportRatio('high',4)<=2.5)
+})
+
+test('FPS limits follow elapsed time, support uncapped mode and never burst after pausing',async()=>{
+ const {frameGate}=await import('../src/graphicsSettings.js')
+ for(const fps of [30,60,0]){
+  const ready=frameGate(fps)
+  const frames=Array.from({length:144},(_,i)=>i*1000/144).filter(ready)
+  assert.equal(frames.length,fps||144)
+  assert.equal(ready(5000),true)
+  assert.equal(ready(5001),!fps)
+ }
+})
+
+test('export stems follow the selected order and prevent paths, hidden names and control characters',async()=>{
+ const {exportStem}=await import('../src/exportName.js')
+ const at=new Date('2026-12-17T12:03:05.860Z')
+ assert.equal(exportStem('Scout',{naming:'character'},at),'Scout-2026-12-17T120305')
+ assert.equal(exportStem('Scout',{naming:'date'},at),'2026-12-17T120305-Scout')
+ assert.equal(exportStem('Scout',{naming:'custom',prefix:'Demo_3'},at),'Demo_3-2026-12-17T120305')
+ assert.equal(exportStem('Scout',{naming:'custom',prefix:'Diseño 2'},at),'Diseño_2-2026-12-17T120305')
+ for(const value of ['../test/..','a:b?q=1\\evil','\u0000','CON','..',null,'a'.repeat(420)]){
+  const stem=exportStem(value,{},at)
+  assert.match(stem,/^[a-zA-Z0-9_-]{1,50}-2026-12-17T120305$/)
+ }
+})

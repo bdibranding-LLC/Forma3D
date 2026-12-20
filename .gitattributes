@@ -1,5 +1,13 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.glb binary
+*.task binary
+examples/Arm-raise.mp4 binary
+examples/Expressions-and-fingers.mp4 binary
+examples/Speech-and-expressions.mp4 binary
 *.png binary
 src/bdibranding-symbol-offwhite.svg binary
+
+# Preserve upstream notice bytes, including mixed line endings and spaces.
+docs/mediapipe/LICENSE.txt -text !eol -whitespace
+docs/mediapipe/NOTICE.txt -text !eol -whitespace

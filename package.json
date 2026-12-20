@@ -2,22 +2,29 @@
   "name": "forma-character-maker",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "node server/index.mjs",
+    "mcp": "node server/mcp.mjs",
     "build": "node tools/write_tags.mjs && vite build",
     "test": "node tools/run_tests.mjs",
     "test:full": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
+    "@mediapipe/tasks-vision": "1.5.0",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
     "fflate": "^0.8.4",
     "lucide-react": "^1.92.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
     "playwright-core": "^1.66.0",
     "vite": "^8.4.3"
   }

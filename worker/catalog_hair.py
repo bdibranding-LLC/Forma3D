@@ -4,6 +4,7 @@ Coordinates are Blender rest-space metres. All fitting operations are per strand
 the same strand produces the same silhouette in the sampled viewer and full file.
 """
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -13,7 +14,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 import numpy as np
 
-APP = Path(__file__).resolve().parents[1]
+APP = Path(os.environ.get('FORMA_LIBRARY', Path(__file__).resolve().parents[1]))
 HEAD = 'Brandon | unified head and neck'
 SKULL = 'DEF-spine.006'
 BUILTINS = {'7639e2345883a720': 1, 'dad885c62fa83e03': 2}

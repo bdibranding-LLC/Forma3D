@@ -1,0 +1,171 @@
+import {McpServer} from '@modelcontextprotocol/server'
+import {z} from 'zod'
+import {browseLibrary,hairValue,matchStyle} from '../src/hair.js'
+import {hairStyles,included} from '../src/model.js'
+import {loadWorkspace} from '../src/storage.js'
+import {queueBuild} from './mcp-build.mjs'
+import {changes,createProject,createScene,describeProject,describeScene,getProject,listLibrary,name,placeAsset,
+ placement,projectId,revision,summarize,updateProject} from './mcp-projects.mjs'
+
+const source=z.enum(['brandon','import']).describe('Brandon template or custom assembly (import).')
+const page={offset:z.int().min(0).default(0),limit:z.int().min(1).max(50).default(20)}
+const stale='Workspace changed. Read the project again and review the new revision before saving or exporting.'
+
+function result(data,image){
+ const content=[{type:'text',text:JSON.stringify(data)}]
+ if(image)content.push(image)
+ return {content,structuredContent:data}
+}
+
+// Keep one writer and one Blender queue across the UI and all connected apps.
+// Only fixed paths and validated job UUIDs can reach the local server.
+async function connect(port,signal){
+ const origin='http://127.0.0.1:'+port
+ const headers={origin,'X-Forma-Client':'mcp','Content-Type':'application/json'}
+ async function request(path,method='GET',data){
+  let response,value
+  try{
+   response=await fetch(origin+path,{method,headers,
+    redirect:'error',signal,body:JSON.stringify(data)})
+   value=await response.json()
+  }catch{
+   if(method==='POST')throw Error('Forma did not confirm the operation. Check the workspace or exports before retrying.')
+   throw Error('Cannot reach Forma at '+origin+'. Start Launch Forma.cmd or npm start and check FORMA_PORT.')
+  }
+  if(response.status===409)throw Error(stale)
+  if(response.status===500)throw Error('Forma could not read or save local data. Check the server and available disk space.')
+  if(!response.ok)throw Error(value?.error||'Forma returned HTTP '+response.status+'.')
+  return value
+ }
+ const api=(path,method,data)=>request('/api/'+path,method,data)
+ const health=await api('health')
+ if(health?.app!=='Forma'||!health.ok||!health.assets)throw Error('Start the current version of Forma on '+origin+'.')
+ if(health.scope)headers['X-Forma-Scope']=health.scope
+ function generatedModels(p){
+  return included(p).filter(f=>['local','meshy','tripo'].includes(f.generatedBy)&&
+   /^[0-9a-f-]{36}\.glb$/.test(f.key)).map(f=>({
+    provider:f.generatedBy,kind:f.kind,name:f.name,
+    url:origin+'/api/assets/'+f.key+'?scope='+encodeURIComponent(health.scope)
+   }))
+ }
+ async function workspace(expected){
+  const db=await loadWorkspace(api)??{version:1,projects:[],current:null,revision:null}
+  if(expected!==undefined&&db.revision!==expected)throw Error(stale)
+  return db
+ }
+ async function library(db){
+  if(!health.assets.hair)return []
+  const catalog=await request('/hair/forma-tags.json')
+  return browseLibrary(catalog.styles,db.hairTags)
+ }
+ async function preview(jobId){
+  const response=await fetch(origin+'/api/render/'+jobId+'.png',{headers:{origin,'X-Forma-Client':'mcp'},redirect:'error',signal})
+  const size=Number(response.headers.get('content-length'))
+  if(!response.ok||response.headers.get('content-type')!=='image/png'||!(size>0&&size<=4*1024*1024)){
+   await response.body?.cancel()
+   throw Error('Preview unavailable. Request job status without includeImage to get the local path.')
+  }
+  return {type:'image',mimeType:'image/png',data:Buffer.from(await response.arrayBuffer()).toString('base64')}
+ }
+ return {api,health,workspace,library,request,preview,generatedModels}
+}
+
+function jobInfo({id,status,stage,path,render}){
+ // Blender stderr may contain local filesystem paths or private asset names.
+ const error=status==='error'?'Blender could not finish the export. Check the model and Blender installation in Forma.':undefined
+ return {jobId:id,status,stage,path,format:render?.quality??'blend',error}
+}
+
+export function createFormaMcp(port,allowWrites=false){
+ const server=new McpServer({name:'forma',version:'1.0.0'},{
+  instructions:'Use forma_list_characters for saved characters and objects or forma_list_library for scene assets and scenes. Use the latest revision for changes and exports. Ask before starting a Blender job.'
+ })
+ function tool(name,description,shape,run,{write=false,destructive=false}={}){
+  if(write&&!allowWrites)return
+  server.registerTool('forma_'+name,{
+   description,inputSchema:z.strictObject(shape),
+   annotations:{readOnlyHint:!write,destructiveHint:destructive,idempotentHint:!write,openWorldHint:false}
+  },async(args,ctx)=>{
+   try{
+    const signal=AbortSignal.any([ctx.mcpReq.signal,AbortSignal.timeout(15000)])
+    const data=await run(await connect(port,signal),args)
+    return data.structuredContent?data:result(data)
+   }catch(error){
+    return {isError:true,content:[{type:'text',text:error.message}]}
+   }
+  })
+ }
+ tool('status','Check the local Forma server, installed asset packs, Blender and MCP write access.',{},
+  ({health})=>({app:health.app,blender:health.blender,assets:health.assets,sceneMode:health.sceneMode===true,
+   environmentMode:health.environmentMode===true,allowWrites:allowWrites&&health.integrations!=='read'}))
+ tool('list_characters','List saved characters and object projects, the active project ID and workspace revision. A new workspace has a null revision.',page,
+  async({workspace},{offset,limit})=>{
+   const db=await workspace()
+   const characters=db.projects.filter(p=>!['scene','environment'].includes(p.mode))
+   return {revision:db.revision,currentProjectId:db.current,total:characters.length,
+    characters:characters.slice(offset,offset+limit).map(summarize)}
+  })
+ tool('get_character','Read saved settings, stage, version count and revision. Request includeGeneratedModels for local GLB URLs of visible models already added in the editor.',
+  {projectId,includeGeneratedModels:z.boolean().default(false)},
+  async({workspace,generatedModels},{projectId,includeGeneratedModels})=>{
+   const db=await workspace()
+   const project=getProject(db,projectId)
+   if(project.mode==='scene')throw Error('Use forma_get_scene to read a scene.')
+   const info=describeProject(db,project)
+   if(includeGeneratedModels)info.generatedModels=generatedModels(project)
+   return info
+  })
+ tool('list_library','List placeable characters, objects and environments, saved scenes and workspace revision. Pagination applies to each list separately.',page,
+  async({workspace,health},args)=>listLibrary(await workspace(),args,health.assets))
+ tool('get_scene','Read placement transforms, visibility, lighting and revision for a saved scene. Use a scene projectId from forma_list_library.',
+  {projectId},async({workspace},{projectId})=>{
+   const db=await workspace()
+   return describeScene(db,db.projects.find(p=>p.id===projectId))
+  })
+ tool('search_hairstyles','Find installed hairstyles by tag or name, using your saved tag edits. Use the matching source and returned hair value.',
+  {source,query:z.string().trim().max(120).default(''),...page},async({workspace,library,health},{source,query,offset,limit})=>{
+   const styles=await library(await workspace())
+   const quick=hairStyles.filter(([id,label])=>(!id||source==='brandon'&&health.assets.template)&&label.toLowerCase().includes(query.toLowerCase()))
+    .map(([hair,label])=>({hair,label}))
+   const matches=styles.filter(s=>matchStyle(s,{q:query})).map(s=>({
+    hair:hairValue(s,source),label:s.label,family:s.family,length:s.length,types:s.types,tags:s.tags
+   }))
+   const all=[...quick,...matches]
+   return {source,total:all.length,styles:all.slice(offset,offset+limit)}
+  })
+ tool('list_animations','List installed Brandon animation IDs, names and frame counts for Blender export.',{},
+  async({request,health})=>({animations:health.assets.moves?await request('/moves.json'):[]}))
+ tool('get_job','Check an export job until done or error. A completed job gives the local file path. Set includeImage to receive a completed preview PNG inline. IDs expire on Forma restart.',
+  {jobId:z.uuid(),includeImage:z.boolean().default(false)},async({api,preview},{jobId,includeImage})=>{
+   const job=jobInfo(await api('build/'+jobId))
+   if(includeImage&&job.status==='done'&&job.format==='preview')return result(job,await preview(jobId))
+   return job
+  })
+
+ tool('create_character','Save a new character. Specify source (default import) or fromProjectId to copy a saved project. Pass the listed revision, including null on first use.',
+  {name,revision:revision.nullable(),source:source.optional(),fromProjectId:projectId.optional()},
+  async({api,workspace,health},args)=>createProject(api,await workspace(args.revision),health.assets,args),{write:true})
+ tool('create_scene','Save an empty scene with a unique project name. Pass the current workspace revision or null on first use.',
+  {name,revision:revision.nullable()},async({api,workspace,health},args)=>{
+   if(!health.sceneMode)throw Error('Restart Forma to enable Scene Mode.')
+   return createScene(api,await workspace(args.revision),args)
+  },{write:true})
+ tool('place_asset','Add an independent snapshot of one library asset to a saved scene. Later source edits require a manual sync in Forma. Returns the updated scene and revision.',
+  placement,async({api,workspace,health},args)=>{
+   if(!health.sceneMode)throw Error('Restart Forma to enable Scene Mode.')
+   return placeAsset(api,await workspace(args.revision),args,health.assets)
+  },{write:true})
+ tool('update_character','Edit a saved project with an automatic History checkpoint. Specify only changes. Object projects support name and lighting. Custom characters support name, hair, hairColor and lighting. Refresh saved Forma tabs afterward.',
+  {projectId,revision,changes},async({api,workspace,health,library},args)=>{
+   const db=await workspace(args.revision)
+   return updateProject(api,db,health.assets,()=>library(db),args)
+  },{write:true,destructive:true})
+ tool('export','Queue a new .blend (about 770 MB for Brandon) or front-facing PNG of a character, object or scene. Use forma_get_job for the result. Does not change the project.',
+  {projectId,revision,format:z.enum(['blend','preview','final'])},async({api,workspace,health,library},{projectId,revision,format})=>{
+   const db=await workspace(revision)
+   const p=getProject(db,projectId)
+   const catalog=typeof p.hair==='string'||health.assets.hair&&[1,2].includes(p.hair)?await library(db):[]
+   return jobInfo(await queueBuild(api,p,catalog,format,health))
+  },{write:true})
+ return server
+}

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {assetURL} from './workspaceSession.js'
 import {siteNames} from './piercings.js'
 import {buildPiercing,pickPiercing} from './piercingMesh.js'
 import {parsePiercingMesh,mountImportedPiece} from './piercingImport.js'
@@ -161,7 +162,7 @@ export function createPiercingPreview({canvas,camera,models,studio,disposeModel,
     const controller=new AbortController()
     const resource={controller}
     imports.set(key,resource)
-    fetch('/api/assets/'+encodeURIComponent(key),{signal:controller.signal}).then(async response=>{
+    fetch(assetURL(key),{signal:controller.signal}).then(async response=>{
       if(!response.ok)throw Error('The imported piercing could not be opened.')
       const geo=await parsePiercingMesh(await response.arrayBuffer(),key.split('.').at(-1))
       if(controller.signal.aborted)return geo.dispose()

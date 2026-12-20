@@ -7,7 +7,7 @@
 !/README.md
 !/GITHUB_CHECKLIST.md
 !/THIRD_PARTY_NOTICES.md
-!/LICENSE*
+!/LICENSE
 !/package.json
 !/package-lock.json
 !/index.html
@@ -31,11 +31,16 @@
 !/tools/*.cpp
 !/worker/*.py
 !/docs/native-tests.md
+!/docs/settings.md
+!/docs/mcp.md
+!/docs/mediapipe/LICENSE.txt
+!/docs/mediapipe/NOTICE.txt
 !/examples/Scout.glb
 !/examples/Scout.png
 !/examples/README.md
 
 # Never descend into private or generated folders, even when nested.
+/Form3D-Transfer/
 backups/
 data/
 exports/
@@ -54,3 +59,6 @@ __pycache__/
 *.obj
 *.pyd
 *.pyc
+*.task
+*.mp4
+*.dpapi

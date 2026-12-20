@@ -1,5 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react'
 import * as T from 'three'
+import { usePreferences } from './preferences.jsx'
+import { viewportRatio } from './graphicsSettings.js'
 
 let catalog
 function loadSamples() {
@@ -161,9 +163,9 @@ function drawFallback(ctx, camera, body, extent) {
   }
 }
 
-function createView(canvas) {
-  const gl = canvas.getContext('webgl2', {alpha:true, antialias:true, premultipliedAlpha:true})
-  const renderer = gl ? new T.WebGLRenderer({canvas, context:gl, alpha:true, antialias:true}) : null
+function createView(canvas, {antialias, quality, shadows}) {
+  const gl = canvas.getContext('webgl2', {alpha:true, antialias, premultipliedAlpha:true})
+  const renderer = gl ? new T.WebGLRenderer({canvas, context:gl, alpha:true, antialias}) : null
   const ctx = !renderer && canvas.getContext('2d')
   const camera = new T.OrthographicCamera(-1,1,1,-1,.01,40)
   camera.position.set(3.45, 1.98, 4.45)
@@ -198,6 +200,7 @@ function createView(canvas) {
   )
   shade.rotation.x = -Math.PI / 2
   shade.position.y = -.01
+  shade.visible = shadows
   scene.add(shade)
   const setPose = createMannequin(scene)
   const pose = {}
@@ -213,7 +216,7 @@ function createView(canvas) {
   const observer = new ResizeObserver(() => {
     const {clientWidth:w,clientHeight:h} = canvas
     if (!w || !h) return
-    const ratio = Math.min(window.devicePixelRatio || 1, 2)
+    const ratio = viewportRatio(quality,window.devicePixelRatio)
     if (renderer) {
       renderer.setPixelRatio(ratio)
       renderer.setSize(w,h,false)
@@ -253,16 +256,17 @@ function createView(canvas) {
 }
 
 export default function Motion({move = 2, time = 0, onError}) {
+  const {antialias, quality, shadows} = usePreferences()
   const canvas = useRef(null), viewer = useRef(null), report = useRef(onError)
   useLayoutEffect(() => { report.current = onError }, [onError])
   useLayoutEffect(() => {
-    const view = viewer.current = createView(canvas.current)
+    const view = viewer.current = createView(canvas.current, {antialias,quality,shadows})
     loadSamples().then(view.load).catch(error => {
       if (viewer.current === view) report.current?.(error.message)
     })
     return () => { view.dispose(); viewer.current = null }
-  }, [])
-  useLayoutEffect(() => { viewer.current?.update(move,time) }, [move,time])
-  return <canvas ref={canvas} aria-label="Brandon motion preview on a joint mannequin"
+  }, [antialias, quality, shadows])
+  useLayoutEffect(() => { viewer.current?.update(move,time) }, [move,time,antialias,quality,shadows])
+  return <canvas key={String(antialias)} ref={canvas} aria-label="Brandon motion preview on a joint mannequin"
     style={{display:'block',width:'100%',height:'100%'}} />
 }

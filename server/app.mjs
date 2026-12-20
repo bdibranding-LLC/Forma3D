@@ -1,5 +1,9 @@
 import http from 'node:http'
+import {tmpdir} from 'node:os'
 import {validPose} from '../src/poses.js'
+import {sceneLimit,validPlacement} from '../src/sceneModel.js'
+import {validEnvironment} from '../src/environmentModel.js'
+import {withEnvironmentFiles} from './environment-files.mjs'
 import {validNecklace,necklaceDefaults} from '../src/wardrobe.js'
 import {validPiercings,piercingLimits} from '../src/piercings.js'
 import {validWristwear} from '../src/wristwear.js'
@@ -9,17 +13,21 @@ import {facialHairSettings} from '../src/facialHair.js'
 import {validHairline,isAdjusted} from '../src/hairline.js'
 import {validLighting,renderSizes} from '../src/renderSettings.js'
 import {randomUUID} from 'node:crypto'
-import {writeFile,mkdir,stat} from 'node:fs/promises'
-import {createWorkspaceStore} from './workspace.mjs'
+import {writeFile,readFile,mkdir,stat,lstat,unlink} from 'node:fs/promises'
+import {createPreferences} from './preferences.mjs'
+import {chooseLocalPath} from './picker.mjs'
+import {studioLibrary,blenderExecutable,blenderEnvironment} from './studio.mjs'
+import {createGeneration,generationUploadLimit} from './generation.mjs'
+import {exportStem} from '../src/exportName.js'
 import {validSculpt,sculptFor} from '../src/sculpt.js'
-import {createReadStream,existsSync,readFileSync,statSync} from 'node:fs'
+import {createReadStream,lstatSync,statSync} from 'node:fs'
 import {join,extname,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
 const root=fileURLToPath(new URL('../',import.meta.url))
-const blender=process.env.FORMA_BLENDER||'C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe'
-const mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.obj':'text/plain','.glb':'model/gltf-binary','.mp4':'video/mp4','.webm':'video/webm','.css':'text/css','.js':'text/javascript','.html':'text/html','.woff2':'font/woff2','.json':'application/json','.svg':'image/svg+xml'}
+const mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.obj':'text/plain','.glb':'model/gltf-binary','.mp4':'video/mp4','.webm':'video/webm','.css':'text/css','.js':'text/javascript','.html':'text/html','.woff2':'font/woff2','.json':'application/json','.svg':'image/svg+xml','.wasm':'application/wasm','.txt':'text/plain'}
 const keyPattern=/^[a-f0-9-]{36}\.(jpg|jpeg|png|webp|mp4|webm|obj|glb)$/
+const regularFile=path=>lstatSync(path,{throwIfNoEntry:false})?.isFile()
 function demand(ok,message='Invalid request',status=400){if(!ok)throw Object.assign(new Error(message),{status})}
 export function checkAsset(type,b){
  const bad='Choose a valid PNG, JPEG, WebP, MP4, WebM, self-contained GLB or plain OBJ.'
@@ -30,10 +38,24 @@ export function checkAsset(type,b){
   demand(n<=b.length-20,'Truncated GLB.')
   const data=JSON.parse(b.toString('utf8',20,20+n))
   demand(!!data.meshes?.length&&[...(data.buffers||[]),...(data.images||[])].every(x=>!x.uri||/^data:/i.test(x.uri)),'Embed all geometry and textures in a single GLB file.')
+  return data
  }else if(type==='obj'){
   const txt=b.toString('utf8')
   demand(/^v\s+[-+.\d]/m.test(txt)&&/^f\s+\d/m.test(txt)&&!/^\s*(mtllib|call|csh)\b/im.test(txt),'Use an OBJ with faces and no external material library, or export a self-contained GLB.')
  }else demand(({png:b.readUInt32BE(0)===0x89504e47,jpg:b.readUInt16BE(0)===65496,jpeg:b.readUInt16BE(0)===65496,webp:b.toString('ascii',8,12)==='WEBP',mp4:b.toString('ascii',4,8)==='ftyp',webm:b.readUInt32BE(0)===0x1a45dfa3})[type]===true,bad)
+}
+async function saveWalkAsset(file,assets){
+ const info=await lstat(file)
+ demand(info.isFile()&&info.size>0&&info.size<=200*1024*1024,'Expected a walking GLB up to 200 MB.')
+ const bytes=await readFile(file)
+ demand(bytes.length===info.size,'The generated GLB changed during import.')
+ const model=checkAsset('glb',bytes)
+ demand(model.skins?.some(s=>s.joints?.length)&&model.animations?.some(a=>a.channels?.length&&a.samplers?.length),
+  'The generated body is missing a rig or walk animation.')
+ const key=randomUUID()+'.glb'
+ await writeFile(join(assets,key),bytes,{flag:'wx'})
+ await unlink(file).catch(()=>{})
+ return {key,size:bytes.length}
 }
 async function body(req,max=4*1024*1024){
  const chunks=[];let size=0
@@ -52,26 +74,8 @@ async function stream(req,res,path){
  const input=createReadStream(path,{start,end});input.on('error',()=>res.destroy());res.on('close',()=>input.destroy());input.pipe(res)
 }
 const validVector=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000)
-const catalog=join(root,'public','hair','catalog.json')
-const hairRoots=new Map(existsSync(catalog)?JSON.parse(readFileSync(catalog,'utf8')).styles.map(row=>[row.root,row.id]):[])
-
-// Browser resources come from the built app. Finding source data alone
-// doesn't mean a fresh build includes the corresponding previews.
-function installedAssets(){
- const built=(...paths)=>paths.every(path=>existsSync(join(root,'dist',path)))
- const local=(...paths)=>paths.every(path=>existsSync(join(root,path)))
- const template=local('studio/Brandon-Hair-v48/Brandon-hair-v48.blend',
-  'src/ringFit.json','src/wristFit.json','worker/eye_guides.json','worker/mustache_guides.json','worker/ear_drape.json')&&
-  built('studio/poses.json','studio/brandon.glb','studio/photo-lips/brandon.glb','studio/relaxed-lips/brandon.glb',
-   'reference/meshy-original.glb','portraits/2-37.png')
- return {
-  template,
-  hair:hairRoots.size>0&&built('hair/forma-tags.json','hair/scalp.json','hair/portraits','hair/models'),
-  moves:built('moves.json','studio/motions.bin','studio/motions.json'),
-  reel:built('studio-reel.mp4')
- }
-}
-export function checkHair({source,hair,hairFit,parts,hairColor=null,hairline=null}){
+let defaultRoots
+export function checkHair({source,hair,hairFit,parts,hairColor=null,hairline=null},hairRoots=defaultRoots??=studioLibrary().hairRoots){
  const catalog=typeof hair==='string'&&hairRoots.has(hair)
  demand(['brandon','import'].includes(source)&&Array.isArray(parts)&&parts.length<=100&&(source==='brandon'||parts.length||catalog),'Choose a character, a hairstyle or a visible mesh.')
  demand(catalog||[0,1,2,3,4].includes(hair),'Choose an available hairstyle.')
@@ -105,9 +109,9 @@ export function checkRender(value){
  const pose=value.pose===undefined?{}:{pose:value.pose}
  return {preset,exposure,quality,width,height,camera:{position,quaternion,target,fov},...pose}
 }
-function runBlender(job,dir,progress){
+function runBlender(blender,env,job,dir,progress){
  return new Promise((ok,fail)=>{
-  const child=spawn(blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',join(root,'worker','build.py'),'--',job],{cwd:root,windowsHide:true,timeout:900000,env:{...process.env,TEMP:dir,TMP:dir}})
+  const child=spawn(blender,['--background','--factory-startup','--disable-autoexec','--offline-mode','--python-exit-code','1','--python',join(root,'worker','build.py'),'--',job],{cwd:root,windowsHide:true,timeout:900000,env:{...blenderEnvironment(),...env,TEMP:dir,TMP:dir}})
   let msg='',tail=''
   for(const pipe of [child.stdout,child.stderr])pipe.on('data',buf=>{
    msg=(msg+buf).slice(-2500)
@@ -133,13 +137,28 @@ function checkOutfitColors(colors,kind,fitFeet,fitBody){
  demand(entries.every(([key,value])=>allowed.includes(key)&&typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)),error)
  return entries.length?{outfitColors:Object.fromEntries(entries)}:{}
 }
+function checkObjectEdits(edits,source,kind){
+ if(edits===undefined)return {}
+ demand(source==='import'&&kind==='Prop','Object edits require an imported prop.')
+ demand(edits&&typeof edits==='object'&&!Array.isArray(edits),'Check the object edits.')
+ const keys=Object.keys(edits)
+ demand(keys.every(k=>['size','pivot','color','roughness','metalness','spin'].includes(k)),'Unknown object edit.')
+ const {size,pivot,color,spin}=edits
+ if(size!==undefined)demand(validVector(size)&&size.every(n=>n>=.01&&n<=100),'Check the object stretch factors.')
+ if(pivot!==undefined)demand(validVector(pivot)&&pivot.every(n=>Math.abs(n)<=10000),'Check the object pivot.')
+ if(color!==undefined)demand(typeof color==='string'&&/^#[a-f0-9]{6}$/i.test(color),'Choose a six-digit object color.')
+ for(const value of [edits.roughness,edits.metalness])
+  if(value!==undefined)demand(Number.isFinite(value)&&value>=0&&value<=1,'Check the object material.')
+ if(spin!==undefined)demand(['x','y','z'].includes(spin),'Choose an object rotation axis.')
+ return keys.length?{objectEdits:edits}:{}
+}
 export function buildNecklaceJob(assets,source,value){
  if(value==null)return undefined
  demand(source==='brandon'&&validNecklace(value)&&value.enabled,'Check the necklace dimensions, colors and placement.')
  const settings=Object.fromEntries(Object.keys(necklaceDefaults).map(k=>[k,value[k]]))
  if(value.shape==='import'&&value.pendant){
   const file=join(assets,value.pendantKey)
-  demand(keyPattern.test(value.pendantKey)&&existsSync(file),'The imported pendant is missing.')
+  demand(keyPattern.test(value.pendantKey)&&regularFile(file),'The imported pendant is missing.')
   settings.pendantFile=file
  }
  return settings
@@ -169,7 +188,7 @@ export function buildPiercingJob(assets,source,list){
   }
   if(piece.style==='import'){
    const file=join(assets,piece.piercingKey)
-   demand(keyPattern.test(piece.piercingKey)&&existsSync(file),'The imported piercing is missing.')
+   demand(keyPattern.test(piece.piercingKey)&&regularFile(file),'The imported piercing is missing.')
    demand(statSync(file).size<=10*1024**2,'Use a piercing mesh up to 10 MB.')
    job.piercingFile=file
    job.piercingKey=piece.piercingKey
@@ -180,8 +199,8 @@ export function buildPiercingJob(assets,source,list){
 export function buildParts(assets,source,parts){
  let shoes=false
  const garments=new Set()
- return parts.map(({key,position,rotation,scale,name,fitFeet,fitBody,kind,outfitColors,hiddenLayers})=>{
-  demand(keyPattern.test(key)&&/\.(obj|glb)$/.test(key)&&existsSync(join(assets,key)),'A mesh is missing.')
+ return parts.map(({key,position,rotation,scale,name,fitFeet,fitBody,kind,outfitColors,hiddenLayers,objectEdits})=>{
+  demand(keyPattern.test(key)&&/\.(obj|glb)$/.test(key)&&regularFile(join(assets,key)),'A mesh is missing.')
   demand(validVector(position)&&validVector(rotation)&&Number.isFinite(scale)&&scale>0&&scale<=10000,'Check the mesh transforms.')
   demand(fitFeet===undefined||typeof fitFeet==='boolean','Check the footwear settings.')
   if(fitFeet){
@@ -196,66 +215,158 @@ export function buildParts(assets,source,parts){
   if(hiddenLayers!==undefined)demand(kind==='Top'&&!fitFeet&&(!fitBody||fitBody==='top')&&Array.isArray(hiddenLayers)&&
    hiddenLayers.length===1&&['shirt','jacket'].includes(hiddenLayers[0]),'Check the visible clothing layers.')
   return {file:join(assets,key),position,rotation,scale,name:String(name).slice(0,80),
+   ...checkObjectEdits(objectEdits,source,kind),
    ...(hiddenLayers?{hiddenLayers}:{}),...(kind==='Top'&&!fitBody?{kind}:{}),
    ...(fitFeet?{fitFeet:true}:{}),...(fitBody?{fitBody}:{}),...checkOutfitColors(outfitColors,kind,fitFeet,fitBody)}
  })
 }
-export function createApp(data=join(root,'data')){
- const installed=installedAssets()
- const assets=join(data,'assets'), workspace=createWorkspaceStore(data),jobs=new Map()
+function projectJob(input,assets,library){
+ demand(input&&typeof input==='object'&&!Array.isArray(input)&&input.mode!=='scene'&&input.instances===undefined,'Choose an individual project.')
+ const installed=library.assets
+ const {source,move,shirt,parts,hairInfo}=input
+ const {hair,hairFit,hairColor,hairline}=checkHair(input,library.hairRoots)
+ demand(parts.every(part=>part&&typeof part==='object'&&!Array.isArray(part)),'Check the imported parts.')
+ const beard=checkBeard(input)
+ demand(input.relaxedLips===undefined||typeof input.relaxedLips==='boolean','Choose a valid lip setting.')
+ const relaxedLips=source==='brandon'&&input.relaxedLips===true
+ demand(input.matchedLips===undefined||typeof input.matchedLips==='boolean','Choose a valid lip preset.')
+ demand(validSculpt(input.sculpt),'Check face adjustments and eye color.')
+ const matchedLips=relaxedLips&&input.matchedLips===true
+ const sculpt=source==='brandon'?sculptFor(input):undefined
+ const validTag=s=>typeof s==='string'&&s.length>0&&s.length<=80&&!/[\x00-\x1f]/.test(s)
+ if(hairInfo!==undefined)demand(validTag(hairInfo?.label)&&Array.isArray(hairInfo.tags)&&hairInfo.tags.length<=48&&hairInfo.tags.every(validTag),'Check the hairstyle tags.')
+ demand(Number.isInteger(move)&&move>=1&&move<=46&&(shirt===null||/^#[a-f0-9]{6}$/i.test(shirt)))
+ const list=buildParts(assets,source,parts)
+ const necklace=buildNecklaceJob(assets,source,input.necklace)
+ const piercings=buildPiercingJob(assets,source,input.piercings)
+ const wristwear=buildWristwearJob(source,input.wristwear)
+ const rings=buildRingJob(source,input.rings)
+ demand(source!=='brandon'||installed.template,'The local character template is unavailable.',503)
+ demand(typeof input.hair!=='string'||installed.hair,'The local hair library is unavailable.',503)
+ return {source,move,hair,hairFit,hairInfo,hairColor,hairline,beard,...facialHairSettings(input),
+  relaxedLips,matchedLips,sculpt,shirt,parts:list,necklace,piercings,wristwear,rings}
+}
+
+export function buildSceneJob(input,assets,library){
+ const {source,mode,instances}=input
+ demand(source==='import'&&mode==='scene'&&Array.isArray(instances)&&instances.length>0&&instances.length<=sceneLimit,
+  'Choose between 1 and 32 visible projects for the scene.')
+ let meshes=0,studio=0
+ const list=instances.map(item=>{
+  const {name,position,rotation,scale,project}=item||{}
+  demand(typeof name==='string'&&name.trim()&&name.length<=128&&!/[\x00-\x1f]/.test(name),'Check the scene instance name.')
+  demand(validPlacement({position,rotation,scale}),'Check the scene placement.')
+  demand(project&&project.render===undefined&&project.output===undefined&&project.walkOutput===undefined&&
+   project.brandonWalk===undefined,'Only the complete scene can request an export.')
+  demand(project.pose==null||validPose(project.pose),'Check the pose of each character in the scene.')
+  let job
+  if(project.mode==='environment'){
+   demand(project.source==='import'&&project.parts===undefined&&validEnvironment(project.environment),'Check the environment settings.')
+   job={source:'import',environment:project.environment}
+  }else job=projectJob(project,assets,library)
+  if(job.source==='brandon')job.pose=project.pose??'a'
+  meshes+=job.parts?.length??1
+  if(job.source==='brandon'||typeof job.hair==='string')studio++
+  demand(meshes<=100,'Choose up to 100 visible imported parts in the scene.')
+  demand(studio<=4,'Choose up to four visible studio characters or standalone library hairstyles.')
+  return {name,position,rotation,scale,project:job}
+ })
+ // Scene parts are local to their instances. Retain the empty array for job cleanup.
+ return {source,mode,parts:[],instances:list}
+}
+export function createApp(base=join(root,'data'),generationOptions){
+ const jobs=new Map(), settings=createPreferences(base,jobs)
+ const generation=createGeneration(base,settings,checkAsset,generationOptions)
  let queue=Promise.resolve()
  return http.createServer(async(req,res)=>{
   try{
    const host=req.headers.host
    demand(['127.0.0.1:'+req.socket.localPort,'localhost:'+req.socket.localPort].includes(host),'Local access only.',403)
    if(req.method==='POST'||req.headers.origin)demand(req.headers.origin==='http://'+host,'Use the local Forma window.',403)
-   const path=decodeURIComponent(new URL(req.url,'http://'+host).pathname)
+   const url=new URL(req.url,'http://'+host)
+   const path=decodeURIComponent(url.pathname)
    res.setHeader('X-Content-Type-Options','nosniff')
    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
-   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
-   if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:existsSync(blender),assets:installed,wardrobe:1,piercings:2,wristwear:1,rings:1})
+   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
+   const {preferences,scope,data,exports,library,workspace,blocked}=settings.active
+   const installed=library.assets,assets=join(data,'assets')
+   const bridge=req.headers['x-forma-client']==='mcp'
+   if(bridge)demand(!blocked&&preferences.integrations!=='off'&&!path.startsWith('/api/settings')&&
+     (req.method==='GET'||preferences.integrations==='enabled'),'App access is restricted in Forma Settings.',403)
+   if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:!!blenderExecutable(preferences.blenderPath),
+    assets:installed,scope,...(bridge?{integrations:preferences.integrations}:{preferences,jobSession:settings.active.jobSession}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true})
+   if(path==='/api/settings'&&req.method==='GET')return send(res,await settings.describe())
+   if(req.method==='POST'&&path.startsWith('/api/settings')){
+    const input=JSON.parse((await body(req,16384)).toString())
+    if(path==='/api/settings')return send(res,await settings.update(input))
+    if(path==='/api/settings/choose')return send(res,{path:await chooseLocalPath(input?.kind)})
+    if(path==='/api/settings/blender')return send(res,await settings.probe(input?.path))
+    if(path==='/api/settings/library')return send(res,studioLibrary(input?.path).summary)
+    if(path==='/api/settings/clear-cache')return send(res,await settings.clean(input))
+    demand(false,'Unknown settings action.',404)
+   }
+   if(path.startsWith('/api/')){
+    demand(!blocked,blocked,503)
+    const bound=req.headers['x-forma-scope']||url.searchParams.get('scope')
+    demand(!bound||bound===scope,
+     'Another window switched folders. Reload to open the new workspace.',409)
+   }
+   if(path.startsWith('/api/generation/')){
+    demand(!bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma editor.',403)
+    const action=path.slice('/api/generation/'.length)
+    const raw=await body(req,action==='start'?generationUploadLimit:16384)
+    let input
+    // A JSON parse error may quote part of a credential. Never forward it.
+    try{input=JSON.parse(raw.toString())}catch{demand(false,'Invalid generation request.')}
+    demand(scope===settings.active.scope,'The workspace changed. Reload Forma.',409)
+    return send(res,await generation(action,input,settings.active))
+   }
    if(req.method==='POST'){
     await mkdir(assets,{recursive:true})
     if(path.startsWith('/api/assets/')){
      const type=path.slice(12);const b=await body(req,200*1024*1024)
+     demand(scope===settings.active.scope,'The workspace changed. Reload Forma.',409)
      checkAsset(type,b);const key=randomUUID()+'.'+type
      await writeFile(join(assets,key),b,{flag:'wx'});return send(res,{key},201)
     }
     const input=JSON.parse((await body(req,path==='/api/workspace'?12*1024*1024:undefined)).toString())
+    demand(scope===settings.active.scope,'The workspace changed. Reload Forma.',409)
     if(path==='/api/workspace')return send(res,await workspace.save(input))
     if(path==='/api/build'){
-     const {source,move,shirt,parts,hairInfo}=input
-     const {hair,hairFit,hairColor,hairline}=checkHair(input)
-     const beard=checkBeard(input)
-     demand(input.relaxedLips===undefined||typeof input.relaxedLips==='boolean','Choose a valid lip setting.')
-     const relaxedLips=source==='brandon'&&input.relaxedLips===true
-     demand(input.matchedLips===undefined||typeof input.matchedLips==='boolean','Choose a valid lip preset.')
-     demand(validSculpt(input.sculpt),'Check face adjustments and eye color.')
-     const matchedLips=relaxedLips&&input.matchedLips===true
-     const sculpt=source==='brandon'?sculptFor(input):undefined
+     demand(!settings.updating&&preferences===settings.active.preferences,'Settings changed. Please try the export again.',409)
+     const isScene=input.mode==='scene'
+     const project=isScene?buildSceneJob(input,assets,library):projectJob(input,assets,library)
      const render=checkRender(input.render)
-     const validTag=s=>typeof s==='string'&&s.length>0&&s.length<=80&&!/[\x00-\x1f]/.test(s)
-     if(hairInfo!==undefined)demand(validTag(hairInfo?.label)&&Array.isArray(hairInfo.tags)&&hairInfo.tags.length<=48&&hairInfo.tags.every(validTag),'Check the hairstyle tags.')
-     demand(Number.isInteger(move)&&move>=1&&move<=46&&(shirt===null||/^#[a-f0-9]{6}$/i.test(shirt)))
-     const list=buildParts(assets,source,parts)
-     const necklace=buildNecklaceJob(assets,source,input.necklace)
-     const piercings=buildPiercingJob(assets,source,input.piercings)
-     const wristwear=buildWristwearJob(source,input.wristwear)
-     const rings=buildRingJob(source,input.rings)
-     demand(source!=='brandon'||installed.template,'The local character template is unavailable.',503)
-     demand(typeof input.hair!=='string'||installed.hair,'The local hair library is unavailable.',503)
-     demand(existsSync(blender),'Blender 5.2 was not found. Set FORMA_BLENDER to its executable.',503)
+     if(bridge&&render&&input.render.fitObject===true&&project.source==='import'&&
+       (isScene||!project.hair&&input.parts.every(part=>part.kind==='Prop')))render.fitObject=true
+     demand(input.brandonWalk===undefined||typeof input.brandonWalk==='boolean','Choose a valid walk setting.')
+     demand(input.walkOutput===undefined,'Forma chooses the walk output location.')
+     if(input.brandonWalk===true){
+      demand(!bridge,'Use the Forma editor to rig a body.',403)
+      const {source,parts,hair}=project
+      demand(!isScene&&source==='import'&&parts.length===1&&parts[0].file.endsWith('.glb')&&!parts[0].objectEdits&&!render&&!hair,
+       'Choose one imported GLB body without a hairstyle or render.')
+      demand(installed.template,'The local character template is unavailable.',503)
+     }
+     const blender=blenderExecutable(preferences.blenderPath)
+     demand(blender,'Blender 5.2 was not found. Check your Blender path in Settings.',503)
      const id=randomUUID(),dir=join(data,'jobs',id),file=join(dir,'job.json')
-     const basename=String(input.name||'Character').replace(/[^a-z0-9_-]/gi,'_').slice(0,50)
-     const output=join(root,'exports',basename+'-'+new Date().toISOString().slice(0,19).replace(/:/g,'')+'-'+id.slice(0,8)+(render?'.png':'.blend'))
-     await mkdir(dir,{recursive:true});await mkdir(join(root,'exports'),{recursive:true})
-     await writeFile(file,JSON.stringify({source,move,hair,hairFit,hairInfo,hairColor,hairline,beard,...facialHairSettings(input),relaxedLips,matchedLips,sculpt,shirt,parts:list,necklace,piercings,wristwear,rings,output,render}))
+     const walkOutput=input.brandonWalk===true?join(dir,'walk.glb'):undefined
+     const output=join(exports,exportStem(input.name,preferences)+'-'+id.slice(0,8)+(render?'.png':'.blend'))
      const job={id,status:'queued'};jobs.set(id,job)
+     try{
+      await mkdir(dir,{recursive:true});await mkdir(exports,{recursive:true})
+      await writeFile(file,JSON.stringify({...project,output,render,walkOutput}))
+     }catch(error){jobs.delete(id);throw error}
      if(render)job.render=render
      queue=queue.then(async()=>{
        job.status='running'
-       await runBlender(file,dir,render?stage=>{job.stage=stage}:null)
+       await withEnvironmentFiles(project,async built=>{
+        if(built!==project)await writeFile(file,JSON.stringify({...built,output,render}))
+        await runBlender(blender,{...library.env,FORMA_DEVICE:preferences.device,FORMA_SCENE_TEMP:tmpdir()},file,dir,render?stage=>{job.stage=stage}:null)
+       })
        demand((await stat(output)).size>0,'Output missing.')
+       if(walkOutput)job.walkAsset=await saveWalkAsset(walkOutput,assets)
        if(render)job.image='/api/render/'+id+'.png'
        job.path=output;job.status='done'
      }).catch(e=>{job.status='error';job.error=e.message})
@@ -272,8 +383,21 @@ export function createApp(data=join(root,'data')){
     demand(job?.status==='done'&&job.render&&job.image===path,'Rendered image unavailable.',404)
     return await stream(req,res,job.path)
    }
-   if(path.startsWith('/api/assets/')){const key=path.slice(12);demand(keyPattern.test(key));return await stream(req,res,join(assets,key))}
-   if(path.startsWith('/api/build/')){const job=jobs.get(path.slice(11));demand(job,'Job not found. Check the exports folder.',404);return send(res,job)}
+   if(path.startsWith('/api/assets/')){
+    const key=path.slice(12)
+    demand(keyPattern.test(key))
+    const file=join(assets,key)
+    demand(regularFile(file),'Asset not found.',404)
+    return await stream(req,res,file)
+   }
+   if(path.startsWith('/api/build/')){
+    const job=jobs.get(path.slice(11))
+    demand(job,'Job not found. Check the exports folder.',404)
+    demand(!bridge||!job.walkAsset,'Use the Forma editor to retrieve the rigged body.',403)
+    return send(res,job)
+   }
+   const pack=library.browserFile(path)
+   if(pack)return await stream(req,res,pack)
    const dist=join(root,'dist'),file=resolve(dist,'.'+(path==='/'?'/index.html':path))
    demand(file.startsWith(dist+sep)&&!file.slice(dist.length).includes(':'),'Not found',404)
    await stream(req,res,file)

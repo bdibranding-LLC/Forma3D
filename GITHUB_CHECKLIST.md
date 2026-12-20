@@ -1,71 +1,72 @@
 # Form3D GitHub readiness checklist
 
-**First milestone** — A new contributor can clone the source, start a blank character, import a mesh, save it, and reopen it without access to the developer's files.
+**20 December 2026 · Local release candidate · Publication on hold**
 
-**Recommended first release** — Ship the editor with a small, original sample. Keep the existing character and hair libraries local until their distribution permissions are clear.
+The portable editor builds without the private studio library or tracking models. The first GitHub repository will be **private**. The proposed name is **Form3D**. No GitHub remote, upload or push has been authorized.
 
-## Local baseline · 17 December 2026
+## Before publication
 
-- [x] Checked the project root. It has a [README](README.md), [npm lockfile](package-lock.json), and [.gitignore](.gitignore). The original folder had no Git history.
-- [x] All 243 original tests passed with the local library on Node 24.14.1 before changes.
-- [x] Reviewed the original ignore rules. They exposed about 12.6 GiB, including backups, the studio library, and browser assets. The 732.8 MiB Blender template alone exceeds [GitHub's 100 MiB limit for ordinary Git files](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github#file-size-limits).
+- [x] Choose private visibility and set the author email for new commits in this checkout. The two earlier commits retain the previous email.
+- [ ] Confirm the GitHub owner and repository name. The editor, launcher and health response retain the name **Forma**.
+- [ ] Confirm that the original author and committer details may travel with the full history before uploading it to GitHub. Review them with `git log --format="%h %an <%ae> %cn <%ce>"`.
+- [ ] With permission to contact the npm registry, run `npm audit` from a disposable clean clone and review the results. The current lockfile has only been checked offline. The earlier advisory result predates the new dependencies.
+- [ ] Give explicit approval for the first push once the local checks below are green.
 
-**Publication is on hold.** No remote is configured. Keep the original assets local. The only approved existing brand file is the v1 off-white SVG, credited to bdibranding LLC under Project settings.
+## Completed locally
 
-## 1. Decide what can leave this computer
+### Licensing and asset boundaries
 
-- [ ] Choose the GitHub owner, repository name, and visibility. The working project name is Form3D. The app and launcher retain **Forma**.
-- [ ] Select a license for the code and new sample before distribution. MIT is a proposal only. The company logo is excluded from any code license.
-- [x] Exclude the character likeness, references, game-derived hair, animations, clothing, portraits, reel, and derived data. Their redistribution permissions have not been reviewed.
-- [x] Include [dependency notices](THIRD_PARTY_NOTICES.md) and the approved SVG. Check that the displayed symbol matches the supplied master.
-- [x] Extend `.gitignore` for `backups/`, local environment files, Blender backups, and compiled helpers. Keep `data/`, `exports/`, `dist/`, and `node_modules/` excluded. Preserve the local originals.
-- [x] Keep `studio/` and the existing media in `public/` out of the first commit. Select approved files individually. Review `docs/`, `design/`, and generated JSON for personal paths, images, and embedded model data.
-- [x] Include the original [Scout GLB](examples/Scout.glb) and an [editor screenshot](examples/Scout.png).
+- [x] Added the [MIT license](LICENSE) for original Form3D code, documentation and [Scout](examples/README.md#scout), copyright 2026 bdibranding LLC. Updated package metadata, the README and **Settings → About**.
+- [x] Verified that the approved [off-white symbol](src/bdibranding-symbol-offwhite.svg) matches the v1 master byte-for-byte and credits bdibranding LLC. The symbol retains its separate terms. The rest of the brand package stays local.
+- [x] Excluded the three tracking models, three video fixtures, all studio and public media folders, calibration files, credentials, local saves, backups, generated builds and exports. The only indexed artwork and example media are the two SVGs, Scout GLB and Scout preview.
+- [x] Made video capture optional. The build checks all three local model digests before including the tracking worker. A missing, incomplete or mismatched set disables new capture and leaves existing takes playable. See [model sources and hashes](THIRD_PARTY_NOTICES.md#optional-local-tracking-models).
+- [x] Kept the three MP4 fixtures local, including the speech clip. Any later distribution of models or clips requires a separate review of the model terms, rendered material and synthesized voice.
+- [x] Included the upstream [MediaPipe license](docs/mediapipe/LICENSE.txt) and [notice](docs/mediapipe/NOTICE.txt) verbatim. Fixed local links and documented the three Blender checks and optional three-clip test in [native tests](docs/native-tests.md).
 
-## 2. Make the source work without private assets
+### Source, privacy and build review
 
-- [x] Update [tag generation](tools/write_tags.mjs) and [server startup](server/app.mjs) to handle a missing hair library. An absent library is supported. An incomplete catalog still fails tag generation.
-- [x] Start with a blank character in [workspace setup](src/storage.js) when the template is absent. Hide unavailable template, hair, and motion options. Verify a first launch without missing-file errors.
-- [x] Separate portable tests from full-library checks. [Hair tests](tests/hair.test.mjs) expect 632 styles and [history tests](tests/history.test.mjs) verify the original models and Blender template. Keep those checks runnable locally.
-- [x] Remove the machine-specific path in `blender/export_catalog_hair.py`. Document how to rebuild the optional contact-test DLLs from `tools/*.cpp` without restoring `backups/`.
+- [x] Reviewed 431 indexed paths, including 170 changed files. Checked the staged diff, sizes, private paths, prior history and common credential patterns. No matches for the secret or developer-specific path patterns checked. No private folders appeared in either earlier commit.
+- [x] Added [a local release check](tools/check_release.mjs) and wired it into [Windows CI](.github/workflows/ci.yml). It checks indexed paths, repository documentation links, portable build contents and bundled notices. Review the diff and media metadata separately.
+- [x] Matched all 13 direct dependency declarations to the lockfile and verified 43 installed packages. The other 26 entries were optional platform dependencies. Reviewed the registry URLs and integrity fields offline.
+- [x] Checked local-only defaults, provider consent, credential handling and [read-only MCP behavior](docs/mcp.md) using local fixtures and mocked providers. No real keys or paid generation were used. Connected apps have separate permissions under **Settings → Privacy**.
+- [x] Inspected workflow ZIPs. A sample shared scene contained its project file, environment index, room GLB and two attached GLBs. Hidden attachments and reference media can be included by design. Review each archive before sharing.
 
-## 3. Prepare the first commit
+### Verification record
 
-- [x] Put source setup at the top of the README. Explain that `Launch Forma.cmd` needs a built `dist/`. Document Node 24, Blender 5.2 for renders and exports, `FORMA_BLENDER`, and which features need optional assets.
-- [x] Preserve the current launcher and `/api/health` name for compatibility. A product rename is a separate decision.
-- [x] Describe the blank-character workflow and where local saves and exports go. Replace links into local backups in `docs/rings.md` and `docs/wrist-animation.md`.
-- [x] Add GitHub Actions to install from the lockfile, build, and run the portable tests on Node 24. The source lockfile returned zero known vulnerabilities on 17 December 2026. The workflow has not been run on GitHub.
-- [x] Initialize Git on `main` and inspect the staged files, sizes, and common credential patterns. The largest file is the original Scout sample. No private library files were staged.
+| Check | Local result |
+| --- | --- |
+| Portable build | Windows, Node 24.14.1 and npm 11.12.1. Installed from the local npm cache and built without studio media, tracking models or MP4 fixtures. Bundle-size and Lucide directive warnings remain. |
+| Portable suite | 330 passed, 0 failed, 1 platform-specific skip. |
+| Full studio suite | 440 passed, 0 failed, 1 platform-specific skip. The two suites overlap. |
+| Browser workflow | Scout retained an 18° Y rotation after restart. Settings persisted, autosave recovery restored the earlier rotation, and a local body, object, environment and shared scene survived reload. The capture control explained the missing models. |
+| Video to animation | Reproduced the original automated range-input timeout. Replaced both programmatic fills with pointer drags. Two offline runs reached 1.40 s and 1.20 s and passed the arm, finger, face, speech, audio synchronization, restoration and reload checks. |
+| Blender 5.2.0 LTS | Synthetic import and reopen, object edits and still rendering, and multi-project scene export passed without the private library. |
+| Windows junction isolation | The sandbox used the missing-path fallback. A separate test with a real temporary directory junction passed. |
 
-## 4. Test a fresh local clone before pushing
+## Recheck the exact commit before sharing
 
-- [x] Clone the local commit into an unrelated directory with no shared asset folders. Run the following from that clone.
+Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
 
-  ```powershell
-  npm ci
-  npm run build
-  npm test
-  npm start
-  ```
+1. Clone the reviewed local commit into an unrelated folder. Confirm that `git rev-parse HEAD` matches the reviewed hash. Use Node 24 in that clone.
 
-- [x] Check that [health](http://127.0.0.1:47831/api/health) returns `ok: true`. Open [the editor](http://127.0.0.1:47831/), import the sample GLB or OBJ, edit it, save, restart, and verify the project reopens.
-- [x] In a second PowerShell window at the clone root, run the Blender 5.2 import check. Reserve `--brandon` for local testing with the template installed.
+   ```powershell
+   npm ci
+   npm run build
+   node tools/check_release.mjs --build
+   npm test
+   $env:FORMA_PORT = '48731'
+   npm start
+   ```
 
-  ```powershell
-  $blender = $env:FORMA_BLENDER
-  if (-not $blender) { $blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' }
-  & $blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python worker/smoke.py --
-  ```
+   For offline verification with a populated local npm cache, substitute `npm ci --offline --no-audit --no-fund`. Use an unused loopback port to keep the test separate from the studio server.
 
-- [x] Export the sample from the editor as a new `.blend`, reopen it in Blender, and render a PNG. Check that `git status --short` still returns no changes.
+2. Check [health](http://127.0.0.1:48731/api/health) and [open the editor](http://127.0.0.1:48731/). Verify local-only mode, four unavailable studio packages, [Scout import](README.md#try-the-included-character), edit, save, restart and recovery.
+3. Try a local body, object, room and shared scene. Inspect a workflow ZIP. Save Scout as a Blender scene, reopen it and check a PNG preview.
+4. Run the [synthetic Blender checks](docs/native-tests.md#check-blender-import-and-export). Run the [optional motion test](docs/native-tests.md#check-video-to-animation) separately in a local model-enabled build. Keep the private fixtures out of the clean clone.
+5. Confirm `git status --short` is empty after all checks. Keep the test projects and exports local.
 
-### Verification record · 17 December 2026
+## GitHub steps after explicit approval
 
-The isolated clone of `b99fb1f` passed installation, build, all 144 portable tests, startup and the Blender import check. The browser test used a separate loopback port to avoid the studio workspace. All four optional asset flags were off. Scout retained an 18° Y rotation after restarting. Project settings showed the approved logo and company credit on desktop and mobile.
-
-Blender 5.2 reopened the exported scene with 59 meshes and loaded the 809 × 960 preview. Git reported no changes in the clone. The build reported bundle size and Lucide directive warnings. Headless Edge logged WebGL warnings, and the sandbox blocked Blender's optional thumbnail cache. These warnings did not prevent the verified operations.
-
-## 5. Publish and verify
-
-- [ ] Confirm the remote owner and visibility, push the reviewed commit, and verify the GitHub Actions run.
-- [ ] Check the rendered README and links on GitHub. Clone from GitHub and repeat the quick start before tagging the first release.
+- [ ] Connect only the approved repository and push the reviewed branch and history.
+- [ ] Verify GitHub Actions, rendered documentation, notices, sample downloads and relative links.
+- [ ] Clone from GitHub and repeat the quick start before tagging a release.

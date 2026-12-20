@@ -1,0 +1,47 @@
+dialog:has(.videoMotion){width:min(36rem,calc(100% - 1.5rem))}
+dialog:has(.videoMotion) .modalInner{gap:.7rem}
+.videoMotion{display:grid;grid-template-columns:minmax(0,1fr);gap:.68rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.videoMotion small{margin:0}
+.motionPick{flex-direction:column;gap:.36rem;background:var(--bg);padding:1.8rem 1rem;border:1px dashed var(--muted);margin:.4rem 0}
+.motionPick:hover{border-color:var(--accent);background:var(--hover)}
+.motionPick svg{font-size:1.92rem;color:var(--accent);margin-bottom:.35rem}
+.motionFile strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:.91rem}
+.motionFile button{flex:none}
+.motionFilm{position:relative;display:grid;place-items:center;height:clamp(135px,28dvh,320px);background:#101014;border-radius:.66rem;overflow:hidden;color:white}
+.motionFilm video,.motionFilm svg[aria-hidden=true]:not(.spin){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.motionFilm line,.motionFilm circle{stroke:#83f5d0;stroke-width:7;fill:#f6fffa;filter:drop-shadow(0 0 3px #102022)}
+.motionFilm circle{stroke:#173132;stroke-width:3}
+.motionFilm polyline{fill:none;stroke-width:1.35;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.motionFilm g{filter:drop-shadow(0 0 2px #131323)}
+.motionFilm span{position:absolute;bottom:.5rem;right:.5rem;background:#0b0b10c9;padding:.2rem .45rem;border-radius:5px;font-size:.8rem}
+.motionPreview,.motionActions{flex-wrap:wrap}
+.motionPreview button{min-height:1.8rem}
+.motionPreview .icon{margin-right:auto}
+.motionChannels label:has(:disabled){opacity:.55;cursor:default}
+.videoMotion .syncHint{color:var(--muted);line-height:1.4}
+.motionTrim{display:grid;align-items:center;gap:.85rem;grid-template-columns:4.5rem minmax(0,1fr) 6.5rem;font-size:.92rem;font-weight:550}
+.motionTrim input[type=number]{padding:.4rem .5rem;text-align:right}
+.motionTrim input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;margin:0;min-height:1.7rem}
+.motionOptions{display:grid;gap:.5rem}
+.motionChannels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+.motionChannels label{display:flex;align-items:center;gap:.42rem;cursor:pointer;border:1px solid var(--border);border-radius:.5rem;padding:.55rem .52rem;font-size:.84rem;font-weight:520;line-height:1.25}
+.motionChannels label:hover{background:var(--hover)}
+.motionChannels label:has(:checked){background:color-mix(in srgb,var(--accent) 10%,transparent);border-color:color-mix(in srgb,var(--accent) 50%,var(--border))}
+.motionChannels input{margin:0;width:1rem;height:1rem;accent-color:var(--accent);cursor:pointer;flex:none}
+.motionCapture progress{display:block;accent-color:var(--accent);width:100%;height:.96rem;margin-top:.4rem}
+.motionPrivacy,.motionActions{display:flex;align-items:center;gap:.5rem}
+.motionPrivacy svg{width:1rem}
+.motionActions{justify-content:flex-end;gap:.72rem;margin-top:.25rem}
+@media(max-width:480px),(max-height:795px){
+ dialog:has(.videoMotion){max-height:96dvh}
+ dialog:has(.videoMotion) .modalInner{padding:1rem}
+ .videoMotion{gap:.57rem}
+ .motionActions button{padding-inline:.64rem}
+}
+@media(max-width:480px){
+ .videoMotion{gap:.44rem}
+ .motionFilm{height:clamp(114px,calc(92dvh - 39rem),27dvh)}
+ .motionOptions{gap:.36rem}
+ .motionChannels{gap:.3rem}
+ .motionChannels label{flex-direction:column;text-align:center;padding:.45rem .12rem;gap:.34rem}
+}

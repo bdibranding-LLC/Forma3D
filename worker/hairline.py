@@ -1,10 +1,11 @@
 """Apply the viewport's millimetre hairline controls to editable Blender curves."""
 import json
+import os
 from pathlib import Path
 
 import numpy as np
 
-SCALP = Path(__file__).resolve().parents[1] / 'public' / 'hair' / 'scalp.json'
+SCALP = Path(os.environ.get('FORMA_LIBRARY', Path(__file__).resolve().parents[1])) / 'public' / 'hair' / 'scalp.json'
 VIEW = np.array([[1., 0., 0.], [0., 0., 1.], [0., -1., 0.]])
 LIMITS = {'height': (-15, 15), 'left': (-15, 15), 'right': (-15, 15), 'peak': (0, 12)}
 

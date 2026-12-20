@@ -1,0 +1,108 @@
+/* Keep studio previews, their overlays and the approved logo on their own
+   backgrounds. Changing the editor theme must never change a render. */
+:root[data-theme=light]{
+ color-scheme:light;
+ color:#232432;
+ --bg:#f5f6f9;
+ --border:#d7d8e1;
+ --muted:#565869;
+ --accent:#6741b8;
+ --green:#17644d;
+ --hover:#edeef5;
+ --ink:#232432;
+ --tint:#eee8fb;
+}
+:root[data-theme=light] :is(.viewport,.wardrobe,.compareWorkspace,.cutDialog,.lineDialog,.renderResult){
+ color-scheme:dark;
+ color:#f5f5f8;
+ --bg:#18181d;
+ --border:#36363e;
+ --muted:#b4b4bf;
+ --accent:#b499ff;
+ --hover:#29292f;
+ --green:#84e0b8;
+}
+:root[data-theme=light] :is(.shell>header,.rail,.inspector:not(.wardEditor),.dropdown,.toast,.shell>dialog:has(>.modalInner)){
+ background:white;
+ border-color:var(--border);
+ color:var(--ink);
+}
+:root[data-theme=light] :is(.boot,.shell>.empty){background:var(--bg)}
+:root[data-theme=light] :is(.shell>.empty p,.editBar .icon,.reset,.vector label,.browseCuts small){color:var(--muted)}
+:root[data-theme=light] :is(.separator,.railFooter,.notes,.bases button){border-color:var(--border)}
+:root[data-theme=light] .progress{background:var(--border)}
+:root[data-theme=light] .rail nav button:not(:last-child)::after{background:#babac7}
+:root[data-theme=light] :is(.editLink svg,.rail nav .selected,.bases button svg,.versionLink){color:var(--accent)}
+:root[data-theme=light] :is(.rail nav .selected,.bases button svg,.historyTabs span){background:var(--tint)}
+:root[data-theme=light] .bases button[aria-pressed=true]{border-color:var(--accent);background:var(--tint)}
+:root[data-theme=light] :is(.dropdown,.toast){box-shadow:0 9px 26px #25203822}
+
+/* Apply form colors only to the main editor and its dialogs. */
+:root[data-theme=light] :is(.shell>header,.rail,.inspector:not(.wardEditor),.boot,.shell>.empty,.shell>dialog:has(>.modalInner),.settingsSheet,.toast){
+ scrollbar-color:#a9aabb transparent;
+ & :is(.scroll,.dropdown,.settingsPane,.settingsNav){scrollbar-color:#a9aabb transparent}
+ & .primary{color:white;background:var(--accent)}
+ & .primary:hover:not(:disabled){background:#533292}
+ & .subtle{background:var(--hover)}
+ & .outline{border-color:#9293a2}
+ & :is(.subtle,.outline,.icon):hover:not(:disabled){background:#e2e3ee}
+ & .warning{color:#a52c21}
+ & .textButton{color:var(--accent)}
+ & :is(input:not([type=range],[type=checkbox],[type=color]),textarea,select,option){
+  background:var(--field,white);
+  border-color:#b8bac8;
+  color:var(--ink);
+  &::placeholder{color:#696a7c}
+ }
+ & :is(.editLink,.selectName,.dropdown button,.railFooter>*,.rail nav button:not(.selected),.historyTabs button,.autoRow,.versionLink):hover{
+  background:var(--hover);
+  color:var(--ink);
+ }
+ & :is(.external,.external a,.hairGrid button:first-child[aria-pressed=true],.headSculpt .lineRange output,.historyTabs button[aria-pressed=true],.outfitReset:enabled:hover){color:var(--accent)}
+ & :is(.watch,.external a,a.external,.sculptToggle):hover{color:#47217f}
+ & :is(.exportTone,.renderEngine,.headSculpt .lineRange span){color:var(--muted)}
+ & .renderPending strong{color:var(--accent)}
+ & .renderChoices button{background:var(--bg);color:var(--ink);border-color:var(--border)}
+ & .renderChoices button:hover{background:var(--hover)}
+ & .renderChoices button[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:var(--accent)}
+ & :is(.checkList label,.linkRow,.headSculpt .lineRange label,.headSculpt .strandColor,.exportIntro strong,.beardOption,.outfitLabel){color:var(--ink)}
+ & :is(.fileRow:hover,.activeFile,.budget,.transform,.activeVersion,.confirmVersion,.noFiles,.exportIntro,.result){
+  color:var(--ink);
+  background:var(--bg);
+  border-color:var(--border);
+ }
+ & :is(.wardrobeLaunch,.browseCuts,.lineOpen){background:var(--tint);border-color:#c3b7da;color:var(--accent)}
+ & :is(.wardrobeLaunch,.browseCuts,.lineOpen):hover{background:#dfd5f5}
+ & :is(.browseCuts svg,.lineOpen svg,.lineOpen span:last-of-type){color:var(--accent)}
+ & :is(.swatches button,.toneDot,.outfitSwatch span){border-color:#0003}
+ & .sourceLock{background:#e9f7f1;border-color:#b1d3c5}
+ & .sourceLock:hover{background:#dff2ea}
+ & .sourceLock :is(small,svg){color:var(--green)}
+}
+
+/* Allow room for long captions on the narrowest menus and workspaces. */
+@media(max-width:760px){
+ .shell>header .dropdown{position:fixed;left:10px;top:60px;min-width:min(245px,95vw)}
+}
+@media(max-width:500px){
+ .modalInner .actions{flex-wrap:wrap;gap:1rem}
+ .modalInner .full,.saveConflict .modalInner button{white-space:normal;line-height:1.22;min-height:2.65rem;height:auto;padding-block:.46rem}
+ .historySheet .historyTabs{gap:.7rem}
+ .historySheet .historyTabs button{gap:.32rem}
+}
+html:lang(es) .rail nav button{gap:.76rem}
+html:lang(es) .inspector button.full{white-space:normal;line-height:1.2}
+html:lang(es) .inspector .external{flex-wrap:wrap;gap:.6rem}
+@container (max-width:52rem){
+ :lang(es) .modelStage>.tabs button{padding-inline:.64rem;gap:.38rem}
+ :lang(es) .modelStage .renderActions button{padding-inline:.55rem}
+}
+@container (33rem < width <= 42rem){
+ :lang(es) .modelStage .renderActions button:first-child span{display:none}
+}
+@container (max-width:26rem){
+ :lang(es) .viewport>.tabs button{padding-inline:.46rem;gap:.32rem}
+}
+@container (max-width:23rem){
+ :lang(es) .viewport>.tabs button svg{display:none}
+}

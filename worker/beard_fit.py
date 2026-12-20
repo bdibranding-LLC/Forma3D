@@ -1,5 +1,6 @@
 """Non-destructive attachment for the Me3D beard on Brandon's v48 jaw."""
 import json
+import os
 from pathlib import Path
 import struct
 
@@ -275,7 +276,7 @@ def _sideburns(rng, sign, t):
 
 def _surface_fibers(t, style='full', matched=False, sculpt=None, mustache=True, dye=None):
     """Build lit ribbons from the same FHR2 facial guides as the viewer."""
-    studio = Path(__file__).resolve().parents[1] / 'public' / 'studio'
+    studio = Path(os.environ.get('FORMA_LIBRARY', Path(__file__).resolve().parents[1])) / 'public' / 'studio'
     data = (studio / ('photo-lips' if matched else '') / _FIBERS[style]).read_bytes()
     header = struct.Struct('<4sII6f')
     magic, count, knots, *bounds = header.unpack_from(data)

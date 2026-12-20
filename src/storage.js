@@ -8,17 +8,21 @@ import {activePiercings,earring,validPiercings} from './piercings.js'
 import {activeWristwear,validWristwear} from './wristwear.js'
 import {activeRings,validRings} from './rings.js'
 import {createSaveQueue,copyConflict} from './saveQueue.js'
+import {preferenceDefaults} from './preferenceDefaults.js'
+
+import {activeScope,assetURL,bindWorkspace} from './workspaceSession.js'
 
 export async function api(path,method='GET',data){
  const binary=data instanceof Blob
- const res=await fetch('/api/'+path,{method,headers:binary?{}:{'Content-Type':'application/json'},body:binary?data:JSON.stringify(data)})
+ const headers=binary?{}:{'Content-Type':'application/json'}
+ if(activeScope)headers['X-Forma-Scope']=activeScope
+ const res=await fetch('/api/'+path,{method,headers,body:binary?data:JSON.stringify(data)})
  const value=await res.json().catch(()=>undefined)
  if(!res.ok||value===undefined)throw Object.assign(Error(value?.error||'Forma could not read the server response.'),{status:res.status})
  return value
 }
 
-// A Forma server started before the update would silently discard these fields.
-export async function buildCharacter(project,input){
+export function wearableSettings(project){
  const necklace=effectiveNecklace(project)
  if(project.necklace?.enabled&&!necklace)throw Error('Check the necklace settings in Wardrobe before exporting.')
  const piercings=activePiercings(project)
@@ -30,19 +34,29 @@ export async function buildCharacter(project,input){
  const rings=activeRings(project)
  if(project.rings!=null&&(!validRings(project.rings)||(project.source!=='brandon'&&project.rings.length)))
   throw Error('Check the rings in Wardrobe before exporting.')
- if(necklace||piercings.length||wristwear.length||rings.length||input.parts.some(part=>part.hiddenLayers?.length)){
-  const health=await api('health')
-  if(rings.length&&!health.rings)throw Error('Restart Forma with Launch Forma.cmd to export rings.')
-  if(wristwear.length&&!health.wristwear)throw Error('Restart Forma with Launch Forma.cmd to export watches and bracelets.')
-  if(!health.wardrobe||(piercings.length&&!health.piercings))throw Error('Restart Forma with Launch Forma.cmd to enable wardrobe export.')
-  if(health.piercings<2&&piercings.some(p=>earring(p.style)))throw Error('Close the Forma server and reopen Launch Forma.cmd to export the new earrings.')
- }
- return api('build','POST',{...input,necklace:necklace||undefined,piercings:piercings.length?piercings:undefined,
-  wristwear:wristwear.length?wristwear:undefined,rings:rings.length?rings:undefined})
+ return {necklace:necklace||undefined,piercings:piercings.length?piercings:undefined,
+  wristwear:wristwear.length?wristwear:undefined,rings:rings.length?rings:undefined}
 }
 
-async function loadWorkspace(){
- const value=await api('workspace')
+// A Forma server started before the update would silently discard these fields.
+export async function buildCharacter(project,input,request=api){
+ const settings=wearableSettings(project)
+ const {necklace,piercings=[],wristwear=[],rings=[]}=settings
+ const editedObjects=input.parts.some(part=>part.objectEdits)
+ const wardrobe=necklace||piercings.length||wristwear.length||rings.length||input.parts.some(part=>part.hiddenLayers?.length)
+ if(editedObjects||wardrobe){
+  const health=await request('health')
+  if(editedObjects&&!health.objectEdits)throw Error('Restart Forma with Launch Forma.cmd to export object edits.')
+  if(rings.length&&!health.rings)throw Error('Restart Forma with Launch Forma.cmd to export rings.')
+  if(wristwear.length&&!health.wristwear)throw Error('Restart Forma with Launch Forma.cmd to export watches and bracelets.')
+  if((wardrobe&&!health.wardrobe)||(piercings.length&&!health.piercings))throw Error('Restart Forma with Launch Forma.cmd to enable wardrobe export.')
+  if(health.piercings<2&&piercings.some(p=>earring(p.style)))throw Error('Close the Forma server and reopen Launch Forma.cmd to export the new earrings.')
+ }
+ return request('build','POST',{...input,...settings})
+}
+
+export async function loadWorkspace(request=api){
+ const value=await request('workspace')
  if(value===null)return null
  if(!value.revision)throw Error('Restart Forma to enable versioned saves.')
  const projects=value.projects.map(p=>{
@@ -65,31 +79,46 @@ async function loadWorkspace(){
 }
 
 export async function openWorkspace(){
- const [{assets},saved]=await Promise.all([api('health'),loadWorkspace()])
+ const health=await api('health')
+ const {assets,preferences:stored}=health
+ bindWorkspace(health)
+ const preferences={...preferenceDefaults,...stored}
+ const saved=await loadWorkspace()
  if(!assets)throw Error('Restart Forma to check which local assets are installed.')
- if(saved)return {assets,saved,db:saved}
+ if(saved){
+  if(preferences.startup!=='last'&&saved.projects.some(p=>p.id===preferences.startup))saved.current=preferences.startup
+  return {assets,preferences,saved,db:saved}
+ }
  const first=assets.template?pinHead(character('Brandon','brandon',true)):character('Untitled character')
- return {assets,saved:null,db:{version:1,current:first.id,projects:[first]}}
+ return {assets,preferences,saved:null,db:{version:1,current:first.id,projects:[first]}}
 }
 
 export function useWorkspace(){
  const writer=useRef(null)
+ const [preferences,setPreferences]=useState(preferenceDefaults)
+ const delay=useRef(preferenceDefaults.saveDelay)
+ const configure=useCallback(next=>{
+  delay.current=next.saveDelay
+  writer.current?.setDelay(next.saveDelay)
+  setPreferences(next)
+ },[])
  const [assets,setAssets]=useState(null)
  const [db,setDb]=useState(null),[save,setSave]=useState('Loading'),[error,setError]=useState('')
  const install=useCallback((saved,local=saved)=>{
   writer.current?.dispose()
-  writer.current=createSaveQueue(saved,input=>api('workspace','POST',input),setSave)
+  writer.current=createSaveQueue(saved,input=>api('workspace','POST',input),setSave,delay.current)
   setDb(local)
  },[])
  useEffect(()=>{
   let live=true
-  openWorkspace().then(({assets,saved,db})=>{
+  openWorkspace().then(({assets,saved,db,preferences})=>{
    if(!live)return
+   configure(preferences)
    setAssets(assets)
    install(saved,db)
   }).catch(err=>{if(live)setError(err.message)})
   return ()=>{live=false;writer.current?.dispose();writer.current=null}
- },[install])
+ },[install,configure])
  useLayoutEffect(()=>{if(db)writer.current.edit(db)},[db])
  const saving=!!db&&save!=='Saved locally'
  useLayoutEffect(()=>{
@@ -100,10 +129,29 @@ export function useWorkspace(){
   return ()=>window.removeEventListener('beforeunload',warn)
  },[saving])
  const retry=useCallback(()=>writer.current?.retry(),[])
+ const flush=useCallback(()=>writer.current?.flush(),[])
+ useEffect(()=>{
+  function saveNow(event){
+   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
+    event.preventDefault()
+    if(save==='Retry save')retry()
+    else flush()
+   }
+  }
+  function background(){if(document.hidden)flush()}
+  window.addEventListener('keydown',saveNow)
+  document.addEventListener('visibilitychange',background)
+  return ()=>{window.removeEventListener('keydown',saveNow);document.removeEventListener('visibilitychange',background)}
+ },[save,flush,retry])
  const resolveConflict=useCallback(async choice=>{
   const previous=writer.current
   if(!previous?.conflict||!['copy','reload'].includes(choice))throw Error('No matching conflict to resolve.')
   const local=previous.latest
+  const {scope}=await api('health')
+  if(scope!==activeScope){
+   if(choice==='reload'){location.reload();return null}
+   throw Error('A different workspace is active. Switch back in the other window before copying your edits.')
+  }
   const latest=await loadWorkspace()
   if(!latest)throw Error('The saved workspace is unavailable. Your edits are still here.')
   if(writer.current!==previous||previous.latest!==local)throw Error('This tab changed. Please review your edits again.')
@@ -111,7 +159,7 @@ export function useWorkspace(){
   install(latest,next)
   return next.projects.find(p=>p.id===next.current)
  },[install])
- return {db,setDb,assets,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry}
+ return {db,setDb,assets,preferences,configure,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry}
 }
 
 export function download(blob,name){
@@ -125,5 +173,5 @@ export async function upload(file,kind,stage){
  return {key,type,kind,stage,name:file.name,size:file.size,enabled:true,scale:1,rotation:[0,0,0],position:[0,0,0],
    ...(layers?{topLayers:layers}:{})}
 }
-export const asset=f=>'/api/assets/'+f.key
+export const asset=f=>assetURL(f.key)
 export const readable=name=>name.replaceAll('_',' ').replace(/^./,v=>v.toUpperCase())

@@ -1,0 +1,100 @@
+/* Application-wide controls, separate from per-character files and versions. */
+dialog.settingsSheet{
+ --sheet:#1c1c23;--side:#19191f;--edge:#35353f;--field:#26262e;--ink:#f3f3f8;--selection:#352e48;
+ width:min(55rem,calc(100% - 2.5rem));max-height:none;overflow:hidden;
+ color:var(--ink);background:var(--sheet);border-color:var(--edge);text-align:left
+}
+:root[data-theme=light] dialog.settingsSheet{
+ --sheet:#fff;--side:#f6f6fa;--edge:#dedee6;--field:#f9f9fc;--ink:#20212c;--selection:#eee7fd
+}
+.settingsFrame{height:min(38rem,90dvh);display:flex;flex-direction:column}
+.settingsTop,.settingsBottom,.settingsNav button,.prefReset,.probeRow,.prefLine,.prefMessage,.prefPath>div,.packLine,.packLine span,.probeRow>.positive{display:flex;align-items:center}
+.settingsTop,.settingsBottom{padding:.95rem 1.35rem;gap:.75rem;flex:none}
+.settingsTop{border-bottom:1px solid var(--edge)}
+.settingsTop>svg{color:var(--accent);width:1.44rem;height:1.44rem}
+.settingsTop h1{flex:1;font-size:1.24rem;letter-spacing:-.025em}
+.settingsBody{display:grid;grid-template-columns:13.2rem minmax(0,1fr);min-height:0;flex:1}
+.settingsNav{padding:.85rem .75rem;border-right:1px solid var(--edge);background:var(--side);overflow:auto}
+.settingsNav button{
+ color:var(--muted);justify-content:flex-start;padding:0 .72rem;gap:.7rem;height:2.38rem;
+ font-size:.94rem;letter-spacing:-.015em;width:100%;margin-bottom:.16rem
+}
+.settingsNav button>svg{width:1.22em;height:1.22em}
+.settingsNav button:hover,.prefReset:hover{background:var(--hover);color:var(--ink)}
+.settingsNav button[aria-current]{color:var(--accent);background:var(--selection);font-weight:600}
+.settingsNav button svg:last-child{margin-left:auto;visibility:hidden;width:1rem}
+.settingsNav button[aria-current] svg:last-child{visibility:visible}
+.settingsPane{min-width:0;overflow:auto;padding:1.7rem 1.9rem 2rem;overscroll-behavior:contain}
+.settingsPane h2{font-size:1.42rem;margin-bottom:.85rem}
+.settingsPane h3{margin:1.55rem 0 .3rem;font-size:.83rem;color:var(--muted);letter-spacing:.035em;text-transform:uppercase;font-weight:600}
+.settingsPane fieldset{min-inline-size:0;border:0;padding:0;margin:0}
+.settingsPane p{font-size:.94rem;margin:0 0 1rem}
+.settingsPane small,.settingsPane details{font-size:.835rem;line-height:1.45}
+.settingsPane label,.settingsPane b{font-weight:550;font-size:.93rem}
+.prefPath{display:block;margin-top:1.1rem}
+.prefPath>div{gap:.42rem;margin-top:.36rem}
+.prefPath .icon{height:2.6rem;width:2.6rem;background:var(--field);border:1px solid var(--border)}
+.prefPath .icon:hover{color:var(--accent)}
+.prefLine,.packLine{justify-content:space-between;gap:1.2rem;padding:.9rem 0;border-bottom:1px solid var(--edge)}
+.prefLine>span{min-width:0;overflow-wrap:anywhere}
+.prefLine select{width:min(48%,15rem);flex:none;text-overflow:ellipsis}
+.prefLine select[name=device]{width:min(55%,20rem)}
+.prefLine small{margin-top:.14rem}
+.settingsSheet .prefPath input,.settingsSheet select{font-weight:400;color:var(--ink);background:var(--field);font-size:.9rem;line-height:1.42}
+.settingsSheet .prefPath input::placeholder{color:var(--muted);opacity:1}
+.settingsSheet .prefPath>input{margin-top:.4rem}
+.prefLine input[role=switch]{appearance:none;cursor:pointer;margin:0;width:2.65rem;height:1.52rem;border-radius:2rem;flex:none;background:#646475;padding:.2rem;transition:background .12s}
+.prefLine input[role=switch]::before{display:block;content:"";width:1.12rem;height:1.12rem;border-radius:50%;background:#fff;transition:transform .12s}
+.prefLine input[role=switch]:checked{background:var(--accent)}
+.prefLine input[role=switch]:checked::before{transform:translateX(1.13rem);background:var(--sheet)}
+.probeRow{gap:.85rem;flex-wrap:wrap;margin:.8rem 0}
+.probeRow small{margin:0}
+.settingsPane .outline,.settingsPane .subtle{font-size:.87rem;height:2.38rem;padding:0 .92rem}
+.positive{color:var(--green);font-size:.85rem;gap:.32rem}
+.packLine{padding:.62rem 0;font-size:.89rem}
+.packLine>span:not(.positive){color:var(--muted)}
+.settingsPane details{margin-top:1rem;color:var(--muted);word-break:break-word}
+.settingsPane summary{cursor:pointer;color:var(--accent);font-weight:500}
+.settingsPane ul{padding-left:1.2rem;line-height:1.7}
+.settingsPane pre,.settingsPane code{display:block;background:var(--field);color:var(--ink);border-radius:.48rem;padding:.85rem;font: .81rem/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.settingsPane .brandCredit{margin-bottom:1rem}
+.settingsBottom{border-top:1px solid var(--edge);padding-block:.84rem;font-size:.9rem}
+.settingsBottom button{flex:none}
+.prefReset{color:var(--muted);gap:.45rem;height:2.4rem;padding-inline:.45rem}
+.prefMessage{padding:.63rem 1.35rem;background:var(--side);border-top:1px solid var(--edge);font-size:.85rem;gap:.6rem;overflow-wrap:anywhere}
+@media(max-width:1060px){
+ .shell>header{gap:.62rem}
+ .shell>header .save{display:none}
+}
+@media(max-width:760px){
+ dialog.settingsSheet{width:calc(100% - 1rem);max-width:none}
+ .settingsFrame{height:min(46rem,94dvh)}
+ .settingsBody{display:flex;flex-direction:column}
+ .settingsTop{padding:.72rem 1rem}
+ .settingsNav{display:flex;padding:.6rem .8rem;gap:.36rem;flex:none;border:0;border-bottom:1px solid var(--edge);scrollbar-width:thin}
+ .settingsNav button{margin:0;width:auto;white-space:nowrap;flex:none;height:2.4rem}
+ .settingsNav button svg:last-child{display:none}
+ .settingsPane{padding:1.04rem 1.15rem;flex:1}
+ .settingsPane h2{font-size:1.25rem}
+ .settingsBottom{gap:.45rem;padding:.65rem .8rem}
+ .settingsBottom button{padding:0 .75rem;font-size:.89rem}
+ .settingsBottom .prefReset{padding-inline:.12rem}
+ .prefLine:has(select){align-items:stretch;flex-direction:column;gap:.6rem}
+ .prefLine select[aria-label]{width:100%}
+ .prefMessage{padding:.55rem .9rem}
+}
+@media(max-width:540px){
+ .shell>header .appSettingsButton{display:none}
+ .shell>header .switcher{min-width:0}
+ .shell>header .selectName{max-width:100%}
+}
+@media(max-width:395px){
+ .settingsBottom .prefReset svg{display:none}
+ .settingsBottom button{font-size:.82rem;padding:0 .5rem}
+ .settingsBottom{padding:.7rem;gap:.25rem}
+}
+@media(max-width:345px){
+ .settingsBottom .prefReset{font-size:0;gap:0;padding-inline:.35rem}
+ .settingsBottom .prefReset svg{display:block;width:1.1rem}
+ .settingsPane .prefLine:has(button){align-items:flex-start;flex-direction:column;gap:.5rem}
+}

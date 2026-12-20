@@ -1,0 +1,90 @@
+.providerKey,.genSetup,.genJob{display:grid;gap:.8rem;min-width:0;padding:1rem;border:1px solid var(--border);border-radius:.68rem}
+.providerKey{margin:1rem 0}
+.providerKey small,.genSetup small,.genJob small,.genPick small{margin:0}
+.providerButtons,.providerKey .positive,.genCheck,.genProviders,.genJobs{display:flex;align-items:center;gap:.68rem}
+.providerButtons{flex-wrap:wrap}
+.providerButtons a{margin-left:auto}
+.providerButtons .outline,.providerButtons .subtle{font-size:.87rem;padding:0 .8rem;height:2.45rem}
+.genCheck{align-items:flex-start;font-size:.91rem;font-weight:480}
+.genCheck input{flex:none;margin:.18rem 0 0;accent-color:var(--accent)}
+.genDialog{width:min(30rem,calc(100% - 1.5rem))}
+/* This dialog is nested in the inspector, outside the shell's direct dialog selector. */
+:root[data-theme=light] .genDialog{background:white;color:var(--ink);border-color:var(--border)}
+.genProviders{padding:4px;border:1px solid var(--border);border-radius:.65rem;background:var(--bg)}
+.genProviders button{flex:1;height:2.3rem;color:var(--muted)}
+.genProviders button[aria-pressed=true]{background:var(--hover);box-shadow:0 0 0 1px var(--border);color:var(--accent);font-weight:620}
+.genPick{width:100%;flex-direction:column;border:1px dashed var(--muted);padding:1.1rem;gap:.38rem}
+.genPick:hover{background:var(--hover)}
+.genPick svg,.genLaunch.outline svg{color:var(--accent)}
+.genPick svg{font-size:1.4rem}
+.genPick img{width:100%;height:clamp(110px,23vh,230px);object-fit:contain}
+.genDialog input[type=file][hidden]{display:none}
+.genModes{gap:.25rem}
+.genModes button{height:auto;min-height:2.3rem;padding:.3rem .25rem}
+.genDialog.genMulti{width:min(35rem,calc(100% - 1.5rem))}
+.genMulti .modalInner{gap:.95rem}
+.genMulti .modalInner>p{font-size:.92rem}
+.genViews{display:grid;gap:.58rem;min-width:0}
+.genViews small,.genMulti .genRequired{margin:0}
+.genViews>.row small{font-variant-numeric:tabular-nums}
+.genAngles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.52rem}
+.genAngles button{display:flex;flex-direction:column;gap:.3rem;border:1px solid var(--border);background:var(--bg);padding:.45rem .22rem;font-size:.86rem;color:var(--muted)}
+.genAngles button:hover:not(:disabled){border-color:var(--muted)}
+.genAngles button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent)}
+.genAngles button[draggable=true]{cursor:grab}
+.genAngles button[draggable=true]:active{cursor:grabbing}
+.genAngles img,.genAngles svg{width:100%;height:clamp(42px,7.4vh,66px);object-fit:contain;pointer-events:none}
+.genAngles svg{width:1.35rem}
+.genViewDetail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1rem;margin-top:.15rem}
+.genViewDetail .genPick{min-height:7.7rem;padding:.64rem;font-size:.89rem}
+.genViewDetail .genPick img{height:clamp(96px,14.8vh,150px)}
+.genViewSettings{display:flex;flex-direction:column;gap:.62rem;align-self:center;min-width:0;font-size:.93rem}
+.genViewSettings .field{gap:.32rem;font-size:.86rem}
+.genViewSettings select{padding:.52rem .45rem;font-size:.87rem;cursor:pointer;text-overflow:ellipsis}
+.genViewSettings .row{gap:.3rem}
+.genViewSettings small{margin-top:-.4rem}
+.genViewSettings .genFileName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.genMove{position:relative}
+.genMove svg{position:absolute;left:.56rem;top:50%;transform:translateY(-50%);width:1rem;pointer-events:none;color:var(--accent)}
+.genMove select{padding-left:1.9rem}
+.genRequired{color:var(--accent)}
+.genJobs{flex-direction:column;align-items:stretch}
+.genJob{font-size:.91rem}
+.genJob progress{accent-color:var(--accent);min-width:0;flex:1}
+.genJob .row{flex-wrap:wrap}
+.genSetup .textButton{justify-self:start}
+.genLaunch.outline,.genLaunch.primary{height:auto;min-height:2.66rem;padding:.56rem;white-space:normal}
+.bodyDialog{width:min(51rem,calc(100% - 1.5rem))}
+.bodyEditor{display:grid;grid-template-columns:1.1fr 1fr;gap:1.6rem;min-width:0}
+.bodySample{position:relative;border-radius:.68rem;background:radial-gradient(ellipse at 48% 36%,#536979,#2a3d50 78%,#243444);min-height:29rem}
+.bodySample canvas{position:absolute;inset:0;width:100%;height:calc(100% - 1.65rem);touch-action:none;cursor:grab}
+.bodySample canvas:active{cursor:grabbing}
+.bodySample small{position:absolute;bottom:.7rem;width:100%;color:#cbd8e6;text-align:center;pointer-events:none}
+.bodyEditor fieldset{margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:1.05rem;align-items:stretch}
+.bodyEditor .textButton{align-self:flex-start}
+.bodySlider,.bodyPalette{display:grid;gap:.5rem;font-size:.94rem;font-weight:550}
+.bodySlider input{margin:0;width:100%;accent-color:var(--accent)}
+.bodySlider output{font-variant-numeric:tabular-nums;color:var(--muted)}
+.bodyPalette>div{display:flex;gap:.65rem;align-items:center}
+.bodyPalette button,.bodyPalette input[type=color]{width:1.72rem;height:1.72rem;padding:0;border:1px solid #ababab60;border-radius:50%}
+.bodyPalette button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+.bodyPalette input[type=color]{border:0;background:conic-gradient(#ef6060,#ffe680,#77cf8d,#467ce9,#aa68e2,#ef6060);cursor:pointer}
+.bodyPalette input[type=color]::-webkit-color-swatch{opacity:0}
+@media(max-width:690px){
+ .bodyEditor{grid-template-columns:1fr;gap:.8rem}
+ .bodyEditor fieldset{gap:.7rem}
+ .bodySample{min-height:clamp(225px,32svh,380px)}
+ .bodyDialog .modalInner{padding:1rem;gap:1rem}
+ .bodyPalette>div{gap:.5rem}
+}
+@media(max-width:480px){
+ .genDialog .modalInner{padding:1rem;gap:.9rem}
+ .genDialog.genMulti .modalInner{gap:.72rem}
+ .genAngles{gap:.3rem}
+ .genAngles button{font-size:.78rem}
+ .genViewDetail{grid-template-columns:minmax(0,1fr) minmax(0,1.36fr);gap:.72rem}
+ .genMove svg{display:none}
+ .genMove select{padding-left:.45rem}
+ .providerButtons a{margin-left:0}
+ .providerKey{padding:.8rem}
+}

@@ -29,6 +29,9 @@ export function motionSources(p,assets){
  if(p.source==='brandon'){
   if(assets.moves)options.push(['rig','Rig preview'])
   if(assets.reel)options.push(['reel','Studio reel · v47'])
+ }else{
+  const walks=p.files.filter(f=>f.enabled&&f.type==='glb'&&f.kind==='Body'&&f.generatedBy==='local'&&f.walkCycle===true)
+  for(const file of walks)options.push([file.key,walks.length===1?'Forma Walk':file.name])
  }
  return options.concat(p.files.filter(isVideo).map(f=>[f.key,f.name]))
 }
@@ -85,6 +88,8 @@ function restoreSlot(project,slot){
 export const restoreFootwear=project=>restoreSlot(project,'footwear')
 export const restoreOutfit=project=>['top','trousers'].reduce(restoreSlot,restoreFootwear(project))
 export function initialView(p){
+ if(p.mode==='scene'||p.mode==='environment')return '3D model'
+ if(p.mode==='object')return p.files.some(f=>f.key===p.active&&isPhoto(f))?'Portrait':'3D model'
  // A blank project can receive a mesh from the viewport before leaving Concept art.
  if(p.stage===0&&p.source==='import'&&p.active&&included(p).some(f=>f.stage===0&&f.key===p.active))return '3D model'
  if(p.stage===5)return 'Motion'

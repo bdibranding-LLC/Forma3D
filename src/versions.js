@@ -17,7 +17,7 @@ export function editProject(db,id,change,time){
   const p=activeProject(db,id)
   if(!p)return db
   const patch=typeof change==='function'?change(p):change
-  const keys=Object.keys(patch).filter(k=>!['id','source','headRevision'].includes(k)&&p[k]!==patch[k])
+  const keys=Object.keys(patch).filter(k=>!['id','source','mode','headRevision'].includes(k)&&p[k]!==patch[k])
   if(!keys.length)return db
   const next=pinHead({...p,...Object.fromEntries(keys.map(k=>[k,patch[k]]))})
   const stack=timeline(db,id)
@@ -26,6 +26,10 @@ export function editProject(db,id,change,time){
   if(!edits.length)return replace(db,next,stack)
   // Group adjacent keystrokes and slider drags into a single undo.
   let field=edits.length===1&&['brief','notes','budget','costs','lighting','hairColor','shirt'].includes(edits[0])?edits[0]:null
+  if(edits.length===1&&edits[0]==='environment'&&p.environment?.kind===next.environment.kind){
+    const changed=Object.keys(next.environment).filter(k=>p.environment[k]!==next.environment[k])
+    if(changed.length===1&&typeof next.environment[changed[0]]!=='boolean')field='environment.'+changed[0]
+  }
   if(edits.length===1&&edits[0]==='sculpt'){
     const before=sculptFor(p),after=sculptFor(next)
     const fields=Object.keys(before).filter(k=>before[k]!==after[k])
@@ -58,6 +62,12 @@ export function editProject(db,id,change,time){
     const changes=next.files.filter((part,i)=>part!==p.files[i])
     if(changes.length===1){
       const current=changes[0],old=p.files[next.files.indexOf(current)]
+      if(p.mode==='object'&&current.objectEdits!==old.objectEdits){
+        const after=current.objectEdits??{},before=old.objectEdits??{}
+        const keys=Object.keys({...before,...after}).filter(k=>after[k]!==before[k])
+        if(keys.length===1&&['color','metalness','roughness'].includes(keys[0])&&after[keys[0]]!=null)
+          field='object.'+current.key+'.'+keys[0]
+      }
       const colors=current.outfitColors??{},before=old.outfitColors??{}
       const changed=Object.keys({...before,...colors}).filter(k=>colors[k]!==before[k])
       if(changed.length===1&&colors[changed[0]]&&Object.keys({...old,...current}).every(k=>k==='outfitColors'||old[k]===current[k]))

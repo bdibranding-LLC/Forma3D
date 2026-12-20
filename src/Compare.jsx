@@ -2,6 +2,7 @@ import React,{lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {ArrowLeft,Camera,Columns2,Focus,ImagePlus,Layers2,LockKeyhole,Minus,Plus,ScanLine,SplitSquareHorizontal,Sun,Check,Move,RotateCcw,ScanFace,History} from 'lucide-react'
 import {asset,upload} from './storage'
 import {included,isPhoto,missingAsset} from './model'
+import {OBJECT_STAGE} from './objectModel.js'
 import {defaultLighting,lightingFor} from './renderSettings'
 import {supported} from './headLock'
 import {faceFrame,bodyFrame,alignEyes,clamp,neutralPhoto,neutralView} from './compareMath'
@@ -18,7 +19,7 @@ const percent=v=>Math.round(v*100)+'%'
 
 function Pane({project,lighting,comparison}){
  const [message,report]=useState(''),[ready,started]=useState(false)
- if(!hasMesh(project)&&!comparison.original)return <div className="compareEmpty">Import a 3D model to compare this character.</div>
+ if(!hasMesh(project)&&!comparison.original)return <div className="compareEmpty">Import a 3D model to compare it.</div>
  return <>
   <Suspense fallback={<div className="compareEmpty">Opening 3D view…</div>}>
    <Scene project={project} view="Compare" onIssue={report} comparison={{...comparison,onReady:started}} lighting={lighting}/>
@@ -87,7 +88,7 @@ export default function Compare({p,update,close,versions,reference,open,save,not
   if(!file||busy)return
   setBusy(true);error('')
   try{
-   const ref=await upload(file,'Reference',0)
+   const ref=await upload(file,'Reference',p.mode==='object'?OBJECT_STAGE:0)
    update(old=>({files:[...old.files,ref]}))
    pick(ref.key,true)
    setLayout('overlay');setMix(50)
@@ -139,7 +140,7 @@ export default function Compare({p,update,close,versions,reference,open,save,not
  function changeReg(part){adjust(delta(currentReg,part))}
  function saveFit(){
   update(old=>({photoAlignment:{...old.photoAlignment,[image.key]:{...currentReg,fit:fit,scale:currentReg.scale*factor,orbit,full}}}))
-  notify('Alignment saved with this character.')
+  notify('Alignment saved with this project.')
  }
  const layers=layout==='pair'?{}:layout==='overlay'?{opacity:mix/100}:{clipPath:'inset(0 '+(100-mix)+'% 0 0)'}
  return <div className="compareWorkspace">
