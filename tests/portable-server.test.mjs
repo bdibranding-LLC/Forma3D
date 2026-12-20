@@ -15,7 +15,7 @@ async function checkout(t){
  for(const folder of ['server','tools','src']){
   const base=new URL('../'+folder+'/',import.meta.url)
   await mkdir(join(dir,folder))
-  const names=folder==='tools'?['write_tags.mjs']:(await readdir(base)).filter(name=>/\.m?js$/.test(name))
+  const names=folder==='tools'?['write_tags.mjs','tracking_models.mjs']:(await readdir(base)).filter(name=>/\.m?js$/.test(name))
   await Promise.all(names.map(name=>copyFile(new URL(name,base),join(dir,folder,name))))
  }
  return dir

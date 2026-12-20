@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {createKeyStore} from './provider-keys.mjs'
 import {meshy} from './meshy.mjs'
 import {tripo} from './tripo.mjs'
+import {cleanDownload,cleanupPreview} from './modelCleanup.mjs'
 
 const providers={meshy,tripo}
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
@@ -88,7 +89,7 @@ function summary(job){
 }
 
 export function createGeneration(base,settings,checkAsset,{fetcher=fetch,keys=createKeyStore(base)}={}){
- const pending=new Map()
+ const pending=new Map(),cleaning=new Set(),previews=cleanupPreview()
  async function handle(action,input,active){
   const {data,scope}=active
   const {provider,projectId,stage,id}=input
@@ -140,12 +141,24 @@ export function createGeneration(base,settings,checkAsset,{fetcher=fetch,keys=cr
    }
    return {jobs:jobs.sort((a,b)=>b.created-a.created),unreadable}
   }
-  requireValue(['start','poll'].includes(action)&&typeof id==='string'&&uuid.test(id),'Invalid generation request.')
+  requireValue(['start','poll','clean','accept'].includes(action)&&typeof id==='string'&&uuid.test(id),'Invalid generation request.')
   const file=join(dir,id+'.json')
   function matching(job){
    requireValue(job.projectId===projectId&&job.stage===stage&&job.id===id&&
     Object.hasOwn(providers,job.provider)&&(action!=='start'||provider===job.provider),'No matching generation found.',404)
    return job
+  }
+  if(action==='clean'||action==='accept'){
+   if(action==='accept')requireValue(typeof input.preview==='string'&&uuid.test(input.preview),'Choose a cleanup preview.')
+   requireValue(!pending.has(file)&&!cleaning.has(file),'Wait for this task to finish.',409)
+   cleaning.add(file)
+   try{
+    const job=matching(JSON.parse(await readFile(file,'utf8')))
+    const unchanged=()=>requireValue(settings.active===active&&!settings.updating,'Settings changed. Reopen this task.',409)
+    unchanged()
+    return await cleanDownload(job,active,checkAsset,unchanged,updated=>replace(file,updated),previews,
+     action==='accept'?input.preview:undefined)
+   }finally{cleaning.delete(file)}
   }
   if(pending.has(file))return matching(await pending.get(file))
   async function run(){
@@ -199,7 +212,7 @@ export function createGeneration(base,settings,checkAsset,{fetcher=fetch,keys=cr
   pending.set(file,run())
   try{return await pending.get(file)}finally{pending.delete(file)}
  }
- return async(action,input,active)=>{
+ const request=async(action,input,active)=>{
   requireValue(input&&typeof input==='object'&&!Array.isArray(input),'Invalid generation request.')
   try{return await handle(action,input,active)}
   catch(error){
@@ -209,4 +222,6 @@ export function createGeneration(base,settings,checkAsset,{fetcher=fetch,keys=cr
    throw Object.assign(error,{status:error.status||400})
   }
  }
+ request.dispose=()=>previews.discard()
+ return request
 }

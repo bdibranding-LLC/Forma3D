@@ -507,7 +507,7 @@ The production build copies both texts to `dist/licenses/mediapipe/`. Keep these
 
 ### Optional local tracking models
 
-The source checkout excludes the three Google model bundles used for [video tracking](docs/native-tests.md#check-video-to-animation). Review the model cards and usage terms separately. The local tests use these float16 version 1 files and SHA-256 digests.
+The Windows package includes the MediaPipe JavaScript and WebAssembly runtime. The package and source checkout exclude the three Google model bundles used for [video tracking](docs/native-tests.md#check-video-to-animation). Review the model cards and usage terms separately. Choose a local folder in Settings → Assets containing the filenames below without the `src/` prefix. The `src/` paths apply to optional source builds. Forma3D verifies these float16 version 1 files against the listed SHA-256 digests.
 
 - [Pose Landmarker Lite](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task) · [model card](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite) · `src/pose_landmarker_lite.task` · `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`
 - [Face Landmarker](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) · [model card](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker) · `src/face_landmarker.task` · `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`

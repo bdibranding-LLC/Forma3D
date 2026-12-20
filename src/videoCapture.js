@@ -86,7 +86,7 @@ function track(worker,signal,frame,time,options){
  })
 }
 
-export async function captureVideo({video,file,start,end,signal,onProgress,body=true,face=true,fingers=true,
+export async function captureVideo({video,file,start,end,signal,onProgress,models,body=true,face=true,fingers=true,
  lipSync=face,tongue=lipSync,useAudio=true}){
  const duration=end-start
  if(!(start>=0&&end<=video.duration+.001&&duration>=.49999&&duration<=30.00001&&video.videoWidth&&video.videoHeight))
@@ -112,11 +112,11 @@ export async function captureVideo({video,file,start,end,signal,onProgress,body=
  let worker
  try{
   worker=createTrackingWorker()
-  await track(worker,signal,null,0,{body,face:trackFace,fingers,lipSync,tongue})
+  await track(worker,signal,null,0,{body,face:trackFace,fingers,lipSync,tongue,models})
  }catch(e){
   worker?.terminate()
   signal.throwIfAborted()
-  throw Error('Could not start local tracking. Restart Forma3D and use a browser with WebGL 2 and WebAssembly enabled.',{cause:e})
+  throw Error('Could not start local tracking. Check the models in Settings → Assets and enable WebGL 2 and WebAssembly in your browser.',{cause:e})
  }
  try{
   for(let i=0;i<count;i++){

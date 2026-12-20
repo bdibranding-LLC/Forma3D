@@ -6,6 +6,8 @@ import {preferenceDefaults as defaults} from '../src/preferenceDefaults.js'
 import {createWorkspaceStore} from './workspace.mjs'
 import {studioLibrary,defaultBlenderPath,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume} from './studio.mjs'
 import {profileNames,validProfiles} from '../src/gameProfiles.js'
+import {validCleanupProfiles} from '../src/cleanupProfiles.js'
+import {requireTrackingFolder} from './tracking.mjs'
 
 const root=resolve(import.meta.dirname,'..')
 const options={
@@ -14,7 +16,7 @@ const options={
  exportFormat:['blend','png','zip','game'], renderQuality:['preview','final'],gameProfile:Object.keys(profileNames),
  naming:['character','date','custom'], integrations:['enabled','read','off']
 }
-const paths=['blenderPath','projectPath','exportPath','libraryPath','handoffPath']
+const paths=['blenderPath','projectPath','exportPath','libraryPath','handoffPath','trackingPath']
 function requireSetting(ok,message,status=400){
  if(!ok)throw Object.assign(new Error(message),{status})
 }
@@ -26,6 +28,7 @@ function validate(input){
  requireSetting(input&&typeof input==='object'&&!Array.isArray(input)&&Object.keys(input).every(k=>Object.hasOwn(defaults,k)),'Unknown settings.')
  const p={...defaults,...input}
  requireSetting(validProfiles(p.gameProfiles),'Check the game export profiles.')
+ requireSetting(validCleanupProfiles(p.cleanupProfiles),'Check model cleanup heights, triangle budgets and texture limits.')
  for(const [key,allowed] of Object.entries(options))requireSetting(allowed.includes(p[key]),'Unsupported '+key+' option.')
  for(const field of paths)requireSetting(localPath(p[field]),'Choose an absolute local path for '+field+'.')
  requireSetting(!/[{}#]/.test(p.exportPath),'Choose a folder without Blender frame or template characters (#, {, }).')
@@ -169,6 +172,7 @@ export function createPreferences(base,jobs,{exports:defaultExports=join(root,'e
   updating=true
   try{
    const p=validate(input.preferences),old=current.preferences
+   if(p.trackingPath&&p.trackingPath!==old.trackingPath)requireTrackingFolder(p.trackingPath)
    let gpuName=current.gpuName
    if(p.blenderPath!==old.blenderPath||p.device!==old.device){
     gpuName=''

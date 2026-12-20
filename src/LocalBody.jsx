@@ -1,16 +1,22 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {LoaderCircle,RotateCcw,UserRoundPlus,X} from 'lucide-react'
+import {LoaderCircle,RotateCcw,UserRoundPlus,X,ZoomIn,ZoomOut} from 'lucide-react'
 import {usePreferences} from './preferences.jsx'
 import {api} from './storage.js'
+import {bodyChoices,bodyDefaults} from './bodyOptions.js'
 
-const defaults={height:1.78,build:1,shoulders:1,shirt:'#28746f',skin:'#af7455'}
 const shirts=['#28746f','#35496e','#a94536','#ceb566','#353338','#e8e4df']
 const skinTones=['#5c382b','#84503a','#af7455','#c88d6e','#dfac8b','#efcbae']
+const pants=['#283243','#3e5067','#635343','#787654','#323033','#bfb8ac']
+const hairColors=['#251f20','#563625','#813e2e','#b17a42','#dfc89b','#a4a2a0']
+const eyeColors=['#352322','#4e3328','#996330','#587356','#5a809a','#81949b']
+const sections={body:['Body','Cuerpo'],head:['Head','Cabeza'],hair:['Hair','Pelo'],outfit:['Outfit','Ropa']}
+const closeUp=section=>section==='head'||section==='hair'
 
-function BodyDialog({p,close,addGenerated,s}){
+function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
  const dialog=useRef(),canvas=useRef(),preview=useRef()
  const previous=p.files.find(f=>f.enabled&&f.bodySettings)?.bodySettings
- const [settings,change]=useState(()=>({...defaults,...previous}))
+ const [settings,change]=useState(()=>({...bodyDefaults,...previous}))
+ const [section,setSection]=useState(initialSection),[portrait,zoom]=useState(closeUp(initialSection))
  const [ready,setReady]=useState(false),[saving,save]=useState(false),[error,warn]=useState('')
  const patch=(key,value)=>change(old=>({...old,[key]:value}))
  useEffect(()=>{
@@ -26,9 +32,12 @@ function BodyDialog({p,close,addGenerated,s}){
  },[])
  useEffect(()=>{
   if(!ready)return
-  const frame=requestAnimationFrame(()=>preview.current.update(settings))
+  const frame=requestAnimationFrame(()=>{
+   try{preview.current.update(settings,portrait);warn('')}
+   catch(e){warn(e.message)}
+  })
   return ()=>cancelAnimationFrame(frame)
- },[ready,settings])
+ },[ready,settings,portrait])
  async function create(){
   if(!ready||saving)return
   save(true);warn('')
@@ -53,6 +62,13 @@ function BodyDialog({p,close,addGenerated,s}){
    <input aria-label={title} type="color" value={settings[key]} onChange={e=>patch(key,e.target.value)}/>
   </div></div>
  }
+ function choices(key,title){
+  return <div className="bodyChoices" role="group" aria-label={title}>
+   <strong>{title}</strong>
+   {Object.entries(bodyChoices[key]).map(([value,label])=>
+    <button key={value} aria-pressed={settings[key]===value} onClick={()=>patch(key,value)}>{s(...label)}</button>)}
+  </div>
+ }
  return <dialog ref={dialog} className="bodyDialog" aria-label={s('Local body','Cuerpo local')}
   onCancel={e=>{e.preventDefault();if(!saving)close()}}>
   <div className="modalInner">
@@ -60,17 +76,40 @@ function BodyDialog({p,close,addGenerated,s}){
     <button disabled={saving} className="icon" aria-label={s('Close','Cerrar')} onClick={close}><X/></button></div>
    <div className="bodyEditor">
     <div className="bodySample"><canvas ref={canvas} aria-label={s('Body preview','Vista previa del cuerpo')}/>
-     <small>{s('Drag to rotate','Arrastra para girar')}</small>
+     <div className="bodyView row">
+      <small>{s('Drag to rotate','Arrastra para girar')}</small>
+      <button onClick={()=>zoom(!portrait)}>{portrait?<ZoomOut/>:<ZoomIn/>}
+       {portrait?s('Full body','Cuerpo entero'):s('Face','Cara')}</button>
+     </div>
     </div>
     <fieldset disabled={saving}>
-     <p>{s('Build a static, clothed model on this computer. No credits or reference photo needed.',
-      'Crea un modelo estático con ropa en este equipo. Sin créditos ni foto de referencia.')}</p>
-     {slider('height',s('Height','Estatura'),150,210,'cm')}
-     {slider('build',s('Build','Complexión'),80,120,'%')}
-     {slider('shoulders',s('Shoulder width','Ancho de hombros'),80,120,'%')}
-     {colors('skin',s('Skin tone','Tono de piel'),skinTones)}
-     {colors('shirt',s('Shirt color','Color de camiseta'),shirts)}
-     <button className="textButton" onClick={()=>{change(defaults);preview.current?.reset()}}><RotateCcw/>{s('Reset','Restablecer')}</button>
+     <p>{s('Build a full character on this computer. No credits or photo needed.',
+      'Crea un personaje completo en este equipo. Sin créditos ni foto.')}</p>
+     <div className="bodySections" role="group" aria-label={s('Customize character','Personalizar personaje')}>
+      {Object.entries(sections).map(([key,label])=>
+       <button key={key} aria-pressed={section===key} onClick={()=>{setSection(key);zoom(closeUp(key))}}>{s(...label)}</button>)}
+     </div>
+     {section==='body'&&<>
+      {slider('height',s('Height','Estatura'),150,210,'cm')}
+      {slider('build',s('Build','Complexión'),80,120,'%')}
+      {slider('shoulders',s('Shoulder width','Ancho de hombros'),80,120,'%')}
+      {colors('skin',s('Skin tone','Tono de piel'),skinTones)}
+     </>}
+     {section==='head'&&<>
+      {choices('head',s('Head shape','Forma de la cabeza'))}
+      {colors('skin',s('Skin tone','Tono de piel'),skinTones)}
+      {colors('eyes',s('Eye color','Color de ojos'),eyeColors)}
+     </>}
+     {section==='hair'&&<>
+      {choices('hair',s('Hairstyle','Peinado'))}
+      {settings.hair!=='bald'&&colors('hairColor',s('Hair color','Color de pelo'),hairColors)}
+     </>}
+     {section==='outfit'&&<>
+      {choices('outfit',s('Starter outfit','Conjunto básico'))}
+      {colors('shirt',s('Shirt color','Color de camiseta'),shirts)}
+      {colors('pants',s('Pants color','Color de pantalón'),pants)}
+     </>}
+     <button className="textButton" onClick={()=>{change(bodyDefaults);preview.current?.reset()}}><RotateCcw/>{s('Reset all','Restablecer todo')}</button>
      {error&&<small role="alert" className="warning">{error}</small>}
      <button className="primary full" disabled={!ready||saving} onClick={create}>{saving?<LoaderCircle className="spin"/>:<UserRoundPlus/>}
       {p.source==='brandon'?s('Create new character','Crear personaje nuevo'):s('Add to character','Añadir al personaje')}</button>
@@ -83,7 +122,8 @@ export default function LocalBody(props){
  const [visible,show]=useState(false)
  const {language}=usePreferences(),s=(en,es)=>language==='es'?es:en
  return <>
-  <button className="outline full genLaunch" disabled={props.loading} onClick={()=>show(true)}><UserRoundPlus/>{s('Create body locally','Crear cuerpo localmente')}</button>
+  <button className="outline full genLaunch" disabled={props.loading} onClick={()=>show(true)}><UserRoundPlus/>
+   {props.initialSection?s('Create character offline','Crear personaje sin conexión'):s('Create body locally','Crear cuerpo localmente')}</button>
   {visible&&<BodyDialog {...props} s={s} close={()=>show(false)}/>}
  </>
 }

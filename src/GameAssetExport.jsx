@@ -21,6 +21,7 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
  },[])
  const profile=settings?.preferences.gameProfile
  const options=settings?.preferences.gameProfiles[profile]
+ const extra=settings?.preferences.cleanupProfiles?.[profile]
  async function save(){
   if(busy||!item||!settings)return
   setBusy(true);warn('');done(null)
@@ -53,6 +54,7 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
     </select>
    </label>}
    {item.kind==='prop'&&options&&<>
+    {(extra?.lods||extra?.collision)&&<small>{s('Static object files','Archivos del objeto estático')} · {[extra.lods&&'LOD 1 + 2',extra.collision&&s('Box collision','Colisión de caja')].filter(Boolean).join(' · ')}</small>}
     <p>{s('Combine visible parts in one GLB with their materials, size and pivots.','Combina las piezas visibles en un GLB con sus materiales, tamaños y pivotes.')}</p>
     <small>{options.scale}× · {options.front} {s('front','frente')} · {options.includeSpin?options.fps+' FPS · '+s('loops enabled','bucles activados'):s('static','estático')}</small>
    </>}
@@ -68,6 +70,8 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
   {result&&<div className="result" role="status">
    <strong><Check/>{s('Game asset saved','Recurso de juego guardado')}</strong>
    <code>{result.path}</code>
+   {!!result.companions?.length&&<small>{result.companions.map(file=>file.file).join(' · ')}</small>}
+   {result.lodsSkipped&&<small className="warning">{s('Too few triangles for two smaller LODs. The main model was saved.','No hay suficientes triángulos para dos niveles menores. Se guardó el modelo principal.')}</small>}
    <button className="textButton" onClick={async()=>{try{await navigator.clipboard.writeText(result.path);notify(s('Path copied.','Ruta copiada.'))}catch{notify(s('Select the path to copy it.','Selecciona la ruta para copiarla.'))}}}><Copy/>{s('Copy path','Copiar ruta')}</button>
   </div>}
   {error&&<p className="warning long" role="alert">{error}</p>}

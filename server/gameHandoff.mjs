@@ -5,6 +5,7 @@ import {isDeepStrictEqual} from 'node:util'
 import {gameAssets} from '../src/gameProfiles.js'
 import {objectExportInfo} from '../src/objectExportInfo.js'
 import {exportStem} from '../src/exportName.js'
+import {companionFiles} from './modelCleanup.mjs'
 
 const localBones=['Root','Hips','Spine','Chest','Neck','Head',
  ...['Left','Right'].flatMap(side=>['Shoulder','UpperArm','LowerArm','Hand','UpperLeg','LowerLeg','Foot','Toes'].map(n=>side+n))]
@@ -109,19 +110,30 @@ export async function saveHandoff({query,bytes,settings,state,checkAsset}){
  const asset={file:stem+'.glb',bytes:bytes.length,sha256:hash(bytes)}
  const source={projectId:safeId(project.id),revision:db.revision,...(item.instance?{instanceId:safeId(item.instance)}:{})}
  const meta={schema:'forma3d/handoff/1',...details,source,asset}
- // Publish both files together. No partial asset is visible at the final path.
+ const options=preferences.cleanupProfiles?.[preferences.gameProfile]
+ let extras
+ if(item.kind==='prop'&&(options?.lods||options?.collision)){
+  ensure(!details.animation&&!details.parts.some(p=>p.spin),'Turn off rotation loops or extra object files in Game Development. LODs and collision require a static object.')
+  extras=await companionFiles(bytes,preferences,checkAsset)
+  meta.companions=extras.companions
+  if(extras.lodsSkipped)meta.lodsSkipped=true
+  unchanged()
+ }
+ // Publish the complete set together. No partial asset is visible at the final path.
  const temp=join(dir,'.pending-'+id),dest=join(dir,stem),label=stem+'.forma.json'
  await mkdir(temp)
  try{
   await writeFile(join(temp,asset.file),bytes,{flag:'wx'})
+  for(const extra of extras?.companions??[])await writeFile(join(temp,extra.file),extras.files[extra.role],{flag:'wx'})
   await writeFile(join(temp,label),JSON.stringify(meta,null,2)+'\n',{flag:'wx'})
   ensure((await workspace.read())?.revision===db.revision,'The project changed during export. Try again.',409)
   unchanged()
   await rename(temp,dest)
  }catch(error){
-  for(const name of [asset.file,label])await unlink(join(temp,name)).catch(()=>{})
+  for(const name of [asset.file,label,...(extras?.companions??[]).map(e=>e.file)])await unlink(join(temp,name)).catch(()=>{})
   await rmdir(temp).catch(()=>{})
   throw error
  }
- return {path:join(dest,asset.file),sidecar:join(dest,label),...asset}
+ return {path:join(dest,asset.file),sidecar:join(dest,label),...asset,
+  ...(extras?{companions:extras.companions,lodsSkipped:extras.lodsSkipped}:{})}
 }

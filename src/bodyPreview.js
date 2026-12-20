@@ -21,15 +21,17 @@ export function previewBody(canvas){
  ground.rotation.x=-Math.PI/2
  ground.receiveShadow=true
  scene.add(ground,key,rim,new THREE.HemisphereLight(0xe7eeff,0xffefe2,1.6))
- let angle=.2,drag=null,model,parameters
+ let angle=.2,drag=null,model,parameters,portrait=false
  function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h||!model)return
   renderer.setSize(w,h,false)
-  const half=Math.max(1.12,.86*h/w)
+  const scale=parameters.height/1.78
+  const half=portrait?scale*Math.max(.205,.17*h/w):Math.max(1.12,1.01*scale,.75*scale*h/w)
+  const target=portrait?1.65*scale:parameters.height/2-.01
   Object.assign(camera,{left:-half*w/h,right:half*w/h,top:half,bottom:-half,near:.05,far:12})
-  camera.position.set(Math.sin(angle)*5,1.36,Math.cos(angle)*5)
-  camera.lookAt(0,parameters.height/2-.01,0)
+  camera.position.set(Math.sin(angle)*5,target+(portrait ? .1 : .48),Math.cos(angle)*5)
+  camera.lookAt(0,target,0)
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
  }
@@ -38,11 +40,15 @@ export function previewBody(canvas){
   scene.remove(model)
   model.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})
  }
- function update(next){
-  if(parameters===next)return
+ function update(next,focus=portrait){
+  if(parameters===next){
+   if(focus!==portrait){portrait=focus;draw()}
+   return
+  }
+  const replacement=bodyModel(next)
   discard()
-  parameters=next
-  model=bodyModel(next)
+  parameters=next;portrait=focus
+  model=replacement
   model.traverse(o=>{if(o.isMesh)o.castShadow=true})
   scene.add(model)
   draw()

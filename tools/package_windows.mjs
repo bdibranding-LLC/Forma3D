@@ -8,6 +8,7 @@ import {dirname,resolve,join,relative} from 'node:path'
 import {SourceTextModule} from 'node:vm'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
+import {modelDigests} from './tracking_models.mjs'
 
 const source=process.cwd()
 const kit=resolve(process.argv[2])
@@ -17,7 +18,7 @@ const commit=git('rev-parse','HEAD')
 assert.equal(commit,process.argv[3],'Pass the full reviewed commit hash after the staging directory.')
 const build=commit.slice(0,7)
 assert.equal(git('status','--porcelain'),'')
-assert(!existsSync('studio')&&!existsSync('public')&&!existsSync('src/pose_landmarker_lite.task'))
+assert(!existsSync('studio')&&!existsSync('public')&&Object.keys(modelDigests).every(name=>!existsSync(join('src',name))))
 assert(process.platform==='win32'&&process.version==='v24.14.1'&&process.arch==='x64')
 execFileSync(process.execPath,['tools/check_release.mjs','--build'],{stdio:'inherit'})
 const tracked=new Set(git('ls-files','-z').split('\0').filter(Boolean))
@@ -83,7 +84,9 @@ assert(!existsSync(staging),'Choose an unused staging folder.')
 const manifest={}
 let bytes=0
 for(const [path,input] of [...files].sort(([a],[b])=>a.localeCompare(b))){
- assert(!/(?:^|\/)(?:\.git|.env|private|public|studio|data|backups|exports|tests|\.temp)(?:$|\/)|\.(?:mp4|dpapi|task|fbx|blend\d*|zip|bundle|pem|key|wasm|mp3|wav|webm|log)$/i.test(path),path)
+ // check_release verified this specific runtime by SHA-256 before staging.
+ const runtime=/^dist\/assets\/vision_wasm_module_internal-[\w-]{8}\.wasm$/.test(path)
+ assert(runtime||!/(?:^|\/)(?:\.git|.env|private|public|studio|data|backups|exports|tests|\.temp)(?:$|\/)|\.(?:mp4|dpapi|task|fbx|blend\d*|zip|bundle|pem|key|wasm|mp3|wav|webm|log)$/i.test(path),path)
  const output=join(staging,path)
  mkdirSync(dirname(output),{recursive:true})
  copyFileSync(input,output)

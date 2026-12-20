@@ -9,16 +9,24 @@ export const modelDigests=Object.freeze({
  'hand_landmarker.task':'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1'
 })
 
-export function checkModels(dir,expected=modelDigests){
+// Keep the exact verified bytes for a media response. Reopening the file
+// after checking it would allow a replacement to bypass the checksum.
+export function checkModels(dir,expected=modelDigests,requested){
  const missing=[],invalid=[]
+ let content
  for(const [name,digest] of Object.entries(expected)){
   const path=join(dir,name)
   try{
    const info=lstatSync(path,{throwIfNoEntry:false})
    if(!info)missing.push(name)
-   else if(!info.isFile()||info.size>16*1024*1024||
-    createHash('sha256').update(readFileSync(path)).digest('hex')!==digest)invalid.push(name)
+   else if(!info.isFile()||info.nlink!==1||info.size>16*1024*1024)invalid.push(name)
+   else{
+    const bytes=readFileSync(path)
+    if(createHash('sha256').update(bytes).digest('hex')!==digest)invalid.push(name)
+    else if(name===requested)content=bytes
+   }
   }catch{invalid.push(name)}
  }
- return {enabled:missing.length===0&&invalid.length===0,missing,invalid}
+ const enabled=!missing.length&&!invalid.length
+ return {enabled,missing,invalid,...(enabled&&content?{content}:{})}
 }

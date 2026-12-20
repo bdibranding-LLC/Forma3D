@@ -48,10 +48,12 @@ function smooth(a,b,value){
 function partType(mesh){
  const name=(mesh.userData.name||mesh.name).replaceAll('_',' ').replace(/ \d+$/,'')
  const label=name.replace(/^(Left|Right) /,'')
- if(['arm','short sleeve','sleeve trim','sleeve piping','palm','thumb','nail'].includes(label)||label.endsWith(' finger'))return 'arm'
- if(['joggers','ankle ribbing','articulated knee','outside seam','pocket binding','pocket tape','cuff accent'].includes(label))return 'leg'
+ if(['arm','short sleeve','long sleeve','sleeve trim','sleeve piping','sleeve stripe','palm','thumb','nail'].includes(label)||label.endsWith(' finger'))return 'arm'
+ if(['joggers','ankle ribbing','articulated knee','outside seam','pocket binding','pocket tape','cuff accent','cargo pocket','cargo flap'].includes(label))return 'leg'
  if(['outsole','midsole','knit trainer','heel piping','toe seam','eyelet stay','lace','ankle binding'].includes(label))return 'shoe'
- if(['Performance tee','Turned hem','Crew collar','Front raglan stitch','Side panel','Reflective detail','Neck'].includes(label))return 'torso'
+ if(['Performance tee','Turned hem','Crew collar','Front raglan stitch','Side panel','Reflective detail','Neck',
+  'Sweatshirt','Track jacket','Utility vest','Standing collar','Waist ribbing','Chest stripe','Welt pocket',
+  'Zip binding','Zipper','Zip pull','Vest pocket','Pocket flap','Pocket snap'].includes(label))return 'torso'
  return 'head'
 }
 

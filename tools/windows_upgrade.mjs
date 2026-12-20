@@ -6,7 +6,7 @@ import {legacyAssets} from './windows_legacy_assets.mjs'
 
 const marker='.forma3d-managed'
 const prefix='bdibranding LLC Forma3D Windows x64 '
-const bundle=/^[\w.-]+-[\w-]{8}\.(js|css|woff2|svg)$/
+const bundle=/^(?:[\w.-]+-[\w-]{8}\.(?:js|css|woff2|svg)|vision_wasm_module_internal-[\w-]{8}\.wasm)$/
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const entry=path=>lstatSync(path,{throwIfNoEntry:false})
 const ordinary=stat=>stat.isFile()&&stat.nlink===1

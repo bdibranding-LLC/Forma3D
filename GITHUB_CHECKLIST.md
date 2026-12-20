@@ -16,7 +16,9 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 
 - [x] Added single-use launch links, authenticated editor requests and separate bridge credentials. Checked editor and MCP permissions, including read-only and blocked modes, short-lived GLB links and restart behavior.
 - [x] Added verified Windows update cleanup for obsolete bundles, including the two earlier Forma3D installers. Tests cover edited and unknown files, projects, exports, custom storage, links and interrupted updates.
-- [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, room groups and door pivot.
+- [x] Added profile-based cleanup for completed Meshy and Tripo3D downloads. Checked the original, clean copy, static LODs, collision and metadata locally with Scout and synthetic meshes. Paid services were not contacted.
+- [x] Verified offline head, hair and outfit options with saved character settings and local walk tests.
+- [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, LODs, collision, room groups and door pivot.
 
 ## Completed locally
 
@@ -25,9 +27,9 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 - [x] Added the [MIT license](LICENSE) for original Forma3D code, documentation and [Scout](examples/README.md#scout), copyright 2026 bdibranding LLC. Updated package metadata, the README and **Settings → About**.
 - [x] Verified that the approved [off-white symbol](src/bdibranding-symbol-offwhite.svg) matches the v1 master byte-for-byte and credits bdibranding LLC. The symbol retains its separate terms. The rest of the brand package stays local.
 - [x] Excluded the three tracking models, three video fixtures, all studio and public media folders, calibration files, credentials, local saves, backups, generated builds and exports. The only indexed artwork and example media are the two SVGs, Scout GLB and Scout preview.
-- [x] Made video capture optional. The build checks all three local model digests before including the tracking worker. A missing, incomplete or mismatched set disables new capture and leaves existing takes playable. See [model sources and hashes](THIRD_PARTY_NOTICES.md#optional-local-tracking-models).
+- [x] Kept video capture optional. The portable build includes the tracking runtime and reads the three verified models from **Settings → Assets**. No model files are redistributed. Existing takes remain playable without them. See [model sources and hashes](THIRD_PARTY_NOTICES.md#optional-local-tracking-models).
 - [x] Kept the three MP4 fixtures local, including the speech clip. Any later distribution of models or clips requires a separate review of the model terms, rendered material and synthesized voice.
-- [x] Included the upstream [MediaPipe license](docs/mediapipe/LICENSE.txt) and [notice](docs/mediapipe/NOTICE.txt) verbatim. Fixed local links and documented the three Blender checks and optional three-clip test in [native tests](docs/native-tests.md).
+- [x] Included the upstream [MediaPipe license](docs/mediapipe/LICENSE.txt) and [notice](docs/mediapipe/NOTICE.txt) verbatim. Documented the Blender checks and optional three-clip test in [native tests](docs/native-tests.md).
 
 ### Source, privacy and build review
 

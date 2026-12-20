@@ -4,6 +4,8 @@ import {asset} from './storage.js'
 import {isPhoto} from './model.js'
 import {OBJECT_STAGE} from './objectModel.js'
 import {usePreferences} from './preferences.jsx'
+import CleanupReport from './CleanupReport.jsx'
+import {profileNames} from './gameProfiles.js'
 import {generation,services} from './ProviderKeys.jsx'
 import {translator} from './locale.js'
 import {angles,emptyViews,putPhotos,swapViews,viewPayload,viewSlots} from './photoViews.js'
@@ -109,7 +111,10 @@ function PhotoPicker({photos,views,multi,slot,focus,pick,change,busy,t,s}){
 }
 
 function Generator({p,open,close,addGenerated,s}){
- const t=translator(usePreferences().language)
+ const {language,gameProfile,cleanupProfiles}=usePreferences()
+ const t=translator(language)
+ const auto=cleanupProfiles?.[gameProfile]?.enabled
+ const [review,showReview]=useState(null),[cleaning,setCleaning]=useState('')
  const dialog=useRef(),waiting=useRef(false)
  const [status,setStatus]=useState(null),[jobs,setJobs]=useState([])
  const [provider,choose]=useState('meshy'),[multi,setMulti]=useState(false),[slot,focus]=useState(0)
@@ -196,6 +201,27 @@ function Generator({p,open,close,addGenerated,s}){
   }finally{setBusy(false);waiting.current=false}
  }
  function settings(){close();open('apiKeys')}
+ async function useCopy(job,result){
+  if(busy||waiting.current)return
+  waiting.current=true;setBusy(true)
+  try{
+   const copy=result.asset?result:await generation('accept',{projectId,stage,id:job.id,preview:result.preview})
+   if(!copy.asset)throw Error(s('Run cleanup again.','Repite la limpieza.'))
+   addGenerated({...job,asset:copy.asset,original:job.asset,cleanup:copy.cleanup})
+   close()
+  }catch(e){showReview({id:job.id,error:e.message})}
+  finally{waiting.current=false;setBusy(false)}
+ }
+ async function prepare(job){
+  if(busy||waiting.current)return
+  if(!auto){addGenerated(job);close();return}
+  waiting.current=true;setBusy(true);setCleaning(job.id);warn('');showReview(null)
+  try{
+   const result=await generation('clean',{projectId,stage,id:job.id})
+   showReview({...result,id:job.id})
+  }catch(e){showReview({id:job.id,error:e.message})}
+  finally{waiting.current=false;setBusy(false);setCleaning('')}
+ }
  return <dialog ref={dialog} className={'genDialog'+(multi?' genMulti':'')} aria-label={s('Image to 3D','Imagen a 3D')}
   onCancel={e=>{e.preventDefault();if(!waiting.current)close()}}>
   <div className="modalInner">
@@ -217,7 +243,7 @@ function Generator({p,open,close,addGenerated,s}){
    {status&&!connected&&<div className="genSetup">
     <small>{status.localOnly?s('Local-only mode is on. Turn it off and save changes to allow image uploads.',
      'El modo local está activo. Desactívalo y guarda los cambios para enviar imágenes.'):s('Add an API key for ','Añade una clave API para ')+service.name+'.'}</small>
-    <button className="textButton" onClick={settings}><KeyRound/>{s('Manage API keys','Gestionar claves API')}</button>
+    <button className="textButton" disabled={busy} onClick={settings}><KeyRound/>{s('Manage API keys','Gestionar claves API')}</button>
    </div>}
    {connected&&<PhotoPicker {...{photos,views,multi,slot,focus,pick,change,busy,t,s}}/>}
    {error&&<small className="warning" role="alert">{t(error)}</small>}
@@ -227,14 +253,18 @@ function Generator({p,open,close,addGenerated,s}){
      {multi?t(payload?'Send {count} photos to {provider} and use my account credits.':'Send the selected views to {provider} and use my account credits.',{count,provider:service.name}):
       s('Send this image to ','Enviar esta imagen a ')+service.name+s(' and use my account credits.',' y usar los créditos de mi cuenta.')}</label>
     <button className="primary full" disabled={!confirmed||!payload||busy||!!tracking} onClick={start}>
-     {busy?<LoaderCircle className="spin"/>:<Sparkles/>}{s('Generate with ','Generar con ')}{service.name}</button>
+     {busy&&!cleaning&&!review?<LoaderCircle className="spin"/>:<Sparkles/>}{s('Generate with ','Generar con ')}{service.name}</button>
    </>}
    {unreadable&&<small className="warning" role="alert">{s('Some task records could not be read. Check your provider dashboard before retrying a generation.',
     'No se pudieron leer algunas tareas. Consulta el panel del proveedor antes de reintentar una generación.')}</small>}
    {jobs.length>0&&<div className="genJobs">
     <strong>{s('Recent tasks','Tareas recientes')}</strong>
+    {jobs.some(job=>job.asset)&&<button className="textButton" disabled={busy} onClick={()=>{close();open('gameSettings')}}>
+     {auto?s('Automatic cleanup','Limpieza automática')+' · '+profileNames[gameProfile]:s('Cleanup off · Game settings','Limpieza desactivada · Ajustes de juego')}</button>}
     {jobs.map(job=>{
      const attached=job.asset&&p.files.some(f=>f.key===job.asset.key)
+     const result=review?.id===job.id?review:null
+     const used=result?.asset&&p.files.some(f=>f.key===result.asset.key)
      const current=job.id===tracking
      return <div className="genJob" key={job.id}>
       <div className="row"><b>{services[job.provider]?.name}{job.imageCount>1&&' · '+t('{count} views',{count:job.imageCount})}</b><small>{new Date(job.created).toLocaleString()}</small></div>
@@ -246,9 +276,23 @@ function Generator({p,open,close,addGenerated,s}){
       {job.status==='submitting'&&<small>{s('Submission unconfirmed. Reopen to refresh and check the provider before retrying.',
        'Envío sin confirmar. Vuelve a abrir y consulta al proveedor antes de reintentar.')}</small>}
       {job.error&&<small className="warning">{job.error}</small>}
-      {job.asset&&<button className="outline full" disabled={!!attached||busy} onClick={()=>{addGenerated(job);close()}}>
+      {result?<>{result.error&&<small className="warning" role="alert">{result.error}</small>}
+       {result.protected&&<small>{s('Rig, animation or shape keys detected. The original will be kept intact.','Se detectaron huesos, animación o formas faciales. Se conservará el original.')}</small>}
+       {result.cleanup&&<CleanupReport value={result.cleanup} expanded/>}
+       {(result.asset||result.preview)&&<>
+        <small>{s('The original stays in your file list. Select either version to switch.','Se conserva el original en la lista de archivos. Selecciona una versión para cambiar.')}</small>
+        <button className="primary full" disabled={busy||!!used} onClick={()=>useCopy(job,result)}>
+         {used?s('Copy already added','Copia ya añadida'):s('Add cleaned copy','Añadir copia limpia')}</button>
+       </>}
+       {result.error&&<button className="textButton" disabled={busy} onClick={()=>prepare(job)}>{s('Retry cleanup','Reintentar limpieza')}</button>}
+      </>:job.asset&&(!attached||!auto)&&<button className="outline full" disabled={!!attached||busy} onClick={()=>prepare(job)}>
+       {cleaning===job.id?<><LoaderCircle className="spin"/>{s('Cleaning locally…','Limpiando localmente…')}</>:<>
        <Box/>{object?(attached?s('Added to project','Añadido al proyecto'):s('Add to project','Añadir al proyecto')):
-        attached?s('Added to character','Añadido al personaje'):p.source==='brandon'?s('Open as new character','Abrir como personaje nuevo'):s('Add to character','Añadir al personaje')}</button>}
+        attached?s('Added to character','Añadido al personaje'):p.source==='brandon'?s('Open as new character','Abrir como personaje nuevo'):s('Add to character','Añadir al personaje')}</>}</button>}
+      {auto&&attached&&!result&&<button className="outline full" disabled={busy} onClick={()=>prepare(job)}>
+       {cleaning===job.id?<LoaderCircle className="spin"/>:<RefreshCw/>}{s('Review cleanup','Revisar limpieza')}</button>}
+      {auto&&job.asset&&!attached&&<button className="textButton" disabled={busy} onClick={()=>{addGenerated(job);close()}}>
+       {s('Use original','Usar original')}</button>}
      </div>
     })}
    </div>}

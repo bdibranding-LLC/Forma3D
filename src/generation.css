@@ -9,7 +9,7 @@
 .genCheck input{flex:none;margin:.18rem 0 0;accent-color:var(--accent)}
 .genDialog{width:min(30rem,calc(100% - 1.5rem))}
 /* This dialog is nested in the inspector, outside the shell's direct dialog selector. */
-:root[data-theme=light] .genDialog{background:white;color:var(--ink);border-color:var(--border)}
+:root[data-theme=light] :is(.genDialog,.bodyDialog){background:white;color:var(--ink);border-color:var(--border)}
 .genProviders{padding:4px;border:1px solid var(--border);border-radius:.65rem;background:var(--bg)}
 .genProviders button{flex:1;height:2.3rem;color:var(--muted)}
 .genProviders button[aria-pressed=true]{background:var(--hover);box-shadow:0 0 0 1px var(--border);color:var(--accent);font-weight:620}
@@ -52,16 +52,34 @@
 .genJob{font-size:.91rem}
 .genJob progress{accent-color:var(--accent);min-width:0;flex:1}
 .genJob .row{flex-wrap:wrap}
+.cleanupReport{font-size:.88rem;overflow-wrap:anywhere;padding:.7rem;border-radius:.55rem;background:var(--bg);border:1px solid var(--border)}
+.cleanupReport summary{cursor:pointer;font-weight:600}
+.cleanupReport dl{margin:.5rem 0;font-variant-numeric:tabular-nums}
+.cleanupReport dt{margin-top:.45rem;color:var(--muted)}
+.cleanupReport dd{margin:0}
+.cleanupReport small{display:block;line-height:1.45}
 .genSetup .textButton{justify-self:start}
 .genLaunch.outline,.genLaunch.primary{height:auto;min-height:2.66rem;padding:.56rem;white-space:normal}
 .bodyDialog{width:min(51rem,calc(100% - 1.5rem))}
 .bodyEditor{display:grid;grid-template-columns:1.1fr 1fr;gap:1.6rem;min-width:0}
 .bodySample{position:relative;border-radius:.68rem;background:radial-gradient(ellipse at 48% 36%,#536979,#2a3d50 78%,#243444);min-height:29rem}
-.bodySample canvas{position:absolute;inset:0;width:100%;height:calc(100% - 1.65rem);touch-action:none;cursor:grab}
+.bodySample canvas{position:absolute;inset:0;width:100%;height:calc(100% - 2.8rem);touch-action:none;cursor:grab}
 .bodySample canvas:active{cursor:grabbing}
-.bodySample small{position:absolute;bottom:.7rem;width:100%;color:#cbd8e6;text-align:center;pointer-events:none}
-.bodyEditor fieldset{margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:1.05rem;align-items:stretch}
-.bodyEditor .textButton{align-self:flex-start}
+.bodyView{position:absolute;bottom:.6rem;inset-inline:.9rem}
+.bodyView small{margin:0;color:#cbd8e6;pointer-events:none}
+.bodyView button{padding:.36rem .65rem;color:white;background:#192a3999;border:1px solid #ffffff38;font-size:.85rem;gap:.4rem}
+.bodyView button:hover{background:#192a39}
+.bodyEditor fieldset{margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:1rem;align-items:stretch}
+.bodyEditor .textButton{align-self:flex-start;margin-top:auto}
+.bodySections,.bodyChoices{display:grid;gap:.42rem;font-size:.92rem}
+.bodySections{grid-template-columns:repeat(4,1fr);gap:.18rem;border:1px solid var(--border);background:var(--bg);padding:.25rem;border-radius:.66rem}
+.bodySections button{min-height:2.12rem;color:var(--muted)}
+.bodySections button[aria-pressed=true]{background:var(--hover);color:var(--accent);font-weight:620;box-shadow:0 0 0 1px var(--border)}
+.bodyChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bodyChoices strong{grid-column:1/-1}
+.bodyChoices button{border:1px solid var(--border);min-height:2.36rem;padding:.2rem}
+.bodySections button:hover,.bodyChoices button:hover{background:var(--hover)}
+.bodyChoices button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent)}
 .bodySlider,.bodyPalette{display:grid;gap:.5rem;font-size:.94rem;font-weight:550}
 .bodySlider input{margin:0;width:100%;accent-color:var(--accent)}
 .bodySlider output{font-variant-numeric:tabular-nums;color:var(--muted)}

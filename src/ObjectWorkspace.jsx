@@ -70,7 +70,7 @@ function ObjectEditor({p,file,update,t,playing,play,canPlay}){
  function change(patch){update(old=>editObject(old,file.key,patch))}
  return <>
   <div className="row objectName"><h1 title={file.name}>{file.name}</h1>
-   <a className="icon" href={asset(file)} download={file.name} title={t('Download original')} aria-label={t('Download original')}><Download/></a>
+   <a className="icon" href={asset(file)} download={file.name} title={t(file.cleanup?'Download cleaned copy':'Download original')} aria-label={t(file.cleanup?'Download cleaned copy':'Download original')}><Download/></a>
   </div>
   <small>{file.type.toUpperCase()} · {(file.size/1048576).toFixed(1)} MB{!file.enabled&&' · '+t('Hidden')}</small>
   <Transform p={p} update={update} file={file} title="Transform"/>

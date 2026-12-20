@@ -76,7 +76,7 @@ Scenes hold up to 32 placements. Blender supports up to 100 visible imported par
 
 ### Animate a character from a video
 
-**Video capture is optional.** A clean checkout can play existing takes without the tracking models. To capture new takes, review the [three model sources and SHA-256 digests](THIRD_PARTY_NOTICES.md#optional-local-tracking-models). Place the matching files in `src/`, run `npm run build` again and reload the editor. The build enables capture only when the complete set matches. It never downloads models.
+**Video capture is optional.** To create new takes, put the [three approved MediaPipe models](THIRD_PARTY_NOTICES.md#optional-local-tracking-models) in one local folder. In **Settings → Assets**, choose **Tracking model folder**, select **Check tracking models**, then **Save changes**. The installed app verifies the files in place without a download or rebuild. Existing takes play without the models. **Animation → Add motion video** adds a reference. Use **Video to animation** in a scene to create a take.
 
 Use your own video. For a talking close-up, turn off **Body movement** and **Finger tracking**. For face and hand motion, turn off **Body movement**. Full-body clips work with the default settings. The [three test clips](docs/native-tests.md#check-video-to-animation) are local fixtures and are optional for normal use.
 
@@ -105,7 +105,9 @@ Keep the face and fingers large enough to see, with the hands clear of the face.
 
 ## Create a body
 
-From **Body & outfit**, click **Create body locally**. Drag the preview to rotate it. Set height, build, shoulder width, skin tone and shirt color, then click **Add to character**. Forma3D builds a clothed adult in an A-pose and saves a static GLB with its measurements. This works offline without a photo, key, Blender installation or credits. Generating again hides the previous body and keeps it in the project. Starting from the Brandon template creates a separate character.
+Open **Body & outfit → Create body locally**. Blank characters also have **Create character offline** under **Head sculpt** and **Appearance**. Choose a head shape, hairstyle, outfit, colors and proportions. Drag to rotate the preview, then select **Add to character**. Forma3D saves a clothed adult in an A-pose as a static GLB with its settings. This works offline without a photo, key, Blender installation or credits. Generating again hides the previous body and keeps it in the project. Starting from the Brandon template creates a separate character.
+
+**Generated model cleanup** runs in local Blender 5.2 when adding a completed Meshy or Tripo3D task. Choose a profile under **Settings → Game Development** to adjust size, pivot, geometry and texture limits. Review the changes, then use the cleaned copy or the untouched download. [Cleanup and optional game files](docs/settings.md#model-cleanup) explains the defaults and how to switch versions.
 
 For optional image generation, open **Settings → API keys** and add your Meshy or Tripo3D key. You can also set `MESHY_API_KEY` or `TRIPO_API_KEY` before starting the server. Turn off **Local-only mode**, save changes and test the key. Under **Head sculpt** or **Body & outfit**, choose **Generate head from image** or **Generate body from image**. Review the image and provider before confirming the upload and credit charge. Return to **Recent tasks** to resume an existing job or add its GLB to the character.
 

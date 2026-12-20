@@ -21,6 +21,7 @@ import {saveHandoff} from './gameHandoff.mjs'
 import {chooseLocalPath} from './picker.mjs'
 import {studioLibrary,blenderExecutable,blenderEnvironment} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
+import {inspectTrackingFolder,serveTrackingModel} from './tracking.mjs'
 import {exportStem} from '../src/exportName.js'
 import {validSculpt,sculptFor} from '../src/sculpt.js'
 import {createReadStream,lstatSync,statSync} from 'node:fs'
@@ -321,8 +322,13 @@ export function createApp(base,generationOptions){
     if(path==='/api/settings/choose')return send(res,{path:await chooseLocalPath(input?.kind)})
     if(path==='/api/settings/blender')return send(res,await settings.probe(input?.path))
     if(path==='/api/settings/library')return send(res,studioLibrary(input?.path).summary)
+    if(path==='/api/settings/tracking')return send(res,inspectTrackingFolder(input?.path))
     if(path==='/api/settings/clear-cache')return send(res,await settings.clean(input))
     demand(false,'Unknown settings action.',404)
+   }
+   if(path.startsWith('/studio/tracking/')){
+    demand(['editor','media'].includes(role)&&req.method==='GET'&&!url.search,'Invalid tracking request.',403)
+    return serveTrackingModel(res,preferences.trackingPath,path.slice('/studio/tracking/'.length))
    }
    if(path.startsWith('/api/')){
     demand(!blocked,blocked,503)
@@ -433,5 +439,6 @@ export function createApp(base,generationOptions){
   }
  })
  server.access=editorAccess(server)
+ server.once('close',generation.dispose)
  return server
 }

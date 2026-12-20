@@ -2,7 +2,7 @@ import childProcess from 'node:child_process'
 import {win32} from 'node:path'
 import {blenderEnvironment} from './studio.mjs'
 
-const dialogKinds=new Set(['blenderPath','projectPath','exportPath','libraryPath','handoffPath'])
+const dialogKinds=new Set(['blenderPath','projectPath','exportPath','libraryPath','handoffPath','trackingPath'])
 let active=false
 function fail(status,message){throw Object.assign(new Error(message),{status})}
 
@@ -38,8 +38,9 @@ try {
             'exportPath' { 'Choose the local export folder' }
             'handoffPath' { 'Choose the local Studio handoff folder' }
             'libraryPath' { 'Choose the local asset library root' }
+            'trackingPath' { 'Choose the local folder containing all three tracking models' }
         }
-        $dialog.ShowNewFolderButton = $env:FORMA_PICKER -ne 'libraryPath'
+        $dialog.ShowNewFolderButton = $env:FORMA_PICKER -notin 'libraryPath','trackingPath'
     }
     $owner.Show()
     if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {

@@ -71,6 +71,9 @@ export function setPart(project,part){
  const slot=part.enabled&&fittedSlot(project,part)
  const files=project.files.map(f=>{
   if(f.key===part.key)return part
+  // A generated original and its cleanup variants are alternate versions.
+  if(f.enabled&&part.enabled&&(part.originalKey||f.originalKey)&&
+   (f.originalKey||f.key)===(part.originalKey||part.key))return {...f,enabled:false}
   if(f.enabled&&((head&&f.stage===1&&isMesh(f))||(slot&&fittedSlot(project,f)===slot)))return {...f,enabled:false}
   return f
  })

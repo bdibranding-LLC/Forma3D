@@ -3,14 +3,22 @@ import {OBJECT_STAGE,objectProject} from './objectModel.js'
 
 const sources={meshy:'Meshy',tripo:'Tripo',local:'Forma'}
 const modelName=({provider,stage})=>sources[provider]+' '+(stage===OBJECT_STAGE?'object':stage===3?'body':'head')
-export function attachGenerated(project,{provider,stage,asset,bodySettings}){
+export function attachGenerated(project,{provider,stage,asset,bodySettings,original,cleanup}){
  const kind=stage===OBJECT_STAGE?'Prop':stage===3?'Body':sources[provider]
- const part={key:asset.key,size:asset.size,name:modelName({provider,stage})+' '+asset.key.slice(0,8)+'.glb',
+ const name=modelName({provider,stage})
+ const part={key:asset.key,size:asset.size,name:name+(original?' clean ':' ')+asset.key.slice(0,8)+'.glb',
   kind,generatedBy:provider,type:'glb',stage,enabled:true,
+  ...(original?{originalKey:original.key,cleanup}:{}),
   ...(bodySettings?{bodySettings}:{}),
   position:[0,0,0],rotation:[0,0,0],scale:1}
  // Leave prior bodies available for comparison, with one visible by default.
  const files=setPart(project,part).map(f=>stage===3&&f.kind==='Body'&&f.key!==part.key&&isMesh(f)?{...f,enabled:false}:f)
+ if(original&&!files.some(f=>f.key===original.key)){
+  const raw={...part,key:original.key,size:original.size,enabled:false,name:name+' original '+original.key.slice(0,8)+'.glb'}
+  delete raw.originalKey
+  delete raw.cleanup
+  files.push(raw)
+ }
  return {files,active:part.key,stage}
 }
 

@@ -33,7 +33,6 @@ const spanish={
  'Could not track a body consistently. Trim to one well-lit person with shoulders, hips and feet in view.':'Se perdió el seguimiento. Recorta el clip a una sola persona bien iluminada con hombros, caderas y pies visibles.',
  'Could not read this frame. Try a shorter clip or another video format.':'No se pudo leer este fotograma. Prueba un clip más corto u otro formato de vídeo.',
  'Choose a clip between 0.5 and 30 seconds.':'Elige un clip de entre 0,5 y 30 segundos.',
- 'Could not start local tracking. Restart Forma3D and use a browser with WebGL 2 and WebAssembly enabled.':'No se pudo iniciar el seguimiento local. Reinicia Forma3D y usa un navegador con WebGL 2 y WebAssembly habilitados.',
  'Wait for the character to finish loading.':'Espera a que se cargue el personaje.',
  'Wait for the studio character to load before animating.':'Espera a que se cargue el personaje de estudio para animarlo.',
  'Use a rigged humanoid GLB with hips, arms, hands, legs and feet, or a local Forma3D body.':'Usa un GLB humanoide con esqueleto de caderas, brazos, manos, piernas y pies, o un cuerpo local de Forma3D.',

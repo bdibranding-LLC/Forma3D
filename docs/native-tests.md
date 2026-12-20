@@ -4,12 +4,12 @@ Run these optional checks from the repository root in PowerShell on Windows. The
 
 ## Check Blender import and export
 
-The three Blender 5.2 checks create synthetic inputs in temporary folders and work without the studio library. If Blender is installed elsewhere, set `$env:FORMA_BLENDER` to the full path of `blender.exe`.
+The Blender 5.2 checks create synthetic inputs in temporary folders and work without the studio library. If Blender is installed elsewhere, set `$env:FORMA_BLENDER` to the full path of `blender.exe`.
 
 ```powershell
 $blender = $env:FORMA_BLENDER
 if (-not $blender) { $blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' }
-foreach ($script in @('worker/smoke.py', 'tests/blender_object_export.py', 'tests/blender_scene_export.py')) {
+foreach ($script in @('worker/smoke.py', 'tests/blender_object_export.py', 'tests/blender_scene_export.py', 'tests/cleanup_smoke.py')) {
     & $blender -b --factory-startup --disable-autoexec --offline-mode --python-exit-code 1 --python $script --
     if ($LASTEXITCODE -ne 0) { throw "Blender check failed for $script" }
 }
@@ -22,6 +22,9 @@ Each script should exit successfully and print the indicated message.
 | [Import](../worker/smoke.py) | `VERIFIED import` | Imports an OBJ and a GLB, saves a scene, refuses a second write and reopens the scene to check transforms. |
 | [Object export](../tests/blender_object_export.py) | `VERIFIED object edits` | Checks a textured material, rotation around all three axes, PNG output and camera framing with and without an editor camera. |
 | [Scene export](../tests/blender_scene_export.py) | `VERIFIED multi-project placement` | Checks independent placements, duplicate animated imports, object edits and camera framing. |
+| [Model cleanup](../tests/cleanup_smoke.py) | `VERIFIED static cleanup` | Checks transforms, texture resizing, mesh reduction, LODs, collision and protected models. |
+
+To exercise [the full cleanup request](../tests/model-cleanup.test.mjs) with Scout in temporary storage, set `$env:FORMA_TEST_BLENDER = '1'` and run `node --test tests/model-cleanup.test.mjs`. The test supplies a local task record, checks preview acceptance and reuse, and compares the original bytes. It does not contact a provider.
 
 On a machine with the private studio pack, run the scene script separately with `--studio` after the final `--` to include two independently posed and dressed Brandon characters. Allow several gigabytes of free temporary space.
 
@@ -30,8 +33,8 @@ On a machine with the private studio pack, run the scene script separately with 
 This optional browser test requires the three local tracking models and three specific MP4 fixtures. A clean checkout excludes all six. Skip this check if you do not have the fixtures. The Blender tests above run independently.
 
 1. Install the [editor dependencies](../README.md#run-from-source) and Microsoft Edge. To use Chrome instead, set `$env:FORMA_TEST_BROWSER = 'chrome'`.
-2. Place `pose_landmarker_lite.task`, `face_landmarker.task` and `hand_landmarker.task` in `src/`. Compare the hashes from `Get-FileHash -Algorithm SHA256 -Path src/*.task` with the [model digests](../THIRD_PARTY_NOTICES.md#optional-local-tracking-models).
-3. Place the original clips listed below in `examples/`. Keep the included [Scout GLB](../examples/Scout.glb) there as the scene prop.
+2. Set `$env:FORMA_TEST_TRACKING_DIR` to an absolute local folder containing the [three verified tracking models](../THIRD_PARTY_NOTICES.md#optional-local-tracking-models). The test selects this directory in Settings and verifies the saved choice after reload. Leave the variable unset to test a source build with verified models bundled from `src/`.
+3. Set `$env:FORMA_TEST_VIDEO_DIR` to the absolute local folder containing the three original clips below. The default is `examples/`. Leave the included [Scout GLB](../examples/Scout.glb) in the checkout as the scene prop.
 
 | Local clip | What to check |
 | --- | --- |
@@ -39,7 +42,7 @@ This optional browser test requires the three local tracking models and three sp
 | `Expressions-and-fingers.mp4` | An independent take shows finger curl, blinking, smiling and jaw movement. |
 | `Speech-and-expressions.mp4` | The face close-up follows the trimmed speech, including lip and tongue motion. The source audio is unavailable after reload. |
 
-Rebuild after adding the models, then run the [headless browser check](../tools/check_video_motion.mjs).
+Build the editor and run the [headless browser check](../tools/check_video_motion.mjs). Changing the external model folder requires no rebuild.
 
 ```powershell
 npm run build

@@ -1,6 +1,7 @@
 export default {
  'Video to animation':'De vídeo a animación',
- 'Video capture requires three local tracking models. See the README for setup.':'La captura de vídeo requiere tres modelos locales de seguimiento. Consulta el archivo README para instalarlos.',
+ 'Choose a tracking model folder in Settings → Assets to capture video.':'Elige una carpeta de modelos de seguimiento en Ajustes → Recursos para capturar vídeo.',
+ 'Could not start local tracking. Check the models in Settings → Assets and enable WebGL 2 and WebAssembly in your browser.':'No se pudo iniciar el seguimiento local. Revisa los modelos en Ajustes → Recursos y activa WebGL 2 y WebAssembly en el navegador.',
  'Animate {name} in place. Only this scene copy changes.':'Anima a {name} sin desplazamiento. Solo cambia esta copia en la escena.',
  'Choose video':'Elegir vídeo',
  'What to track':'Qué seguir',

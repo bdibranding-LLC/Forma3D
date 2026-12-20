@@ -23,6 +23,7 @@ import {translator} from './locale.js'
 import {usePreferences} from './preferences.jsx'
 import GenerateModel from './GenerateModel.jsx'
 import LocalBody from './LocalBody.jsx'
+import CleanupReport from './CleanupReport.jsx'
 import RigWalk from './RigWalk.jsx'
 
 export function ImportButton({label,accept,kind,add,loading}){
@@ -59,6 +60,7 @@ export function Transform({p,update,file,hair=false,title}){
   else edit(patch)
  }
  function change(prop,value){apply({[prop]:value})}
+ const report=file.cleanup&&<CleanupReport value={file.cleanup}/>
  return <div className="transform"><div className="row"><strong>{t(title||(hair?'Fit hairstyle':shoes||slot?partLabel(file.kind):'Fit part'))}</strong><button className="textButton" onClick={()=>apply(defaultFit)}>{t('Reset')}</button></div>
  {shoes&&<div className="checkList"><label><input type="checkbox" checked={fitted} onChange={e=>edit({fitFeet:e.target.checked})}/>{t('Fit to feet')}</label>
  <small>{t(fitted?'Adjust both shoes from their fitted positions. Hide this pair to restore the original shoes.':'Free placement keeps the original shoes visible.')}</small></div>}
@@ -68,6 +70,7 @@ export function Transform({p,update,file,hair=false,title}){
  </div>}
  {['position','rotation'].map(name=><div key={name}><small>{t(name==='position'?(fitted?'Offset (m)':'Position (m)'):'Rotation (°)')}</small><div className="vector">{settings[name].map((n,i)=><label key={i}>{'XYZ'[i]}<input type="number" step={name==='position'?(fitted?.001:.01):fitted?1:5} value={n} onChange={e=>change(name,settings[name].map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}</div></div>)}
  <label className="row">{t('Scale')}<input className="shortInput" type="number" step={fitted?.01:.05} min=".00001" max="10000" value={settings.scale} onChange={e=>change('scale',Math.min(10000,Math.max(.00001,Number(e.target.value))))}/></label>
+ {report}
  </div>
 }
 function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
@@ -137,6 +140,7 @@ function StageTools(props){
  const mesh=accept.includes('.glb')
  return <div className="stageTools">
  {i===3&&<LocalBody {...props}/>}
+ {!brandon&&[1,2].includes(i)&&<LocalBody {...props} initialSection={i===1?'head':'hair'}/>}
  {!brandon&&[3,4,5].includes(i)&&<RigWalk {...props}/>}
  {[1,3].includes(i)&&<GenerateModel {...props}/>}
  {i===1&&brandon&&<button className="sourceLock" onClick={()=>props.compare()}><LockKeyhole/><span><strong>{t('Original Meshy')}</strong><small>{t('Locked reference · Compare in 3D')}</small></span><ChevronRight/></button>}
@@ -151,6 +155,7 @@ function StageTools(props){
  {kinds[i].length>1&&<label className="field">{t(i===1?'Head source':'Part or reference')}<select value={kind} onChange={e=>{setKind(e.target.value);if(i===3)update({partLabel:e.target.value})}}>{kinds[i].map(k=><option key={k} value={k}>{t(partLabel(k))}</option>)}</select></label>}
  <div><ImportButton {...props} label={i===0?'Add concept images':i===5?'Add motion video':i===1?'Import head mesh':i===7?'Add review capture':'Import files'} accept={accept} kind={kind}/>
  <small>{mesh?t('Self-contained GLB or plain OBJ')+(i===1?'':' · '+t('images for reference')):t(i===5?'MP4 or WebM':i===7?'Images or video':'PNG, JPEG or WebP')}</small></div>
+ {i===5&&<small>{language==='es'?'El vídeo aquí es solo una referencia. Para capturar movimiento, añade un personaje con rig a una escena y graba una toma de vídeo. Configura los modelos en Ajustes → Recursos.':'Videos added here are references. To capture motion, add a rigged character in Scene mode and create a video take. Set up tracking in Settings → Assets.'}</small>}
  {files.length>0&&<FileList {...props} files={files}/>}
  {selected&&<Transform {...props} file={selected}/>}
  {!localOnly&&i===1&&<div className="external"><a target="_blank" rel="noreferrer" href="https://fal.ai/models/meshy/v7.5/image-to-3d">Meshy <ArrowUpRight/></a><a target="_blank" rel="noreferrer" href="https://fal.ai/tripo-h3.5">Tripo <ArrowUpRight/></a></div>}

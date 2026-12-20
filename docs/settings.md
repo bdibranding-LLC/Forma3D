@@ -26,6 +26,10 @@ To recover a project, open **Review autosaves**, choose a timestamp, then select
 
 ## Assets
 
+For **Video tracking**, put `pose_landmarker_lite.task`, `face_landmarker.task` and `hand_landmarker.task` together in an ordinary local folder. See [model sources and checksums](../THIRD_PARTY_NOTICES.md#optional-local-tracking-models). Select **Tracking model folder → Check tracking models**. When all three verify, save changes. If any file is missing or has the wrong SHA-256, replace that file with the specified version. The app reads these files in place and checks them again on use. It never downloads or copies them.
+
+Use **Video to animation** on a compatible character in Scene mode. In a character project, **Add motion video** is for reference playback. If a drive disconnects, reconnect it or reset the tracking path. Saved takes still play. Resetting uses verified models bundled in a local source build when available.
+
 Select the local library folder containing `public/` and `studio/`. Click **Check library** to see installed packages and missing files. The studio template also needs the original editor calibration files. You can work with imported models without these packs.
 
 ## General
@@ -46,7 +50,7 @@ Choose **Export → Workflow package (.zip) → Download ZIP** for the brief, pr
 
 Pick **Unreal Engine 5**, **AIO Studio / Stage**, **Blender** or **Standard GLB**. Each profile remembers a prop scale multiplier, front axis, rotation sampling rate and loop switch. GLB uses metres and +Y up. A scale of 1 keeps the model’s size. Changing the front rotates the exported prop around its vertical axis. Start with +Z and check facing in the target importer before changing it. Spin rates are 24, 30 or 60 frames per second. They do not change viewport playback or resample a character.
 
-Choose an existing **Studio handoff folder** on a local drive, or leave it blank for `Handoff` under your export folder. **Export → Game asset → Save game asset** saves a new subfolder with two matching files. **Copy path** gives you the GLB path for a local importer. This action never opens Unreal or sends anything to another computer.
+Choose an existing **Studio handoff folder** on a local drive, or leave it blank for `Handoff` under your export folder. **Export → Game asset → Save game asset** saves a new subfolder containing the main GLB, matching metadata and any extra files. **Copy path** gives you the GLB path for a local importer. This action never opens Unreal or sends anything to another computer.
 
 | Selection | Contents |
 | --- | --- |
@@ -62,6 +66,17 @@ For a room, turn on **Openings → Doorway → Hinged door** and set **Opening a
 For a walk or take, `animation.resampled` is false. The handoff preserves the original animation and its timing. A 60 fps local walk stays at 60 fps even with a 30 fps prop spin setting.
 
 The `.forma.json` file uses schema `forma3d/handoff/1`. It records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The 22-bone local skeleton is `forma-humanoid/1`. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
+
+### Model cleanup
+
+Select a profile under **Game Development**. With **Clean generated models on import** enabled, adding a completed Meshy or Tripo3D job runs Blender 5.2 locally. This also works with previously downloaded tasks in local-only mode. File imports and the offline character builder are separate. You can always choose **Use original**, including when Blender is unavailable. Models with a skin, shape keys or animation bypass cleanup.
+
+1. Open **Size, geometry and textures**. Objects, characters and heads have separate heights, triangle targets and pivot switches. A zero target preserves the source value. The default centers objects and characters at the base and preserves a head’s origin. Use **Source rotation** to correct a model to face +Z. The game export scale and front apply once to the assembly.
+2. By default Forma3D removes loose geometry, recalculates normals, names generic materials and limits the longest texture side to 4096 pixels. Recalculating normals replaces custom shading. Merging duplicates and removing tiny disconnected pieces are optional. Compare details such as buttons, eyelashes and jewelry. Triangle targets are approximate.
+3. Select a completed task under **Recent tasks**. Review the triangle count, dimensions, largest texture side and any skipped steps. Choose **Add cleaned copy** to keep both files in your project. Select the original or cleaned file to activate that version. **Review cleanup** lets you try another profile from the same download. An unaccepted preview expires after ten minutes or when another preview replaces it. No additional generation credits are used.
+4. **Game asset** includes visible object versions only. Each cleaned part records its import profile, rotation, before and after metrics, completed steps and skips in `parts[].cleanup` in the matching `.forma.json`. A **Workflow ZIP** archives project files including hidden originals. Review it before sharing.
+
+Under **Extra files for static objects**, optionally request two levels of detail and a box collision mesh. Both options default to off. Turn off rotation loops on spinning parts first. Blender derives `lod1.glb`, `lod2.glb` and/or `collision.glb` from the final transformed prop, with file roles and checksums under `companions`. If two smaller meshes are impractical, the export reports skipped LODs. Import and assign these files in the target editor as needed.
 
 ## Privacy
 

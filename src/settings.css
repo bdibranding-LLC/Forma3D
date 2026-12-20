@@ -34,6 +34,14 @@ dialog.settingsSheet{
 .gameOptions input,.gameOptions select{min-width:0;width:100%}
 .settingsSheet .gameOptions input{background:var(--field);color:var(--ink);font-weight:400}
 .settingsPane small.gameNote{display:block;margin-top:.85rem}
+.settingsPane .cleanupOptions{margin-top:.8rem;padding:.8rem 1rem;border:1px solid var(--edge);border-radius:.65rem}
+.cleanupOptions summary{font-weight:600;cursor:pointer}
+.cleanupOptions[open] summary{margin-bottom:.7rem}
+.settingsPane .cleanupOptions fieldset{min-width:0;margin:1rem 0}
+.cleanupOptions legend{font-weight:600;padding:0;color:var(--ink);font-size:.95rem}
+.cleanupOptions .gameOptions{margin-top:.4rem}
+.cleanupOptions .gameOptions .cleanupFloor{flex-direction:row;align-items:center;justify-content:flex-start;align-self:end;min-height:2.4rem}
+.cleanupOptions .cleanupFloor input{width:1.1rem;height:1.1rem;flex:none;accent-color:var(--accent)}
 .settingsPane:has(.gameTargets) h3{margin-top:1rem}
 .settingsPane:has(.gameTargets) .prefLine{padding:.72rem 0}
 @media(max-width:520px){

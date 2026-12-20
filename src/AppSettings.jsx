@@ -12,16 +12,18 @@ import {KeyRound} from 'lucide-react'
 import ProviderKeys from './ProviderKeys.jsx'
 import {Gamepad2,Clapperboard,Boxes,Hexagon} from 'lucide-react'
 import {profileNames,fronts,frameRates} from './gameProfiles.js'
+import TrackingSettings from './TrackingSettings.jsx'
+import CleanupSettings from './CleanupSettings.jsx'
 
 const sections=[
  ['blender',Box,'Blender','Blender',['blenderPath','device']],
  ['storage',HardDrive,'Storage','Almacenamiento',['projectPath','exportPath']],
  ['save',Clock3,'Auto-save','Autoguardado',['saveDelay','retention']],
- ['assets',Layers,'Assets','Recursos',['libraryPath']],
+ ['assets',Layers,'Assets','Recursos',['libraryPath','trackingPath']],
  ['general',SlidersHorizontal,'General','General',['startup','language','theme']],
  ['graphics',Monitor,'Graphics','Gráficos',['quality','fps','shadows','antialias']],
  ['export',PackageOpen,'Export','Exportar',['exportFormat','renderQuality','naming','prefix']],
- ['game',Gamepad2,'Game Development','Desarrollo de juegos',['handoffPath','gameProfile','gameProfiles']],
+ ['game',Gamepad2,'Game Development','Desarrollo de juegos',['handoffPath','gameProfile','gameProfiles','cleanupProfiles']],
  ['privacy',ShieldCheck,'Privacy','Privacidad',['localOnly','integrations']],
  ['keys',KeyRound,'API keys','Claves API',[]],
  ['about',Info,'About','Acerca de',[]]
@@ -47,7 +49,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
   const dialog=ref.current
   dialog.showModal()
   api('settings').then(result=>{
-   if(!result.preferences?.gameProfiles)throw Error('Restart Forma3D to use the updated settings.')
+   if(!result.preferences?.cleanupProfiles)throw Error('Restart Forma3D to use the updated settings.')
    if(live){setData(result);edit(result.preferences)}
   }).catch(e=>{if(live)warn(e.message)})
   return ()=>{live=false;dialog.close()}
@@ -71,7 +73,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
  function apply(){
   run('save',async()=>{
    const preferences={...p}
-   for(const key of ['projectPath','exportPath','libraryPath','blenderPath','handoffPath'])preferences[key]=p[key].trim()
+   for(const key of ['projectPath','exportPath','libraryPath','blenderPath','handoffPath','trackingPath'])preferences[key]=p[key].trim()
    changed(await api('settings','POST',{revision:data.revision,preferences,refreshLibrary:!!scan}))
   })
  }
@@ -177,6 +179,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
    case 'assets':{
     const report=scan||(data.preferences.libraryPath===p.libraryPath?data.library:null)
     return <>
+     <TrackingSettings {...{p,path,s,run,spin}}/>
      {path('libraryPath',s('Library folder','Carpeta de biblioteca'),paths.defaultLibrary)}
      <div className="probeRow"><button className="outline" onClick={()=>run('scan',async()=>{
       scanned(await api('settings/library','POST',{path:p.libraryPath.trim()}))
@@ -222,7 +225,8 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
       })}
      </div>
      {path('handoffPath',s('Studio handoff folder','Carpeta de entrega a Studio'),exportFolder+(exportFolder.includes('\\')?'\\':'/')+'Handoff')}
-     <small>{s('Each export saves one GLB and its .forma.json metadata in a new local folder.','Cada exportación guarda un GLB y sus metadatos .forma.json en una carpeta local nueva.')}</small>
+     <small>{s('Each export saves a main GLB, its .forma.json metadata and any extra files in a new local folder.','Cada exportación guarda un GLB principal, sus metadatos .forma.json y los archivos extra en una carpeta local nueva.')}</small>
+     <CleanupSettings {...{p,set,s}}/>
      <h3>{s('Object settings','Ajustes del objeto')} · {profileNames[id]}</h3>
      <div className="gameOptions">
       <label>{s('Scale multiplier','Factor de escala')}<input type="number" min="0.001" max="1000" step="any" value={profile.scale??''}

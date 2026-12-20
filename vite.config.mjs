@@ -4,7 +4,7 @@ import {defineConfig,normalizePath} from 'vite'
 import {checkModels} from './tools/tracking_models.mjs'
 
 const tracking=checkModels(resolve(import.meta.dirname,'src'))
-const workerEntry=normalizePath(resolve(import.meta.dirname,'src/trackingWorker.js'))
+const trackingAssets=normalizePath(resolve(import.meta.dirname,'src/trackingAssets.js'))
 
 // The local studio supplies these measurements. In an import-only build
 // the server disables template controls, so these modules need no data.
@@ -15,16 +15,16 @@ const optional = new Set([
 
 export default defineConfig({
   plugins: [{
-    name: 'optional-video-capture',
+    name: 'optional-tracking-models',
     enforce: 'pre',
     buildStart(){
       if(!tracking.enabled){
         const files=[...tracking.missing,...tracking.invalid].join(', ')
-        this.info('Video capture disabled. Missing or invalid local tracking models: '+files)
+        this.info('No bundled tracking models. Choose a folder in Settings → Assets. Missing or invalid: '+files)
       }
     },
     load(id){
-      if(!tracking.enabled&&normalizePath(id)===workerEntry)return 'export const createTrackingWorker = null'
+      if(!tracking.enabled&&normalizePath(id)===trackingAssets)return 'export default null'
     },
   },{
     name: 'mediapipe-notices',

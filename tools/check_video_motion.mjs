@@ -14,19 +14,25 @@ import {character} from '../src/model.js'
 import {sceneProject,addInstance} from '../src/sceneModel.js'
 import {objectProject} from '../src/objectModel.js'
 import {modelDigests} from './tracking_models.mjs'
+import {requireTrackingFolder} from '../server/tracking.mjs'
+import {localVolume} from '../server/studio.mjs'
 
 globalThis.FileReader??=class {
  async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}
 }
 const examples=resolve(import.meta.dirname,'../examples')
+const videos=process.env.FORMA_TEST_VIDEO_DIR||examples
+if(!localVolume(videos))throw Error('Set FORMA_TEST_VIDEO_DIR to an absolute local folder.')
 const clips=['Arm-raise.mp4','Expressions-and-fingers.mp4','Speech-and-expressions.mp4']
-const installed=await readdir(examples)
+const installed=await readdir(videos)
 const missing=clips.filter(clip=>!installed.includes(clip))
-if(missing.length)throw Error('Optional video fixtures missing from examples/ ('+missing.join(', ')+'). See docs/native-tests.md.')
+if(missing.length)throw Error('Optional video fixtures missing ('+missing.join(', ')+'). Set FORMA_TEST_VIDEO_DIR or see docs/native-tests.md.')
 const assets=await readdir(resolve(import.meta.dirname,'../dist/assets')).catch(()=>[])
-if(!Object.keys(modelDigests).every(name=>
+const trackingPath=process.env.FORMA_TEST_TRACKING_DIR
+if(trackingPath)requireTrackingFolder(trackingPath)
+else if(!Object.keys(modelDigests).every(name=>
  assets.some(file=>file.startsWith(name.slice(0,-5)+'-')&&file.endsWith('.task'))))
- throw Error('Build with the three local tracking models before running this optional test. See docs/native-tests.md.')
+ throw Error('Set FORMA_TEST_TRACKING_DIR or build with all three local tracking models. See docs/native-tests.md.')
 
 // Programmatic range fills can snap back to the previous React value.
 // Drag the native Chromium thumb and verify the editor's displayed time.
@@ -92,11 +98,24 @@ try{
  const saved=()=>page.getByText('Saved locally',{exact:true}).first().waitFor()
  const items=async()=>JSON.parse(await readFile(file,'utf8')).projects.find(p=>p.id===scene.id).instances
  await page.goto(app.access.launchUrl())
+ if(trackingPath){
+  await button('Settings').click()
+  await page.locator('.settingsNav').getByRole('button',{name:'Assets',exact:true}).click()
+  await page.getByLabel('Tracking model folder',{exact:true}).fill(trackingPath)
+  await button('Check tracking models').click()
+  await page.getByText('All three verified',{exact:false}).waitFor()
+  await button('Save changes').click()
+  await page.locator('.settingsSheet').waitFor({state:'hidden'})
+  assert.equal(JSON.parse(await readFile(join(base,'settings.json'),'utf8')).preferences.trackingPath,trackingPath)
+  assert.deepEqual(uploads.splice(0),['/api/settings/tracking','/api/settings'])
+  await page.reload()
+  console.log('Verified loading an external local model folder from Settings.')
+ }
  for(const [label,end,clip] of [['Video to animation','2.5',clips[0]],['Replace animation','4',clips[1]]]){
   const closeup=label==='Replace animation'
   if(closeup)await button('Duplicate').click()
   await button(label).click()
-  await page.locator('dialog input[type=file]').setInputFiles(join(examples,clip))
+  await page.locator('dialog input[type=file]').setInputFiles(join(videos,clip))
   if(closeup)await page.getByRole('checkbox',{name:'Body movement'}).uncheck()
   await page.getByLabel('End (s)',{exact:true}).fill(end)
   await button('Generate animation').click()
@@ -168,7 +187,7 @@ try{
  assert.deepEqual(restored[2].project,second.motion.original)
  assert.deepEqual(restored[1],first)
  await button('Video to animation').click()
- await page.locator('dialog input[type=file]').setInputFiles(join(examples,clips[2]))
+ await page.locator('dialog input[type=file]').setInputFiles(join(videos,clips[2]))
  for(const name of ['Body movement','Finger tracking'])await page.getByRole('checkbox',{name}).uncheck()
  await page.getByLabel('Start (s)',{exact:true}).fill('0.25')
  await page.getByLabel('End (s)',{exact:true}).fill('4.75')

@@ -13,13 +13,15 @@ import {clearMotion,generateMotion,motionTarget} from './sceneMotion.js'
 import {takeAudio} from './takeAudio.js'
 import {asset} from './storage.js'
 import VideoMotion from './VideoMotion.jsx'
-import {createTrackingWorker} from './trackingWorker.js'
+import {folderModels} from './trackingWorker.js'
+import bundledModels from './trackingAssets.js'
 import RenderTools from './RenderTools.jsx'
 import './sceneWorkspace.css'
 
 const SceneCanvas=lazy(()=>import('./SceneCanvas.jsx'))
 const dragType='application/x-forma-project'
 const useText=()=>translator(usePreferences().language)
+const useTrackingModels=()=>usePreferences().trackingPath?folderModels:bundledModels
 const tools=[['translate',Move3D,'Move'],['rotate',Rotate3D,'Rotate'],['scale',Scaling,'Scale'],['orbit',Orbit,'Orbit']]
 
 export function PlaceDialog({p,projects,open,create,place}){
@@ -157,9 +159,10 @@ function hasFaceCamera(take){
 }
 function MotionTools({item,begin,clear}){
  const t=useText(),target=motionTarget(item.motion?.original??item.project)
+ const models=useTrackingModels()
  if(!target)return null
  const take=item.motion,file=item.project.files[0]
- const issue=createTrackingWorker?target.error:'Video capture requires three local tracking models. See the README for setup.'
+ const issue=models?target.error:'Choose a tracking model folder in Settings → Assets to capture video.'
  return <div className="sceneMotion">
   <button className="outline full" disabled={!!issue||!item.enabled} onClick={begin}>
    <Film/>{t(take?'Replace animation':'Video to animation')}
@@ -287,6 +290,7 @@ function SceneInspector({p,update,open,select,controls,projects,choose,disabled,
 
 export default function SceneWorkspace({p,projects,assets,update,choose,drawer,open,notify,loading,renderRequest,importAsset}){
  const t=useText()
+ const models=useTrackingModels()
  const [tool,setTool]=useState('translate'),[grid,setGrid]=useState(true),[wire,setWire]=useState(false)
  const [playing,play]=useState(false),[ready,setReady]=useState(false),[problem,report]=useState('')
  const [cursor,setCursor]=useState(0),[actor,capture]=useState(null)
@@ -340,7 +344,7 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
   update(updateInstance(p,item.id,clearMotion(item)))
  }
  async function applyMotion(options){
-  const patch=await generateMotion(actor,options,()=>controls.current?.getModels(actor.id))
+  const patch=await generateMotion(actor,{...options,models},()=>controls.current?.getModels(actor.id))
   options.signal.throwIfAborted()
   if(patch.motion.sync?.audio){
    const {file,start,end}=options

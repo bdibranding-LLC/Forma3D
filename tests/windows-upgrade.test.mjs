@@ -49,6 +49,16 @@ test('installer inventory cleans exact old chunks only after a verified replacem
  assert.deepEqual(install(next,'b123456'),{removed:0,kept:0})
 })
 
+test('only the MediaPipe WASM runtime is eligible for installation and later removal',t=>{
+ const {root,install}=fixture(t)
+ const wasm='dist/assets/vision_wasm_module_internal-UfujEv7M.wasm'
+ install({...old,[wasm]:'verified runtime'},'a123456')
+ for(const name of ['unknown-12345678.wasm','pose_landmarker_lite-12345678.task'])
+  assert.throws(()=>checkInstall(root,manifest({...next,['dist/assets/'+name]:'other'})),/Unexpected bundle name/)
+ assert.deepEqual(install(next,'b123456'),{removed:3,kept:0})
+ assert(!existsSync(join(root,wasm)))
+})
+
 test('both pre-inventory installers recognize exact shipped files but preserve edited and unknown files',t=>{
  for(const build of ['59b4908','e5c61c5']){
   const {root,write,install,read}=fixture(t)
