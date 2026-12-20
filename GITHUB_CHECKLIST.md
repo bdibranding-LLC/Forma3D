@@ -8,14 +8,14 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 
 - [x] Confirm the owner, repository name and private visibility. Account access and name availability remain unverified until GitHub setup.
 - [x] Standardize author and committer addresses on `main` to `brandon@bdibranding.com`. Restored a local backup and verified identical file trees for all five original commits. New commits use the same address. Use this branch for publication. Older local bundles retain the original identities.
-- [ ] With permission to contact the npm registry, run `npm audit` from a disposable clean clone and review the results. The current lockfile has only been checked offline. The earlier advisory result predates the new dependencies.
+- [x] Ran the authorized online `npm audit --package-lock-only --ignore-scripts` against the public npm registry from an isolated checkout on 20 December 2026. The report listed 69 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `e60a3b0696f99b97`. Repeat if dependencies change.
 - [ ] Repeat the checks below on the exact commit selected for publication. Recheck the staged diff, all commits on `main` and the final source archive for private paths and credentials.
 - [ ] Give explicit approval for the first push once the local checks below are green.
 
 ### Recommended before wider distribution
 
-- [ ] Add authentication to the local editor API and test it with the browser and MCP bridge. The optional HTTP MCP endpoint already checks its own bearer token.
-- [ ] On upgrades, remove obsolete application bundles left by earlier installers. Test preservation of edited files, projects and custom storage.
+- [x] Added single-use launch links, authenticated editor requests and separate bridge credentials. Checked editor and MCP permissions, including read-only and blocked modes, short-lived GLB links and restart behavior.
+- [x] Added verified Windows update cleanup for obsolete bundles, including the two earlier Forma3D installers. Tests cover edited and unknown files, projects, exports, custom storage, links and interrupted updates.
 - [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, room groups and door pivot.
 
 ## Completed locally
@@ -73,7 +73,7 @@ Record the tested commit ID and results locally. The original studio build copie
 
    For offline verification with a populated local npm cache, substitute `npm ci --offline --no-audit --no-fund`. Use an unused loopback port to keep the test separate from the studio server.
 
-2. Check [health](http://127.0.0.1:48731/api/health) and [open the editor](http://127.0.0.1:48731/). Verify local-only mode, four unavailable studio packages, [Scout import](README.md#try-the-included-character), edit, save, restart and recovery.
+2. Confirm that an unauthenticated request to `/api/health` returns HTTP 401. Open the terminal's one-time link. Verify local-only mode, four unavailable studio packages, [Scout import](README.md#try-the-included-character), edit, save, restart and recovery.
 3. Try a local body, object, room and shared scene. Inspect a workflow ZIP. Save Scout as a Blender scene, reopen it and check a PNG preview.
 4. Run the [synthetic Blender checks](docs/native-tests.md#check-blender-import-and-export). Run the [optional motion test](docs/native-tests.md#check-video-to-animation) separately in a local model-enabled build. Keep the private fixtures out of the clean clone.
 5. Confirm `git status --short` is empty after all checks. Keep the test projects and exports local.

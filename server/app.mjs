@@ -15,6 +15,7 @@ import {validLighting,renderSizes} from '../src/renderSettings.js'
 import {randomUUID} from 'node:crypto'
 import {writeFile,readFile,mkdir,stat,lstat,unlink} from 'node:fs/promises'
 import {createPreferences} from './preferences.mjs'
+import {bridgeRoute,editorAccess} from './editorAccess.mjs'
 import {storagePaths} from './runtime.mjs'
 import {saveHandoff} from './gameHandoff.mjs'
 import {chooseLocalPath} from './picker.mjs'
@@ -282,21 +283,35 @@ export function createApp(base,generationOptions){
  const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
  let queue=Promise.resolve()
- return http.createServer(async(req,res)=>{
+ const server=http.createServer(async(req,res)=>{
   try{
    const host=req.headers.host
    demand(['127.0.0.1:'+req.socket.localPort,'localhost:'+req.socket.localPort].includes(host),'Local access only.',403)
    if(req.method==='POST'||req.headers.origin)demand(req.headers.origin==='http://'+host,'Use the local Forma window.',403)
    const url=new URL(req.url,'http://'+host)
    const path=decodeURIComponent(url.pathname)
+   res.setHeader('Referrer-Policy','no-referrer')
    res.setHeader('X-Content-Type-Options','nosniff')
    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
    const {preferences,scope,data,exports,library,workspace,blocked}=settings.active
    const installed=library.assets,assets=join(data,'assets')
-   const bridge=req.headers['x-forma-client']==='mcp'
-   if(bridge)demand(!blocked&&preferences.integrations!=='off'&&!path.startsWith('/api/settings')&&
-     (req.method==='GET'||preferences.integrations==='enabled'),'App access is restricted in Forma Settings.',403)
+   if(path==='/api/session'){
+    demand(req.method==='POST'&&!url.search,'Use a private Forma3D launch link.',401)
+    const session=server.access.session(req,res)
+    demand(session,'Your link expired. Press Enter in the Forma3D terminal for a new link.',401)
+    return send(res,session)
+   }
+   const role=server.access.role(req,path,url,scope)
+   // Only the application shell is public. All library files, exports,
+   // projects, settings and health information require a running session.
+   const shell=['GET','HEAD'].includes(req.method)&&
+    (path==='/'||path==='/index.html'||/^\/assets\/[\w.-]+\.(js|css|woff2|svg)$/.test(path))
+   demand(role||shell,'Open Forma3D with a new link from the running terminal.',401)
+   const bridge=role==='bridge'
+   demand(!req.headers['x-forma-client']||bridge&&req.headers['x-forma-client']==='mcp','Invalid client credentials.',403)
+   if(bridge||role==='model')demand(!blocked&&preferences.integrations!=='off'&&
+     (role==='model'||bridgeRoute(req.method,path,preferences.integrations)),'App access is restricted in Forma Settings.',403)
    if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:!!blenderExecutable(preferences.blenderPath),
     assets:installed,scope,...(bridge?{integrations:preferences.integrations}:{preferences,jobSession:settings.active.jobSession}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true})
    if(path==='/api/settings'&&req.method==='GET')return send(res,await settings.describe())
@@ -417,4 +432,6 @@ export function createApp(base,generationOptions){
    send(res,{error:status===500?'Could not read or save local data. '+e.message:e.message},status)
   }
  })
+ server.access=editorAccess(server)
+ return server
 }

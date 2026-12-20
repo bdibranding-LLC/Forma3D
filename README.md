@@ -12,7 +12,11 @@ npm run build
 npm start
 ```
 
-Open [the editor](http://127.0.0.1:47831/). Leave the terminal open until you finish. After building once, you can also double-click **Launch Forma3D.cmd** on Windows. The launcher needs `dist/index.html`. Both launchers and the server use `FORMA_PORT` when set. For example, run `$env:FORMA_PORT = '8405'` in PowerShell before starting Forma3D in the same window. Use the same port for the optional MCP server.
+Open the **private one-time link** printed by `npm start`. It works once within two minutes. Keep the terminal open while editing. After building once, you can also double-click **Launch Forma3D.cmd** on Windows to open a signed-in tab automatically.
+
+Press **Enter** in the running terminal for another link. A reload in the same tab keeps the session. After a server restart, use the new link. If the old tab has pending edits, paste the fresh link into that tab and retry saving. Keep launch links and screenshots of the terminal private.
+
+The default port is 47831. To change it, run `$env:FORMA_PORT = '8405'` in PowerShell before starting Forma3D in the same window. Use the same port for the optional MCP server. The Windows launcher needs `dist/index.html`.
 
 The server listens on this computer only. The editor uses WebGL. Blender 5.2 is needed for Blender scenes and still renders. Forma3D detects machine-wide Windows installations across local drives. For portable copies, set `$env:FORMA_BLENDER` to the full path of `blender.exe` before starting the server.
 

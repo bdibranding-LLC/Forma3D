@@ -2,6 +2,10 @@
 
 Start **Launch Forma3D.cmd** or `npm start` and keep Forma3D running. The MCP server uses the same saved workspace and Blender queue as the editor. It needs Node.js 24 and the npm dependencies. On a fresh source checkout, run `npm ci` and `npm run build` first.
 
+Run the bridge under the same OS account as the editor. Each server start creates a separate bridge credential for its port. The bridge reads it automatically from `%LOCALAPPDATA%\Temp\Forma3D Sessions` on Windows or `~/.forma3d-sessions` on other systems. Normal server shutdown removes the file. A restart replaces a stale credential. Keep these files private. Other programs running as your account may also read them. Choose **Settings → Privacy → Local app access → Blocked** to turn off bridge access.
+
+The browser launch link, the bridge credential and the HTTP MCP client token have different permissions. Never put the browser link or the session file contents in a client configuration. A client header alone cannot authorize a request. Editor settings, recovery history, uploads, game handoffs and provider operations require an editor session.
+
 ## Connect by command (stdio)
 
 From the Forma3D folder, print the client configuration for this computer.
@@ -52,7 +56,7 @@ HTTP listens only on this computer and rejects foreign browser origins. Cloud-on
 
 Character lists, library lists and hair searches accept `offset` and `limit` (default 20, maximum 50). Library pagination applies independently to assets and scenes. Use `totalAssets` and `totalScenes` to check for more results. The tools omit original reference images, private notes and version snapshots. A connected app can still see names, settings, tags, requested previews and export paths. Check how it handles that data before connecting.
 
-After a generated model has been added and saved in the editor, call `forma_get_character` with `{"projectId":"…","includeGeneratedModels":true}`. Each entry in `generatedModels` gives the source (`local`, `meshy` or `tripo`), kind, name and a `url` for the visible GLB. Fetch that URL on the Forma3D computer while the server is running. Request a fresh link if you switch project folders. Read-only clients can retrieve these models. MCP has no tools for provider keys, image uploads or paid generation.
+After a generated model has been added and saved in the editor, call `forma_get_character` with `{"projectId":"…","includeGeneratedModels":true}`. Each entry in `generatedModels` gives the source (`local`, `meshy` or `tripo`), kind, name and a `url` for the visible GLB. Each private link permits a GET for that one file for up to five minutes on the same computer. Request another link after switching workspaces or restarting the server. Read-only clients can retrieve eligible generated models. Private template characters and their rig derivatives are excluded.
 
 ## Assemble a scene
 

@@ -55,7 +55,7 @@ async function fixture(t,installed=true){
  await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
  t.after(async()=>{await new Promise(resolve=>app.close(resolve));await rm(folder,{recursive:true,force:true})})
  const origin='http://127.0.0.1:'+app.address().port
- const headers={origin},mcp={origin,'X-Forma-Client':'mcp'}
+ const headers={origin,...app.access.editorHeaders()},mcp={origin,...app.access.bridgeHeaders()}
  const request=(path,body,bridge=false)=>fetch(origin+'/api/'+path,{headers:bridge?mcp:headers,
   method:body?'POST':'GET',body:Buffer.isBuffer(body)?body:JSON.stringify(body)})
  const upload=async(type,bytes)=>{

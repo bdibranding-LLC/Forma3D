@@ -41,7 +41,7 @@ test('a source checkout starts without private data and reports only installed f
   const server=createApp()
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   try{
-   const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/health')
+   const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/health',{headers:server.access.editorHeaders()})
    assert.equal(response.status,200)
    return (await response.json()).assets
   }finally{server.close()}

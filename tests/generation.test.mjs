@@ -48,7 +48,8 @@ async function fixture(t){
  }
  t.after(async()=>{await close();await rm(base,{recursive:true,force:true})})
  const request=(path,data,headers={})=>localFetch(origin+'/api/'+path,{
-  method:data?'POST':'GET',headers:{origin,'Content-Type':'application/json',...(scope?{'X-Forma-Scope':scope}:{}),...headers},
+  method:data?'POST':'GET',headers:{origin,'Content-Type':'application/json',...app.access.editorHeaders(),
+   ...(scope?{'X-Forma-Scope':scope}:{}),...headers},
   body:typeof data==='string'?data:JSON.stringify(data)
  })
  async function restart(){
@@ -74,15 +75,15 @@ async function fixture(t){
   return JSON.parse(text)
  }
  const save=provider=>post('save',{provider,key:'test-secret-'+provider})
- return {base,calls,replies,restart,request,post,save,localOnly}
+ return {base,calls,replies,restart,request,post,save,localOnly,bridgeHeaders:()=>app.access.bridgeHeaders()}
 }
 
 test('generation requires editor access, online mode, a key, valid input and explicit confirmation',async t=>{
- const {request,post,save,calls,localOnly}=await fixture(t)
+ const {request,post,save,calls,localOnly,bridgeHeaders}=await fixture(t)
  const job=input('meshy')
  for(const action of ['providers','save','check','remove','start','poll','recent']){
   assert.ok(!(await request('generation/'+action)).ok)
-  await post(action,job,403,{'X-Forma-Client':'mcp'})
+  await post(action,job,403,bridgeHeaders())
  }
  await post('providers',{},403,{origin:'https://outside.example'})
  await post('providers',{},403,{'X-Forma-Scope':''})

@@ -4,6 +4,7 @@ import {ArrowUpRight,Box,CheckCircle2,ChevronDown,Circle, CircleDot,CloudCheck,D
 import {character,steps,chapter,reviewed,isPhoto,isVideo,initialView,setPart,missingAsset} from './model'
 import mark from './mark.svg?no-inline'
 import {useWorkspace,upload} from './storage'
+import {openEditor} from './editorSession.js'
 import Viewport from './Viewport'
 import Inspector from './Inspector'
 import Wardrobe from './Wardrobe.jsx'
@@ -98,6 +99,15 @@ function App(){
  const [epoch,resetEditor]=useState(0)
  const [modal,open]=useState(null),[mode,modeTo]=useState(null),[message,notify]=useState(''),[loading,busy]=useState(false)
  const [jobs,setJobs]=useState({}),[moves,setMoves]=useState([])
+ useEffect(()=>{
+  function reconnect(){
+   if(!location.hash.startsWith('#open='))return
+   const fail=()=>notify(t('Open a fresh link from the Forma3D terminal.'))
+   openEditor().then(ok=>ok?notify(t('Editor connected.')):fail(),fail)
+  }
+  window.addEventListener('hashchange',reconnect)
+  return ()=>window.removeEventListener('hashchange',reconnect)
+ },[preferences.language])
  const [hideBeard,setHideBeard]=useState(false)
  const [wardrobe,setWardrobe]=useState(false)
  useEffect(()=>setHideBeard(false),[db?.current,db?.projects.find(c=>c.id===db.current)?.stage])
@@ -264,4 +274,23 @@ function App(){
   {conflict&&<Conflict resolve={async action=>{const chosen=await resolveConflict(action);if(!chosen)return;showRestored(chosen);notify(action==='copy'?t('Local edits opened in a new project.'):t('Loaded the latest workspace.'))}}/>}
  </div></Preferences.Provider>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+const view=createRoot(document.getElementById('root'))
+async function start(){
+ try{
+  if(await openEditor()){
+   window.removeEventListener('hashchange',start)
+   view.render(<App/>)
+   return
+  }
+ }catch{
+  view.render(<div className="boot"><h1>Forma3D</h1><p>Check that Forma3D is running and this tab allows local storage.</p>
+   <button className="primary" onClick={()=>location.reload()}>Retry</button></div>)
+  return
+ }
+ view.render(<div className="boot"><h1>Forma3D</h1><p>Open the private link from the Forma3D terminal.</p>
+  <p>Press Enter in that terminal for a fresh link. Each link works once for two minutes.</p></div>)
+}
+// Reusing a tab at the same address changes only the fragment. Once mounted,
+// the editor refreshes its session in place to preserve pending edits.
+window.addEventListener('hashchange',start)
+start()

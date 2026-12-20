@@ -108,6 +108,10 @@ for(const [dir,paths] of grouped){
 const uninstall=Object.keys(manifest).map(path=>'Delete "$INSTDIR\\'+ns(path)+'"')
 for(const dir of [...dirs].sort((a,b)=>b.length-a.length))uninstall.push('RMDir "$INSTDIR\\'+ns(dir)+'"')
 writeFileSync(join(kit,'payload.sha256.json'),JSON.stringify(manifest,null,2))
+for(const module of ['windows_upgrade.mjs','windows_legacy_assets.mjs']){
+ assert(tracked.has('tools/'+module))
+ copyFileSync(join('tools',module),join(kit,module))
+}
 writeFileSync(join(kit,'install.nsh'),commands.join('\r\n')+'\r\n')
 writeFileSync(join(kit,'uninstall.nsh'),uninstall.join('\r\n')+'\r\n')
 template('tools/installer.nsi','Forma3D.nsi')

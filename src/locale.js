@@ -72,6 +72,8 @@ const spanish={
  'Window':'Ventana',
  'Doorway':'Hueco de puerta',
  'Hinged door':'Puerta abatible',
+ 'Open a fresh link from the Forma3D terminal.':'Abre un enlace nuevo desde la terminal de Forma3D.',
+ 'Editor connected.':'Editor conectado.',
  'Opening angle':'Ángulo de apertura',
  'Rocks':'Rocas',
  'Colors':'Colores',

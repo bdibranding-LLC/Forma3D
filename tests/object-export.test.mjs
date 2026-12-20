@@ -49,7 +49,7 @@ test('health advertises object editing and the MCP build adapter passes edits to
  const app=createApp(dir)
  await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
  t.after(()=>new Promise(resolve=>app.close(resolve)))
- const health=await (await fetch('http://127.0.0.1:'+app.address().port+'/api/health')).json()
+ const health=await (await fetch('http://127.0.0.1:'+app.address().port+'/api/health',{headers:app.access.editorHeaders()})).json()
  assert.equal(health.objectEdits,true)
  const api=async(path,method,data)=>{
   if(path==='health')return health

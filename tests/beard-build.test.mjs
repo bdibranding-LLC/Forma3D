@@ -62,7 +62,7 @@ test('the build endpoint rejects malformed beard values before scheduling a Blen
  for(const beard of [null,'','Full','goatee ','invalid',false,0,['short'],{id:'short'}]){
   assert.throws(()=>checkBeard({source:'brandon',beard}),/beard/)
   // An invalid move prevents a real Blender job if the beard check regresses.
-  const result=await fetch(origin+'/api/build',{method:'POST',headers:{origin,'Content-Type':'application/json'},
+  const result=await fetch(origin+'/api/build',{method:'POST',headers:{origin,'Content-Type':'application/json',...app.access.editorHeaders()},
    body:JSON.stringify({source:'brandon',move:0,hair:0,parts:[],shirt:null,beard})})
   assert.equal(result.status,400)
   assert.match((await result.json()).error,/beard/)

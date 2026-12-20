@@ -3,8 +3,12 @@ Forma3D for Windows x64  |  bdibranding LLC  |  Build @BUILD@
 1. Close any running copy and back up your projects before updating.
    Verify the checksum and run Forma3D-Setup-@BUILD@-x64.exe from a local
    folder. This unsigned build includes its own Node runtime.
+   Setup checks the installed files before removing obsolete editor
+   bundles. Edited or unrecognized old bundles stay in place.
 2. Open Forma3D from your desktop or Start menu. Keep the console open.
-   The default address is http://127.0.0.1:47831/ on this PC only.
+   The shortcut opens a private link on this PC. To open another tab,
+   press Enter in the running console. Each link works once within two
+   minutes. Keep these links private. The default port is 47831.
    You can set FORMA_PORT before launching to choose another local port.
 3. New installs store projects, settings and exports in
    %LOCALAPPDATA%\Forma3D User Data. When updating an older install,

@@ -17,17 +17,19 @@ async function fixture(t,folder){
   if(!folder)await rm(dir,{recursive:true,force:true})
  })
  const origin='http://127.0.0.1:'+app.address().port
+ const headers=app.access.editorHeaders()
+ const read=path=>fetch(origin+'/api/'+path,{headers})
  const get=async(path='workspace')=>{
-  const response=await fetch(origin+'/api/'+path)
+  const response=await read(path)
   assert.equal(response.status,200)
   return response.json()
  }
- const save=body=>fetch(origin+'/api/workspace',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)})
- return {origin,get,save,dir,close}
+ const save=body=>fetch(origin+'/api/workspace',{method:'POST',headers:{...headers,origin,'Content-Type':'application/json'},body:JSON.stringify(body)})
+ return {read,get,save,dir,close}
 }
 
 test('legacy workspaces migrate without changing bytes until an accepted edit',async t=>{
- const {get,save,dir,origin}=await fixture(t)
+ const {get,save,dir,read}=await fixture(t)
  const file=join(dir,'workspace.json')
  const raw=JSON.stringify({...db,hairTags:{x:['Curly']}},null,2)
  await writeFile(file,raw)
@@ -53,7 +55,7 @@ test('legacy workspaces migrate without changing bytes until an accepted edit',a
  assert.deepEqual(await get('recovery/'+item.id),legacy)
  assert.deepEqual((await get()).versions,versions)
  for(const name of ['bad-key',item.id+'.json','..%2Fworkspace','%2E%2E%5Cworkspace','0'+item.id]){
-  assert.equal((await fetch(origin+'/api/recovery/'+name)).status,404)
+  assert.equal((await read('recovery/'+name)).status,404)
  }
 })
 

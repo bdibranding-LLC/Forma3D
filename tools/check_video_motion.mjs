@@ -85,13 +85,13 @@ try{
  await page.route('**/*',route=>{
   const request=route.request(),url=new URL(request.url())
   if(url.origin!==origin){external.push(url.origin);return route.abort()}
-  if(request.method()==='POST'&&url.pathname!=='/api/workspace')uploads.push(url.pathname)
+  if(request.method()==='POST'&&!['/api/workspace','/api/session'].includes(url.pathname))uploads.push(url.pathname)
   return route.continue()
  })
  const button=name=>page.getByRole('button',{name,exact:true})
  const saved=()=>page.getByText('Saved locally',{exact:true}).first().waitFor()
  const items=async()=>JSON.parse(await readFile(file,'utf8')).projects.find(p=>p.id===scene.id).instances
- await page.goto(origin)
+ await page.goto(app.access.launchUrl())
  for(const [label,end,clip] of [['Video to animation','2.5',clips[0]],['Replace animation','4',clips[1]]]){
   const closeup=label==='Replace animation'
   if(closeup)await button('Duplicate').click()

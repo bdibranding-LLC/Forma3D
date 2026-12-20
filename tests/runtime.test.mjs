@@ -175,14 +175,19 @@ test('the source and installed launchers verify the configured loopback address'
  writeFileSync(join(root,'server/app.mjs'),`
   import {createServer} from 'node:http'
   export function createApp(){
-   return createServer((req,res)=>{
+   const app=createServer((req,res)=>{
     if(req.socket.localAddress!=='127.0.0.1'||String(req.socket.localPort)!==process.env.FORMA_PORT){
      res.writeHead(400);res.end();return
+    }
+    if(req.url==='/api/health'&&req.headers.authorization!=='Bearer fixture'){
+     res.writeHead(401);res.end();return
     }
     res.end(req.url==='/api/health'
      ?JSON.stringify({ok:true,app:'Forma',sceneMode:true,preferences:{localOnly:true},assets:{}})
      :'<div id="root"></div>')
    })
+   app.access={editorHeaders:()=>({authorization:'Bearer fixture'})}
+   return app
   }
  `)
  const socket=createServer().listen(0,'127.0.0.1')

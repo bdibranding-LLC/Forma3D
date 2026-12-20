@@ -11,12 +11,14 @@ import {createSaveQueue,copyConflict} from './saveQueue.js'
 import {preferenceDefaults} from './preferenceDefaults.js'
 
 import {activeScope,assetURL,bindWorkspace} from './workspaceSession.js'
+import {editorHeaders} from './editorSession.js'
 
 export async function api(path,method='GET',data){
  const binary=data instanceof Blob
- const headers=binary?{}:{'Content-Type':'application/json'}
+ const headers=editorHeaders()
+ if(!binary)headers['Content-Type']='application/json'
  if(activeScope)headers['X-Forma-Scope']=activeScope
- const res=await fetch('/api/'+path,{method,headers,body:binary?data:JSON.stringify(data)})
+ const res=await fetch('/api/'+path,{method,headers,redirect:'error',mode:'same-origin',body:binary?data:JSON.stringify(data)})
  const value=await res.json().catch(()=>undefined)
  if(!res.ok||value===undefined)throw Object.assign(Error(value?.error||'Forma3D could not read the server response.'),{status:res.status})
  return value

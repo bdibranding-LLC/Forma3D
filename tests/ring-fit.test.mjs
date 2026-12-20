@@ -18,7 +18,7 @@ test('server reports ring export support',async t=>{
  const app=createApp()
  await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
  t.after(()=>app.close())
- const res=await fetch('http://127.0.0.1:'+app.address().port+'/api/health')
+ const res=await fetch('http://127.0.0.1:'+app.address().port+'/api/health',{headers:app.access.editorHeaders()})
  assert.equal((await res.json()).rings,1)
 })
 test('[library] ten distinct finger frames face outward and stay centered in all editor poses',async()=>{

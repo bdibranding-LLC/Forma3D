@@ -25,7 +25,8 @@ async function setup(t){
  await start()
  t.after(async()=>{await new Promise(r=>server.close(r));await rm(root,{recursive:true,force:true})})
  async function request(path,body,headers={}){
-  return fetch(origin+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{origin,...headers},body:Buffer.isBuffer(body)?body:JSON.stringify(body)})
+  return fetch(origin+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{origin,...server.access.editorHeaders(),...headers},
+   body:Buffer.isBuffer(body)?body:JSON.stringify(body)})
  }
  async function api(path,body){
   const res=await request(path,body),result=await res.json()
@@ -36,7 +37,7 @@ async function setup(t){
   const {preferences,revision}=await api('settings')
   return api('settings',{preferences:{...preferences,...p},revision})
  }
- return {data,out,root,request,api,settings,configure,start}
+ return {data,out,root,request,api,settings,configure,start,bridgeHeaders:()=>server.access.bridgeHeaders()}
 }
 
 test('game profiles persist separately with older settings, validated local folders and editable export defaults',async t=>{
@@ -81,7 +82,7 @@ test('only an acknowledged workspace revision can label a game export',async()=>
 })
 
 test('handoffs stay local, reject stale windows and write a matching GLB and metadata pair without private data',async t=>{
- const {request,api,configure,out,start,root}=await setup(t)
+ const {request,api,configure,out,start,root,bridgeHeaders}=await setup(t)
  const {revision:settings}=await configure({handoffPath:out,gameProfile:'aio'})
  const {scope}=await api('health')
  const id=randomUUID(),revision=randomUUID()
@@ -91,7 +92,7 @@ test('handoffs stay local, reject stale windows and write a matching GLB and met
  const headers={'X-Forma-Scope':scope}
  const route='handoff?'+new URLSearchParams({project:id,revision,settings})
  for(const [path,body,h,status] of [
-  [route,glb,{},403],[route,glb,{...headers,'X-Forma-Client':'mcp'},403],
+  [route,glb,{},403],[route,glb,{...headers,...bridgeHeaders()},403],
   [route,glb,{'X-Forma-Scope':'stale'},409],[route,Buffer.from('junk'),headers,400],
   [route.replace(revision,randomUUID()),glb,headers,409],
   [route.replace(settings,randomUUID()),glb,headers,409]

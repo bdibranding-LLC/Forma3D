@@ -4,6 +4,7 @@ import {browseLibrary,hairValue,matchStyle} from '../src/hair.js'
 import {hairStyles,included} from '../src/model.js'
 import {loadWorkspace} from '../src/storage.js'
 import {queueBuild} from './mcp-build.mjs'
+import {bridgeToken,modelLink} from './bridgeSession.mjs'
 import {changes,createProject,createScene,describeProject,describeScene,getProject,listLibrary,name,placeAsset,
  placement,projectId,revision,summarize,updateProject} from './mcp-projects.mjs'
 
@@ -21,7 +22,8 @@ function result(data,image){
 // Only fixed paths and validated job UUIDs can reach the local server.
 async function connect(port,signal){
  const origin='http://127.0.0.1:'+port
- const headers={origin,'X-Forma-Client':'mcp','Content-Type':'application/json'}
+ const token=bridgeToken(port)
+ const headers={origin,authorization:'Bearer '+token,'Content-Type':'application/json'}
  async function request(path,method='GET',data){
   let response,value
   try{
@@ -30,7 +32,7 @@ async function connect(port,signal){
    value=await response.json()
   }catch{
    if(method==='POST')throw Error('Forma did not confirm the operation. Check the workspace or exports before retrying.')
-   throw Error('Cannot reach Forma at '+origin+'. Start Launch Forma.cmd or npm start and check FORMA_PORT.')
+   throw Error('Cannot reach Forma at '+origin+'. Start Launch Forma3D.cmd or npm start and check FORMA_PORT.')
   }
   if(response.status===409)throw Error(stale)
   if(response.status===500)throw Error('Forma could not read or save local data. Check the server and available disk space.')
@@ -42,11 +44,12 @@ async function connect(port,signal){
  if(health?.app!=='Forma'||!health.ok||!health.assets)throw Error('Start the current version of Forma on '+origin+'.')
  if(health.scope)headers['X-Forma-Scope']=health.scope
  function generatedModels(p){
-  return included(p).filter(f=>['local','meshy','tripo'].includes(f.generatedBy)&&
-   /^[0-9a-f-]{36}\.glb$/.test(f.key)).map(f=>({
-    provider:f.generatedBy,kind:f.kind,name:f.name,
-    url:origin+'/api/assets/'+f.key+'?scope='+encodeURIComponent(health.scope)
-   }))
+  if(p.source==='brandon')return []
+  return included(p).flatMap(f=>{
+   if(f.type!=='glb'||f.rigSource==='brandon'||!['local','meshy','tripo'].includes(f.generatedBy))return []
+   const link=modelLink(token,f.key,health.scope)
+   return link?[{provider:f.generatedBy,kind:f.kind,name:f.name,url:origin+link}]:[]
+  })
  }
  async function workspace(expected){
   const db=await loadWorkspace(api)??{version:1,projects:[],current:null,revision:null}
@@ -59,7 +62,7 @@ async function connect(port,signal){
   return browseLibrary(catalog.styles,db.hairTags)
  }
  async function preview(jobId){
-  const response=await fetch(origin+'/api/render/'+jobId+'.png',{headers:{origin,'X-Forma-Client':'mcp'},redirect:'error',signal})
+  const response=await fetch(origin+'/api/render/'+jobId+'.png',{headers,redirect:'error',signal})
   const size=Number(response.headers.get('content-length'))
   if(!response.ok||response.headers.get('content-type')!=='image/png'||!(size>0&&size<=4*1024*1024)){
    await response.body?.cancel()
@@ -105,7 +108,7 @@ export function createFormaMcp(port,allowWrites=false){
    return {revision:db.revision,currentProjectId:db.current,total:characters.length,
     characters:characters.slice(offset,offset+limit).map(summarize)}
   })
- tool('get_character','Read saved settings, stage, version count and revision. Request includeGeneratedModels for local GLB URLs of visible models already added in the editor.',
+ tool('get_character','Read saved settings, stage, version count and revision. Request includeGeneratedModels for private five-minute GLB links to eligible visible models.',
   {projectId,includeGeneratedModels:z.boolean().default(false)},
   async({workspace,generatedModels},{projectId,includeGeneratedModels})=>{
    const db=await workspace()

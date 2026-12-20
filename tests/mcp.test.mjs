@@ -1,14 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {once} from 'node:events'
+import {EventEmitter,once} from 'node:events'
 import {createServer} from 'node:http'
-import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
+import {randomBytes} from 'node:crypto'
+import {link,mkdtemp,readFile,realpath,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {Client} from '@modelcontextprotocol/client'
+import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
 import {createApp} from '../server/app.mjs'
+import {bridgeToken,modelLink,registerBridge,validModelLink} from '../server/bridgeSession.mjs'
+import {createMcpHttpServer} from '../server/mcp-http.mjs'
+import {createFormaMcp} from '../server/mcp-tools.mjs'
 import {attachGenerated} from '../src/generatedModel.js'
 import {character} from '../src/model.js'
 import {objectProject} from '../src/objectModel.js'
@@ -23,9 +27,19 @@ async function start(t,server){
 async function fixture(t){
  const dir=await mkdtemp(join(tmpdir(),'forma-mcp-'))
  t.after(()=>rm(dir,{recursive:true,force:true}))
- const port=await start(t,createApp(dir))
+ const app=createApp(dir),port=await start(t,app)
  const file=join(dir,'workspace.json')
- return {port,file,read:async()=>JSON.parse(await readFile(file,'utf8'))}
+ return {port,editor:app.access.editorHeaders(),file,read:async()=>JSON.parse(await readFile(file,'utf8'))}
+}
+const credential=()=>randomBytes(32).toString('base64url')
+function authenticatedMock(handler){
+ const token=credential()
+ const server=createServer((req,res)=>{
+  if(req.headers.authorization!=='Bearer '+token)return res.writeHead(401).end()
+  handler(req,res)
+ })
+ registerBridge(server,token)
+ return server
 }
 async function connect(t,port,write=false){
  const script=fileURLToPath(new URL('../server/mcp.mjs',import.meta.url))
@@ -71,22 +85,24 @@ test('stdio defaults to read-only and limits results to character metadata and s
 })
 
 test('generated GLB links require opt-in and return only the selected project’s visible local assets',async t=>{
- const {file,port}=await fixture(t)
+ const {file,port,editor}=await fixture(t)
  const origin='http://127.0.0.1:'+port
- const {scope}=await (await fetch(origin+'/api/health')).json()
+ const {scope}=await (await fetch(origin+'/api/health',{headers:editor})).json()
  const bytes=await readFile(new URL('../examples/Scout.glb',import.meta.url))
- const upload=await fetch(origin+'/api/assets/glb',{method:'POST',headers:{origin,'X-Forma-Scope':scope},body:bytes})
+ const upload=await fetch(origin+'/api/assets/glb',{method:'POST',headers:{origin,...editor,'X-Forma-Scope':scope},body:bytes})
  assert.equal(upload.status,201)
  const asset=await upload.json()
  const p=character('Selected'),other=character('Other')
  const unrelated={name:'private.glb',key:crypto.randomUUID()+'.glb',kind:'Body',type:'glb',enabled:true}
  other.files=[{...unrelated,generatedBy:'meshy'}]
  const {run}=await connect(t,port)
+ let url
  for(const provider of ['local','meshy','tripo']){
   const generated=attachGenerated(p,{provider,stage:provider==='local'?3:1,asset}).files[0]
   p.files=[{...generated,taskId:'private-task',apiKey:'private-key',url:'https://private.example/model.glb'},
    unrelated,{...unrelated,generatedBy:provider,enabled:false},{...unrelated,generatedBy:'other'},
-   {...unrelated,generatedBy:provider,kind:'Piercing'},{...unrelated,generatedBy:provider,key:'../private.glb'}]
+   {...unrelated,generatedBy:provider,kind:'Piercing'},{...unrelated,generatedBy:provider,key:'../private.glb'},
+   {...unrelated,generatedBy:provider,rigSource:'brandon'}]
   const raw=JSON.stringify({version:1,current:other.id,projects:[p,other]})
   await writeFile(file,raw)
   const projectId=p.id
@@ -94,7 +110,12 @@ test('generated GLB links require opt-in and return only the selected project’
   assert.ok(!('generatedModels' in summary))
   assert.doesNotMatch(JSON.stringify(summary),/private|\/api\/assets/)
   const detailed=await run('get_character',{projectId,includeGeneratedModels:true})
-  const url=origin+'/api/assets/'+asset.key+'?scope='+scope
+  url=detailed.generatedModels[0].url
+  assert.equal(new URL(url).origin,origin)
+  assert.equal(new URL(url).pathname,'/api/assets/'+asset.key)
+  assert.equal(new URL(url).searchParams.get('scope'),scope)
+  assert.ok(validModelLink(bridgeToken(port),asset.key,scope,new URL(url)))
+  assert(!url.includes(bridgeToken(port)))
   assert.deepEqual(detailed.generatedModels,[{provider,kind:generated.kind,name:generated.name,url}])
   assert.doesNotMatch(JSON.stringify(detailed),/private|taskId|apiKey/)
   const response=await fetch(detailed.generatedModels[0].url,{redirect:'error'})
@@ -102,7 +123,95 @@ test('generated GLB links require opt-in and return only the selected project’
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes)
   assert.equal(await readFile(file,'utf8'),raw)
  }
- assert.equal((await fetch(origin+'/api/assets/'+asset.key+'?scope=stale')).status,409)
+ assert.equal((await fetch(origin+'/api/assets/'+asset.key+'?scope=stale',{headers:editor})).status,409)
+ for(const invalid of [url.split('&expires=')[0],url.replace(asset.key,unrelated.key),url+'extra']){
+  assert.equal((await fetch(invalid)).status,401)
+ }
+ const {revision,preferences}=await (await fetch(origin+'/api/settings',{headers:editor})).json()
+ const update=await fetch(origin+'/api/settings',{method:'POST',headers:{origin,...editor},
+  body:JSON.stringify({revision,preferences:{...preferences,integrations:'off'}})})
+ assert.equal(update.status,200)
+ assert.equal((await fetch(url)).status,403)
+})
+
+test('model links expire after five minutes and bind the asset, workspace and editor session',t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.now()})
+ const key=crypto.randomUUID()+'.glb',token=credential(),scope='first'
+ const url=new URL(modelLink(token,key,scope),'http://127.0.0.1:47831')
+ assert(validModelLink(token,key,scope,url))
+ assert(!validModelLink(credential(),key,scope,url))
+ assert(!validModelLink(token,key,'second',url))
+ assert(!validModelLink(token,key,scope,new URL(url+'&scope=first')))
+ assert(!validModelLink(token,key,scope,new URL(url.href.replace('/api/assets/','/api/build/'))))
+ t.mock.timers.tick(300000)
+ assert(!validModelLink(token,key,scope,url))
+ assert(validModelLink(token,key,scope,new URL(modelLink(token,key,scope),url)))
+})
+
+test('a bridge session is scoped to its listening port and removed at shutdown',async()=>{
+ const server=createServer(),token=credential()
+ registerBridge(server,token)
+ server.listen(0,'127.0.0.1')
+ await once(server,'listening')
+ const port=server.address().port
+ try{assert.ok(bridgeToken(port)===token)}
+ finally{await new Promise(resolve=>server.close(resolve))}
+ assert.throws(()=>bridgeToken(port),/No local Forma3D session/)
+})
+
+test('a stale editor cannot erase a new session or replace an unsafe file',async t=>{
+ const home=await realpath(await mkdtemp(join(tmpdir(),'forma-session-')))
+ const windows=process.platform==='win32',name=windows?'LOCALAPPDATA':'HOME',before=process.env[name]
+ t.after(async()=>{
+  if(before===undefined)delete process.env[name]
+  else process.env[name]=before
+  await rm(home,{recursive:true,force:true})
+ })
+ process.env[name]=home
+ const port=47831
+ function listen(token){
+  const server=new EventEmitter()
+  server.address=()=>({address:'127.0.0.1',port})
+  registerBridge(server,token)
+  server.emit('listening')
+  return server
+ }
+ const first=listen(credential()),token=credential()
+ listen(token)
+ first.emit('close')
+ assert.ok(bridgeToken(port)===token)
+ const folder=windows?join(home,'Temp','Forma3D Sessions'):join(home,'.forma3d-sessions')
+ const file=join(folder,port+'.session')
+ let retained=token
+ try{await link(file,join(home,'linked'))}
+ catch(error){
+  // Sandboxed or non-NTFS temporary folders may disallow hard links.
+  if(!['EPERM','EACCES','ENOTSUP','ENOSYS'].includes(error.code))throw error
+  retained='unrecognized file'
+  await writeFile(file,retained)
+ }
+ assert.throws(()=>bridgeToken(port),/No local Forma3D session/)
+ const warning=t.mock.method(console,'error',()=>{})
+ listen(credential())
+ assert.equal(warning.mock.callCount(),1)
+ assert.ok(await readFile(file,'utf8')===retained)
+})
+
+test('an HTTP MCP client reaches the editor through an independent restricted credential',async t=>{
+ const {port,editor}=await fixture(t)
+ const token=credential()
+ const httpPort=await start(t,createMcpHttpServer(()=>createFormaMcp(port),token))
+ const url=new URL('http://127.0.0.1:'+httpPort+'/mcp')
+ for(const authorization of [editor.authorization,'Bearer '+bridgeToken(port)]){
+  assert.equal((await fetch(url,{method:'POST',headers:{authorization}})).status,401)
+ }
+ const client=new Client({name:'integration',version:'1.0.0'})
+ t.after(()=>client.close())
+ await client.connect(new StreamableHTTPClientTransport(url,{requestInit:{headers:{authorization:'Bearer '+token}}}))
+ const status=await client.callTool({name:'forma_status',arguments:{}})
+ assert.equal(status.structuredContent.app,'Forma')
+ assert.equal(status.structuredContent.allowWrites,false)
+ assert(!JSON.stringify(status).includes(bridgeToken(port)))
 })
 
 test('a writable stdio client creates, copies and edits with revision checks and pre-edit history',async t=>{
@@ -201,7 +310,7 @@ test('MCP library and direct scene placement both honor unavailable studio asset
  const model={...character('Custom'),hair:'0123456789abcdef',files:[{type:'obj',enabled:true}]}
  const db={revision:crypto.randomUUID(),version:1,current:scene.id,projects:[scene,studio,model]}
  let writes=0
- const port=await start(t,createServer((req,res)=>{
+ const port=await start(t,authenticatedMock((req,res)=>{
   const send=data=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(data))
   if(req.method==='POST'){writes++;return send({})}
   if(req.url==='/api/health')return send({ok:true,app:'Forma',sceneMode:true,assets:{template:false,hair:false}})
@@ -246,14 +355,14 @@ test('legacy saves retain the original look, untouched settings and one winner p
 
 test('tool discovery works with Forma offline and refuses to follow HTTP redirects',async t=>{
  const requests=[]
- const port=await start(t,createServer((req,res)=>{
+ const port=await start(t,authenticatedMock((req,res)=>{
   requests.push(req.url)
   res.writeHead(302,{Location:'/redirect'}).end()
  }))
  const {client,fail}=await connect(t,port)
  assert.ok((await client.listTools()).tools.length)
  assert.deepEqual(requests,[])
- await fail('list_characters',{},/Launch Forma.cmd/)
+ await fail('list_characters',{},/Launch Forma3D\.cmd/)
  assert.deepEqual(requests,['/api/health'])
 })
 
@@ -264,7 +373,7 @@ test('catalog search uses the project source and custom tags, and returns only r
  const style={root,id:2,label:'Wave 01',base:{family:'Waves',presentation:'Neutral',types:['Wavy'],tags:[]}}
  const preview=Buffer.from('89504e470d0a1a0a','hex')
  let status='running',reads=0
- const port=await start(t,createServer((req,res)=>{
+ const port=await start(t,authenticatedMock((req,res)=>{
   const send=data=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(data))
   if(req.url==='/api/health')return send({ok:true,app:'Forma',assets:{template:true,hair:true,moves:true}})
   if(req.url==='/api/workspace')return send(db)

@@ -55,12 +55,39 @@ FunctionEnd
 Section "Forma3D"
   SetShellVarContext current
   SetOverwrite on
+  ; Use only the new installer's temporary helpers. Never run the old Node
+  ; executable or scripts to inspect their own replacement.
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "payload\runtime\node.exe"
+  File "windows_upgrade.mjs"
+  File "windows_legacy_assets.mjs"
+  File "payload.sha256.json"
+  nsExec::ExecToStack '"$PLUGINSDIR\node.exe" "$PLUGINSDIR\windows_upgrade.mjs" --check @BUILD@ "$INSTDIR"'
+  Pop $0
+  Pop $1
+  StrCmp $0 "0" checked
+  MessageBox MB_ICONSTOP "Setup could not verify the installation folder.$\r$\n$1" /SD IDOK
+  Abort
+  checked:
   SetOutPath "$INSTDIR"
+  ; Permit a retry after an interrupted first install. On upgrades retain
+  ; the old inventory until the complete replacement has been verified.
+  IfFileExists "$INSTDIR\.forma3d-managed" extracting
   FileOpen $0 "$INSTDIR\.forma3d-managed" w
   FileWrite $0 "bdibranding LLC Forma3D Windows x64 @BUILD@"
   FileClose $0
+  extracting:
   !include "install.nsh"
   SetOutPath "$INSTDIR"
+  nsExec::ExecToStack '"$PLUGINSDIR\node.exe" "$PLUGINSDIR\windows_upgrade.mjs" --finish @BUILD@ "$INSTDIR"'
+  Pop $0
+  Pop $1
+  DetailPrint "$1"
+  StrCmp $0 "0" verified
+  MessageBox MB_ICONSTOP "Setup could not verify the installed files.$\r$\n$1" /SD IDOK
+  Abort
+  verified:
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   IfSilent done
   CreateDirectory "$SMPROGRAMS\Forma3D"

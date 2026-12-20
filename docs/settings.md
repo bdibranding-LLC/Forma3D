@@ -12,6 +12,8 @@ New Windows installations keep these folders under `%LOCALAPPDATA%\Forma3D User 
 
 **When updating**, back up your projects and close Forma3D first. Setup offers to move the old default folders together, including settings, keys, media and exports. Choose **No** to keep using the existing folders. Silent updates never move them. Custom folders stay where they are. Setup refuses to merge existing destinations or move folders containing links. If an absolute setting points inside the old location, review it before retrying setup.
 
+After verifying the new installation, Setup checks obsolete files in `dist/assets` against the previous installation's inventory. It removes only recognized bundles with matching checksums. Edited or unknown old bundles stay in place. If a changed bundle has the same filename as an incoming bundle, move your edited copy aside before retrying Setup. Store personal files outside the application folder.
+
 - **Project folder** defaults to `data/`. Choose an empty local folder or a workspace containing `workspace.json`. Switching reloads the editor and leaves existing files in place. Back up the entire folder, including media and revisions.
 - **Export folder** defaults to `exports/` and receives Blender scenes and PNGs. Your browser handles ZIP downloads.
 - **Clear cache** removes finished Blender job records from the active workspace immediately after confirmation. Projects, media, backups and exports stay on disk.
@@ -62,6 +64,8 @@ For a walk or take, `animation.resampled` is false. The handoff preserves the or
 The `.forma.json` file uses schema `forma3d/handoff/1`. It records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The 22-bone local skeleton is `forma-humanoid/1`. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
 
 ## Privacy
+
+The editor uses a private session for this server run. The Windows shortcut opens an authorized tab. With `npm start`, follow the link in the terminal. Each link is valid once for two minutes. Press **Enter** in the terminal to get another. The tab keeps its editor credential in session storage. Media requests use separate, path-limited cookies. The editor and the optional [MCP bridge](mcp.md) use different credentials.
 
 **Local-only mode** is on by default. It blocks external generation and API key checks and hides external service links. **Local app access** separately controls the optional [MCP bridge](mcp.md). Choose **Blocked** to disable access through the bridge.
 

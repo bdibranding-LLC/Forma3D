@@ -22,7 +22,10 @@ async function fixture(t){
  }
  await start()
  t.after(async()=>{await new Promise(resolve=>app.close(resolve));await rm(base,{recursive:true,force:true})})
- const request=(route,body,headers={})=>fetch(url+'/api/'+route,{method:body?'POST':'GET',headers:{origin:url,'content-type':'application/json',...headers},body:body?JSON.stringify(body):undefined})
+ const request=(route,body,headers={})=>fetch(url+'/api/'+route,{method:body?'POST':'GET',
+  headers:{origin:url,'content-type':'application/json',...app.access.editorHeaders(),...headers},
+  body:body?JSON.stringify(body):undefined})
+ const bridge=(route,body)=>request(route,body,app.access.bridgeHeaders())
  async function get(route='settings'){
   const r=await request(route)
   assert.equal(r.status,200,route)
@@ -35,7 +38,7 @@ async function fixture(t){
   assert.equal(r.status,200,value.error)
   return value
  }
- return {base,data,request,get,update,start}
+ return {base,data,request,bridge,get,update,start}
 }
 const project=(revision=null)=>({revision,writeId:randomUUID(),version:1,current:'p',projects:[{id:'p',name:'Example'}]})
 
@@ -92,13 +95,13 @@ test('workspace switch preserves old data, rejects edits from the previous windo
  assert.equal((await get('workspace')).revision,first.writeId)
 })
 test('invalid configuration blocks workspace access until repaired and preserves the damaged file',async t=>{
- const {request,data,get,start,update}=await fixture(t)
+ const {request,bridge,data,get,start,update}=await fixture(t)
  await writeFile(join(data,'settings.json'),'{broken')
  await start()
  assert.ok((await get()).issue)
  assert.equal((await request('workspace')).status,503)
  assert.equal((await request('workspace',project())).status,503)
- assert.equal((await request('health',null,{'X-Forma-Client':'mcp'})).status,403)
+ assert.equal((await bridge('health')).status,403)
  assert.ok((await update({})).reload)
  assert.equal(await get('workspace'),null)
  const backup=(await readdir(data)).find(name=>name.endsWith('.bak'))
@@ -150,13 +153,12 @@ test('recovery window follows the configured limit and retains only the newest s
  assert.equal((await get('recovery/'+items[0].id)).current,'p')
 })
 test('explicit privacy choices stop the local bridge without blocking the editor',async t=>{
- const {request,get,update}=await fixture(t)
- const headers={'X-Forma-Client':'mcp'}
+ const {bridge,get,update}=await fixture(t)
  await update({integrations:'read'})
- assert.equal((await request('workspace',project(),headers)).status,403)
- assert.equal((await request('workspace',null,headers)).status,200)
+ assert.equal((await bridge('workspace',project())).status,403)
+ assert.equal((await bridge('workspace')).status,200)
  await update({integrations:'off'})
- assert.equal((await request('workspace',null,headers)).status,403)
+ assert.equal((await bridge('workspace')).status,403)
  assert.equal(await get('workspace'),null)
 })
 test('cache cleanup removes only completed job descriptors and keeps personal files',async t=>{

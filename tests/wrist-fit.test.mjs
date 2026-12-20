@@ -17,7 +17,7 @@ test('server advertises wrist export',async t=>{
  const app=createApp()
  await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
  t.after(()=>app.close())
- const data=await fetch('http://127.0.0.1:'+app.address().port+'/api/health').then(r=>r.json())
+ const data=await fetch('http://127.0.0.1:'+app.address().port+'/api/health',{headers:app.access.editorHeaders()}).then(r=>r.json())
  assert.equal(data.wristwear,1)
 })
 test('[library] only the selected sleeve moves and its lift follows the largest enabled piece',async()=>{

@@ -25,7 +25,7 @@ test('scene export validates nested projects, separates transforms and resolves 
  const app=createApp(dir)
  await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
  t.after(()=>new Promise(resolve=>app.close(resolve)))
- const health=await (await fetch('http://127.0.0.1:'+app.address().port+'/api/health')).json()
+ const health=await (await fetch('http://127.0.0.1:'+app.address().port+'/api/health',{headers:app.access.editorHeaders()})).json()
  assert.equal(health.sceneMode,true)
  const input=structuredClone(scene)
  input.instances[0].project.parts[0].file='ignored.glb'
