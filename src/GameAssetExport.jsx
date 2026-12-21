@@ -1,8 +1,11 @@
 import React,{useEffect,useState} from 'react'
 import {Check,Copy,Gamepad2,LoaderCircle,Settings2} from 'lucide-react'
-import {api} from './storage.js'
+import {api,asset} from './storage.js'
+import {included} from './model.js'
 import {gameAssets,profileNames} from './gameProfiles.js'
 import {usePreferences} from './preferences.jsx'
+
+const AssetInspector=React.lazy(()=>import('./AssetInspector.jsx'))
 
 export default function GameAssetExport({project,open,notify,busy,setBusy,savedRevision,flush}){
  const preferences=usePreferences()
@@ -10,6 +13,7 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
  const [settings,setSettings]=useState(null),[error,warn]=useState(''),[result,done]=useState(null)
  const choices=gameAssets(project)
  const [target,choose]=useState(project.active)
+ const [preview,inspect]=useState(null)
  const item=choices.find(option=>option.instance===target)??choices[0]
  useEffect(()=>{
   let live=true
@@ -22,6 +26,20 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
  const profile=settings?.preferences.gameProfile
  const options=settings?.preferences.gameProfiles[profile]
  const extra=settings?.preferences.cleanupProfiles?.[profile]
+ const incompatible=item?.kind==='prop'&&(extra?.lods||extra?.collision)&&options?.includeSpin&&included(project).some(f=>f.objectEdits?.spin)
+ async function create(signal){
+  if(item.kind==='prop'){
+   const {exportObjectGLB}=await import('./objectExport.js')
+   return exportObjectGLB(project,{profile,...options,signal})
+  }
+  if(item.kind==='environment'){
+   const {environmentGLB}=await import('./environmentExport.js')
+   return environmentGLB(project.environment)
+  }
+  const res=await fetch(asset(item.body),{mode:'same-origin',redirect:'error',signal})
+  if(!res.ok)throw Error(s('The animation is missing.','Falta la animación.'))
+  return res.arrayBuffer()
+ }
  async function save(){
   if(busy||!item||!settings)return
   setBusy(true);warn('');done(null)
@@ -29,19 +47,15 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
    await flush()
    const revision=savedRevision()
    if(!revision)throw Error(s('Wait for the project to finish saving, then try again.','Espera a que se guarde el proyecto y vuelve a intentarlo.'))
-   let bytes
-   if(item.kind==='prop'){
-    const {exportObjectGLB}=await import('./objectExport.js')
-    bytes=await exportObjectGLB(project,{profile,...options})
-   }else if(item.kind==='environment'){
-    const {environmentGLB}=await import('./environmentExport.js')
-    bytes=await environmentGLB(project.environment)
-   }
+   const bytes=item.body?null:await create()
    const params=new URLSearchParams({project:project.id,instance:item.instance??'',revision,settings:settings.revision??''})
    const payload=new Blob(bytes?[bytes]:[],{type:'model/gltf-binary'})
    done(await api('handoff?'+params,'POST',payload))
   }catch(e){warn(e.message)}finally{setBusy(false)}
  }
+ if(preview)return <React.Suspense fallback={<LoaderCircle className="spin"/>}>
+  <AssetInspector preview={preview} kind={item.kind} profile={extra} scale={options.scale} close={()=>inspect(null)}/>
+ </React.Suspense>
  return <div className="exportBlock gameExport">
   <div className="row">
    <h2>{profile?profileNames[profile]:s('Game asset','Recurso de juego')}</h2>
@@ -71,12 +85,15 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
     s('Exporting an object or environment for the Stage? Choose AIO Studio / Stage in Game settings.',
       '¿Exportas un objeto o entorno para Stage? Elige AIO Studio / Stage en Ajustes de juego.')}</small>}
    {settings&&<div className="gameDestination"><small>{s('Studio handoff folder','Carpeta de entrega a Studio')}</small><code>{settings.paths.handoff}</code></div>}
-   <button className="primary full" onClick={save} disabled={!settings||busy}>{busy?<LoaderCircle className="spin"/>:<Gamepad2/>}
+   {incompatible&&<p role="alert" className="warning">{s('Turn off rotation loops or extra object files in Game settings. LODs and collision require a static prop.','Desactiva la rotación o los archivos adicionales en Ajustes de juego. Los LOD y la colisión requieren un objeto estático.')}</p>}
+   {!result&&<button className="outline full" onClick={()=>inspect({create})} disabled={!settings||busy}>{s('Inspect model','Inspeccionar modelo')}</button>}
+   <button className="primary full" onClick={save} disabled={!settings||busy||incompatible}>{busy?<LoaderCircle className="spin"/>:<Gamepad2/>}
     {busy?s('Exporting…','Exportando…'):s('Save game asset','Guardar recurso de juego')}</button>
    <small>{s('Creates a local GLB and a matching .forma.json. No upload.','Crea un GLB local y un archivo .forma.json correspondiente. Sin subir archivos.')}</small>
   </>}
   {result&&<div className="result" role="status">
    <strong><Check/>{s('Game asset saved','Recurso de juego guardado')}</strong>
+   {result.inspection&&<button className="outline full" onClick={()=>inspect({result})}>{s('Inspect game files','Inspeccionar archivos del juego')}</button>}
    <code>{result.path}</code>
    {!!result.companions?.length&&<small>{result.companions.map(file=>file.file).join(' · ')}</small>}
    {result.lodsSkipped&&<small className="warning">{s('Could not create two smaller, aligned LODs. The main model was saved.','No se pudieron crear dos niveles menores alineados. Se guardó el modelo principal.')}</small>}

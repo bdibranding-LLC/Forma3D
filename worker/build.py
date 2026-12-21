@@ -78,13 +78,19 @@ def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_sur
     initial = set(bpy.data.objects)
     camera = scene.camera
     garment = part.get('fitBody') if brandon else None
+    slots = None
     if path.suffix.lower() == '.glb':
         if animated:
             # Keep imported keys on the same time base as scene playback.
             scene.render.fps, scene.render.fps_base = 30, 1.
         # Bone display meshes would distort the fitted garment's bounds.
-        result = bpy.ops.import_scene.gltf(filepath=str(path), import_pack_images=True,
-                                           disable_bone_shape=bool(garment or animated))
+        options = dict(import_pack_images=True, disable_bone_shape=bool(garment or animated))
+        overrides = part.get('objectEdits', {}).get('materials')
+        if overrides:
+            from object_edits import import_materials
+            result, slots = import_materials(path, overrides, linear_color, **options)
+        else:
+            result = bpy.ops.import_scene.gltf(filepath=str(path), **options)
     else:
         result = bpy.ops.wm.obj_import(filepath=str(path), forward_axis='NEGATIVE_Z', up_axis='Y')
     created = set(bpy.data.objects) - initial
@@ -116,7 +122,8 @@ def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_sur
     parent = root
     if part.get('objectEdits'):
         from object_edits import apply_edits, orbit_bounds
-        parent = apply_edits(scene, root, meshes, part, linear_color, animate=motion_bounds is not None)
+        parent = apply_edits(scene, root, meshes, part, linear_color, animate=motion_bounds is not None,
+                             slots=slots)
     for ob in created:
         if ob.parent is None:
             ob.parent = parent

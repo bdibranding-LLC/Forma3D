@@ -90,6 +90,28 @@
 .instanceActions button,.sceneSettings{font-size:.88rem;gap:.45rem;min-height:2.53rem;border:1px solid var(--border);padding:.32rem}
 .instanceActions button:hover:not(:disabled),.sceneSettings:hover{background:var(--hover)}
 .instanceActions svg{color:var(--muted)}
+.sceneArrange{font-size:.92rem;border-top:1px solid var(--border)}
+.sceneArrange summary{display:flex;align-items:center;gap:.54rem;cursor:pointer;min-height:2.72rem;font-weight:540}
+.sceneArrange summary::-webkit-details-marker{display:none}
+.sceneArrange summary svg:first-child{color:var(--accent)}
+.sceneArrange summary svg:last-child{margin-left:auto;color:var(--muted)}
+.sceneArrange details[open] summary svg:last-child{transform:rotate(180deg)}
+.sceneArrange details+details{border-top:1px solid var(--border)}
+.sceneArrange details[open]{padding-bottom:.85rem}
+.sceneArrange small{font-size:.84rem;color:var(--muted);font-weight:420;line-height:1.45}
+.sceneArrange summary small{margin-left:auto;color:var(--accent);white-space:nowrap}
+.arrangeFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:.7rem .56rem;padding:.24rem 0}
+.arrangeFields label{display:grid;gap:.3rem;font-size:.85rem;color:var(--muted)}
+.arrangeFields select,.arrangeFields input[type=number]{padding:.48rem .54rem;font-size:.92rem;min-height:2.36rem}
+.arrangeFields>button,.arrangeFields>output,.arrangeFields>small:not(.circleNote),.alignActions{grid-column:1/-1}
+.arrangeFields output{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:.86rem;gap:.28rem;font-variant-numeric:tabular-nums}
+.arrangeFields output strong{color:var(--accent)}
+.alignActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.arrangeFields button{min-height:2.36rem;border:1px solid var(--border);padding:.32rem;font-size:.87rem}
+.arrangeFields button:hover:not(:disabled){background:var(--hover)}
+.arrangeFields button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.sceneView .surfaceGuide{position:absolute;top:5rem;max-width:min(37rem,calc(100% - 2rem));padding:.44rem .64rem .44rem .92rem;gap:.7rem;color:#efecff;pointer-events:none}
+.surfaceGuide button{background:#ffffff18;padding:.42rem .62rem;color:#d6c7ff;pointer-events:auto}
 .sourceAsset{border-top:1px solid var(--border);padding:.78rem 0 .5rem}
 .sourceAsset strong{margin-top:.22rem}
 .sourceAsset .row{margin:.65rem 0;flex-wrap:wrap}

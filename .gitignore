@@ -99,6 +99,7 @@ __pycache__/
 .env*
 .npmrc
 *.blend*
+*.forma3d
 *.uasset
 *.umap
 *.uproject

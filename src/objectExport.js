@@ -144,7 +144,7 @@ export async function exportObjectGLB(project,options={},models){
    const entry={group}
    loaded.push(entry)
    check()
-   entry.preview=createObjectPreview(group)
+   entry.preview=createObjectPreview(group,parser)
    entry.preview.update(file)
    const root=buildPart(group,part,info,labels,parser)
    scene.add(root)

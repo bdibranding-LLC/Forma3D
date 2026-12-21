@@ -65,6 +65,9 @@ export default function ImportCleanup({review}){
    {result?.protected&&<p>{s('This model contains a rig, animation or shape keys. Use the original to preserve them.',
     'Este modelo contiene huesos, animación o formas faciales. Usa el original para conservarlos.')}</p>}
    {result?.cleanup&&<CleanupReport expanded value={result.cleanup}/>}
+   {result?.preview&&Object.keys(file.objectEdits?.materials??{}).some(i=>result.materialMap?.[i]==null)&&
+    <p className="warning" role="alert">{s('Some material names changed or are duplicated. Unmatched material edits stay on the original only.',
+     'Algunos nombres de materiales cambiaron o se repiten. Los ajustes sin coincidencia se conservan solo en el original.')}</p>}
    {result?.preview&&<p>{s('The original stays in the file list. Select either version to switch between them.',
     'El original se conserva en la lista de archivos. Elige una versión para cambiar entre ellas.')}</p>}
    {input.kind==='part'&&result?.preview&&<small>{s('This part keeps its original size, pivot and orientation.','La pieza conserva su tamaño, pivote y orientación.')}</small>}

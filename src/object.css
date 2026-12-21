@@ -34,6 +34,13 @@
 .objectTint{color:var(--muted);font-size:.86rem}
 .objectTint input{cursor:pointer;background:none;border:none;padding:0;width:2.8rem;height:2rem}
 .objectGroup .field{font-weight:500}
+.materialEditor{grid-template-columns:minmax(0,1fr);scroll-margin-block:.6rem}
+.materialSlot,.materialPresets{display:flex;align-items:center;gap:.45rem}
+.materialSlot select{flex:1;min-width:0;width:100%;text-overflow:ellipsis}
+.materialSlot .icon{color:var(--accent);flex:none}
+.materialPresets button{flex:1;min-width:0;font-size:.86rem;padding-inline:.3rem;height:2.15rem}
+.materialTexture{display:grid;gap:.48rem}
+.materialTexture small[role=alert]{color:var(--danger,#e37a82);overflow-wrap:anywhere}
 .objectOffline small{margin:0}
 .objectActions>small{margin-top:.7rem}
 .objectActions .genLaunch{min-height:2.88rem;white-space:normal;height:auto;padding:.58rem;line-height:1.25}

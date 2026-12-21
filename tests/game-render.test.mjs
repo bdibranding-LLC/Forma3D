@@ -8,6 +8,7 @@ import {checkAsset} from '../server/app.mjs'
 import {renderGameAsset} from '../server/renderGameAsset.mjs'
 import {preferenceDefaults} from '../src/preferenceDefaults.js'
 import {objectProject} from '../src/objectModel.js'
+import {replaceMaterialTexture} from '../src/objectMaterials.js'
 
 const pixels=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAAAAABWESUoAAAAEklEQVR4nGNgGAWjYBSMAuwAAAQgAAGGsz1EAAAAAElFTkSuQmCC','base64')
 function triangle(mode){
@@ -76,6 +77,25 @@ test('MCP rejects an external image and fails closed on unreadable texture data'
  const render=await fixture(t)
  await assert.rejects(render(triangle('external')),/Embed/)
  await assert.rejects(render(triangle('broken')),/Could not export/)
+})
+
+test('MCP exports local GLB slot edits, emission and a replacement texture without source paths',async t=>{
+ const render=await fixture(t)
+ const source=replaceMaterialTexture(triangle('packed'),'0',pixels,'image/png')
+ const original=checkAsset('glb',Buffer.from(source)).materials[0].pbrMetallicRoughness
+ assert.notEqual(original.baseColorTexture.index,original.metallicRoughnessTexture.index)
+ const edits={color:'#00ff00',materials:{0:{color:'#ff0000',roughness:.24,metalness:0,emissive:'#0000ff',intensity:3}}}
+ const bytes=await render(source,edits)
+ const doc=checkAsset('glb',bytes)
+ const mat=doc.materials[0],pbr=mat.pbrMetallicRoughness
+ assert.deepEqual(pbr.baseColorFactor,[1,0,0,1])
+ assert.equal(pbr.roughnessFactor,.24)
+ assert.equal(pbr.metallicFactor,0)
+ assert.ok(pbr.baseColorTexture)
+ assert.equal(doc.images.length,1)
+ assert.deepEqual(mat.emissiveFactor,[0,0,1])
+ assert.equal(mat.extensions.KHR_materials_emissive_strength.emissiveStrength,3)
+ assert.doesNotMatch(JSON.stringify(doc),/private-path|objectEdits/)
 })
 
 test('MCP directs single-channel edits of shared maps to the editor and preserves full overrides',async t=>{

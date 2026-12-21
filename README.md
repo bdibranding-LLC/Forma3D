@@ -28,6 +28,18 @@ Choose **Browse projects** from the project menu to search saved projects by nam
 
 ## Work on a second PC
 
+For an installed copy of Forma3D, use **Settings → About** to compare the release version and build ID on the two PCs. Use a portable project to move one editable project between installations. Configure Blender and storage independently on each PC.
+
+### Save and open a portable project
+
+1. Choose **Export → Portable project (.forma3d)**. Review **Included files**. By default, disabled models, hidden placements and reference photos or videos stay on the original PC. You can opt in to hidden parts and, for standalone projects, reference media.
+2. Select **Save .forma3d**. The browser downloads one file with the selected source assets, embedded textures, material overrides, animations, lighting and project settings. A scene includes its placed snapshots and the original character behind each video take. Complete source files can contain identifying information. Review them before sharing.
+3. In the project picker or project menu, choose **Open .forma3d**, select the file and review the list. **Import as new copy** verifies the embedded files and creates fresh project and asset IDs. Scenes create editable sources for distinct snapshots. Repeated placements of the same snapshot share one source. Reopening a file makes another independent copy.
+
+The first format supports up to 512 files, 200 MB each, 256 MB total and 4 MB of metadata. Notes, undo history, credentials, generation tasks and application preferences stay local. Studio templates, library hair and studio-derived rigs cannot travel. Hide those placements or use standalone models. Keep regular workspace backups for the complete history. The earlier workflow ZIP remains a separate review export.
+
+### Develop from source on two PCs
+
 Keep a separate checkout on each PC's local disk. On the second PC, install Git and Node.js 24. From a local parent folder, run `git clone -b main "<repository or bundle path>" Forma3D`, then `cd Forma3D` and follow [Run from source](#run-from-source). The first dependency install needs registry access or a populated npm cache. Set the Git author name and email in each checkout before committing.
 
 A Git bundle is a snapshot with commit history and author details. For ongoing work with a shared repository, run `git pull --ff-only` before editing and push reviewed commits to that repository before switching PCs. Rebuild after pulling changes. Projects, local assets, generated exports, settings and keys stay on the computer that created them. Configure Blender and storage independently on each PC.
@@ -36,11 +48,19 @@ A Git bundle is a snapshot with commit history and author details. For ongoing w
 
 For a GLB prop, create an **Object** project and import [Scout.glb](examples/Scout.glb). Adjust the pivot, tint or stretch. Choose **Settings → Game Development → Unreal Engine 5** and save. In **Export**, select **Game asset (.glb + .forma.json)** and click **Save game asset**. Both files go into a fresh local folder. Review the [handoff settings](docs/settings.md#game-development) before importing the GLB into a test project. This route also supports environments, local walks and individual video takes.
 
+Choose **Inspect model** before saving to review triangle count, textures, materials, size, origin and skeleton data. The checks use the selected profile's targets. After saving, **Inspect game files** opens the actual output. Switch between available LODs at the same camera angle, turn on the collision box, or switch shading to wireframe or normals. The viewer compares each LOD's bounds to LOD 0 with a tolerance of 0.5% per axis or 0.1 mm, whichever is greater. Inspection links expire after 15 minutes, a server restart or eviction by newer exports. Verify the result in the target editor.
+
+For a complete layout, use **Export → Unreal scene package (.zip)** in a scene. Extract the ZIP and read its README. The GLBs contain the visible environment, props and supported character components, including embedded clips. Identical assets share a file. `Scene.forma.json` records placement, scale, component IDs and source transforms. For an importer that converts GLBs to Unreal axes and centimetres, use each component's `unrealWorld` transform once. It already includes the parent. The package does not place actors automatically. Extra LODs and collision are available through the individual game export. Hide unsupported studio content or restore hidden clothing layers before exporting.
+
 For an FBX via Blender, follow these steps.
 
 Start with [Scout](#try-the-included-character). Choose **Export → Save Blender copy**, open the saved `.blend` and select the meshes you want. In Blender, use **File → Export → FBX** with **Selected Objects**. For a static prop, export meshes with animation off. For a rigged character, include the armature and any animation you want to test. Import the FBX into a test folder in Unreal Editor. Check scale, facing direction, pivot and materials before using it in a level. For a character, also check the skeleton and play the imported animation.
 
 ## Create an object
+
+On an imported GLB, click a surface or choose a **Material slot**. **Highlight** locates the selected material. Use **Matte**, **Metal** or **Neon** as a starting point, then adjust base color, roughness, metalness, emissive color and glow. Individual overrides take precedence over shared values. **Reset material** clears the current overrides. A slot shared by several surfaces affects all of them.
+
+With UVs on every surface in a slot, add or replace a base color texture with a PNG or JPEG up to 20 MB and 8192 pixels per side. This creates an alternate GLB and keeps the previous file. Include hidden parts when saving a portable project if you want to retain both. Cleanup can reorder materials. Check the cleanup preview for overrides that cannot be matched by name.
 
 1. Choose **New project → Object mode**, enter a name, and click **Create object project**. Object projects start with an empty scene. Existing characters keep their original workflow.
 2. To work offline, drag in a self-contained GLB or plain OBJ. For GLBs, review the local [cleanup report](docs/settings.md#model-cleanup) and choose **Add cleaned copy** or **Use original**. Use **Add photos** to save local references. Switch between **Reference** and **3D model** to check your work.
@@ -68,6 +88,10 @@ Review the previews and provider before confirming. Forma3D sends the selected p
 4. **Download GLB** saves the geometry and materials in one file. **Export** also supports an editable Blender file, a PNG render and a workflow ZIP. The workspace stores the settings, so changing a slider does not create new mesh files.
 
 ## Build a scene
+
+Select a placement and expand **Snapping** to set grid and rotation steps. Both start off. **Snap to surface** previews the selected item over the top of another visible object. Click to place or press Escape to cancel. For room floors and terrain, use **Snap to ground**.
+
+**Align & measure** aligns visible edges or centers along one axis. The ruler measures the distance between origins in metres. **Duplicate pattern** creates a row along an axis or a circle around the original on the XZ plane. The copy count excludes the original. Undo removes the whole pattern in one step.
 
 1. Choose **New project → Scene mode**, name the scene and select **Create scene**. You can also open the project menu on a character, object or environment and choose **Add to scene** to send it to a new or existing scene.
 2. **Asset library** lists usable characters, objects and environments from the current workspace. Generated models appear once you add them to a project. Click an asset for automatic spacing or drag it onto the floor. Expand an object with several visible parts to use just one. **Import asset** creates a reusable project from a GLB or OBJ and places it in the scene.

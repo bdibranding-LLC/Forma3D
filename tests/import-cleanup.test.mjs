@@ -189,7 +189,14 @@ if(process.env.FORMA_TEST_BLENDER==='1')test('manual cleanup binds the preview t
  assert.deepEqual(saved.cleanup,body.cleanup)
  const copy=await readFile(join(files,saved.asset.key))
  assert.equal(copy.length,saved.asset.size)
- assert.ok(checkAsset('glb',copy).meshes.length)
+ const beforeSlots=checkAsset('glb',original).materials
+ const cleaned=checkAsset('glb',copy)
+ assert.ok(cleaned.meshes.length)
+ assert.deepEqual(saved.materialMap,body.materialMap)
+ assert.ok(Object.keys(saved.materialMap).length)
+ for(const [index,target] of Object.entries(saved.materialMap)){
+  assert.equal(beforeSlots[index].name,cleaned.materials[target].name)
+ }
  assert.deepEqual(await readFile(join(files,key)),original)
  assert.deepEqual((await readdir(files)).sort(),[key,other,saved.asset.key].sort())
 })

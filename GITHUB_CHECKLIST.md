@@ -1,6 +1,6 @@
 # Forma3D GitHub readiness checklist
 
-**21 December 2026 · Local release candidate · Publication on hold**
+**21 December 2026 · Forma3D 1.1.0 · Local release candidate · Publication on hold**
 
 The approved destination is **`bdibranding/Forma3D`**, with **private** visibility. The portable editor builds without the private studio library or tracking models. Repository creation, attaching a remote and pushing remain on hold.
 
@@ -24,7 +24,10 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 - [x] Extended [MCP inspection and game exports](docs/mcp.md). Checked write permissions, revision changes, embedded materials and selected scene takes with local fixtures.
 - [x] Added the project display name to `forma3d/handoff/1` and clarified which exports AIO Studio accepts in Props. Verified local file timestamps, original filenames in metadata, file size and checksum. Existing LOD and collision roles are unchanged.
 - [x] Verified automatic object framing after scale and stretch, room and terrain preset confirmation, undo, and the searchable project picker on startup. Existing last-active and pinned-project preferences remain available.
-- [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, LODs, collision, room groups and door pivot.
+- [x] Added editable portable project copies with file integrity checks, collision-free import, private asset exclusions and local recovery tests. Git ignores `.forma3d` files and the release check rejects them.
+- [x] Checked per-material GLB edits, texture variants, geometry inspection, fixed-camera LOD comparisons, surface snapping, alignment, pattern duplication and scene packages with local fixtures.
+- [x] Separated the semantic release number from the seven-character build ID in About and the Windows installer. Version the portable project and scene formats independently.
+- [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, LODs, collision, room groups and door pivot. Verify the scene manifest's placement and axes in a test level. Automatic actor placement requires a future importer.
 
 ## Completed locally
 

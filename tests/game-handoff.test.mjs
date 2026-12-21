@@ -108,6 +108,10 @@ test('handoffs stay local, reject stale windows and write a matching GLB and met
   return value
  }
  const result=await save()
+ const preview='inspection/'+result.inspection+'/'
+ assert.equal((await request(preview+'main')).status,403)
+ assert.equal((await request(preview+'other',undefined,headers)).status,404)
+ assert.deepEqual(Buffer.from(await (await request(preview+'main',undefined,headers)).arrayBuffer()),glb)
  assert.notEqual((await save()).path,result.path)
  assert.equal(dirname(dirname(result.path)),out)
  assert.match(result.path,/\.glb$/)
@@ -126,6 +130,8 @@ test('handoffs stay local, reject stale windows and write a matching GLB and met
  assert.equal(meta.source.projectId,id)
  assert.equal(meta.units,'m');assert.equal(meta.up,'+Y')
  assert.ok(!text.includes('PRIVATE_NOTE')&&!text.includes('game-test-'))
+ await writeFile(result.path,Buffer.alloc(glb.length))
+ assert.equal((await request(preview+'main',undefined,headers)).status,404)
  await rename(out,join(root,'offline'))
  await start()
  assert.equal((await api('workspace')).current,id)

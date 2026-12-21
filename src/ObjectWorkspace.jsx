@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
-import {Box,Download,Folder,ImagePlus,Layers,Palette,Rotate3D,Scan,Square,Play,X} from 'lucide-react'
+import {Box,Download,Folder,ImagePlus,Layers,Rotate3D,Scan,Square,Play,X} from 'lucide-react'
+import MaterialEditor from './MaterialEditor.jsx'
 import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import {asset} from './storage.js'
@@ -38,34 +39,7 @@ function VectorField({label,value,onChange,min,max}){
  </div>
 }
 
-function Material({edits,change,t}){
- const {color,roughness,metalness}=edits
- return <section className="objectGroup">
-  <div className="row"><strong><Palette/>{t('Material')}</strong>
-   <button className="textButton" disabled={!color&&roughness==null&&metalness==null}
-    onClick={()=>change({color:undefined,roughness:undefined,metalness:undefined})}>{t('Reset material')}</button>
-  </div>
-  <label className="row">{t('Texture tint')}
-   <span className="objectTint">{color?.toUpperCase()||t('Original')}
-    <input type="color" value={color||'#ffffff'} onChange={e=>change({color:e.target.value})}/>
-   </span>
-  </label>
-  {['roughness','metalness'].map(key=>{
-   const label=t(key==='roughness'?'Roughness':'Metalness')
-   const value=edits[key]
-   return <div key={key}>
-    <div className="row"><label htmlFor={'object-'+key}>{label}</label>
-     {value==null?<span className="muted">{t('Original')}</span>:<button className="textButton" title={t('Reset {setting}',{setting:label})} aria-label={t('Reset {setting}',{setting:label})}
-      onClick={()=>change({[key]:undefined})}>{Math.round(value*100)+'%'}</button>}
-    </div>
-    <input type="range" id={'object-'+key} min="0" max="1" step=".01" value={value??(key==='roughness'?0.5:0)}
-     aria-valuetext={value==null?t('Original'):Math.round(value*100)+'%'} onChange={e=>change({[key]:e.target.valueAsNumber})}/>
-   </div>
-  })}
- </section>
-}
-
-function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading}){
+function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading,slots,selection,select}){
  const edits=file.objectEdits||{}
  function change(patch){update(old=>editObject(old,file.key,patch))}
  return <>
@@ -80,7 +54,7 @@ function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading
    </div>
    <VectorField label={t('Stretch by axis')} value={edits.size||[1,1,1]} min={.01} max={100} onChange={size=>change({size})}/>
   </section>
-  <Material edits={edits} change={change} t={t}/>
+  <MaterialEditor {...{file,update,t,slots,selection,select}}/>
   <section className="objectGroup">
    <div className="row"><strong><Rotate3D/>{t('Pivot & motion')}</strong>
     <button className="textButton" disabled={!edits.pivot&&!edits.spin} onClick={()=>change({pivot:undefined,spin:undefined})}>{t('Reset')}</button>
@@ -105,11 +79,21 @@ export default function ObjectWorkspace(props){
  const {p,open,drawer,mode,modeTo,update,loading,add}=props
  const [playing,play]=useState(false)
  const [dragging,drag]=useState(false)
+ const [slots,setSlots]=useState({})
+ const [selection,select]=useState(null)
  const visible=included(p),canPlay=visible.some(f=>f.objectEdits?.spin)
  const photo=mode==='Portrait'
  const current=p.files.find(f=>f.key===p.active)
  const file=photo?null:current&&isMesh(current)?current:visible[0]
  const selected=photo?(current&&isPhoto(current)?current:p.files.find(isPhoto)):file
+ const materialControl={
+  selection:selection?.key===file?.key?selection:null,
+  onSlots:(key,items)=>setSlots(old=>({...old,[key]:items})),
+  onPick(key,index){
+   if(key!==p.active)update({active:key})
+   select({key,index,picked:true})
+  }
+ }
  function switchView(next){
   const first=next==='Portrait'?p.files.find(isPhoto):visible[0]
   if(next!==mode)update({active:first?.key||null})
@@ -121,10 +105,11 @@ export default function ObjectWorkspace(props){
    onDrop={e=>{e.preventDefault();drag(false);if(!document.querySelector('dialog[open]'))add([...e.dataTransfer.files])}}>
   {drawer&&<button className="shade" aria-label={t('Dismiss')} onClick={()=>open(null)}/>}
   <ObjectRail {...props} t={t}/>
-  <Viewport {...props} modeTo={switchView} spinPreview={playing&&canPlay}/>
+  <Viewport {...props} modeTo={switchView} spinPreview={playing&&canPlay} materialControl={materialControl}/>
   <aside className="inspector objectInspector">
    <div className="scroll" key={selected?.key}>
-    {file?<ObjectEditor p={p} file={file} update={update} t={t} playing={playing} play={play} canPlay={canPlay} reviewImport={props.reviewImport} loading={loading}/>:
+    {file?<ObjectEditor p={p} file={file} update={update} t={t} playing={playing} play={play} canPlay={canPlay}
+      slots={slots[file.key]??[]} selection={materialControl.selection} select={select} reviewImport={props.reviewImport} loading={loading}/>:
      <div className="objectStart">
       <h1>{t(selected?'Reference photo':'Create an object')}</h1>
       {selected&&<strong className="photoName">{selected.name}</strong>}

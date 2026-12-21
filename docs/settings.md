@@ -100,4 +100,4 @@ In **API keys**, key changes take effect immediately. Session keys expire when t
 
 ## About
 
-Find the Forma3D version, bdibranding LLC credit and third-party license notices.
+Find the Forma3D version, build ID, bdibranding LLC credit and third-party license notices. Release numbers use major.minor.patch. Increment the major number for incompatible changes, the minor number for compatible features and the patch number for fixes. The build ID is the first seven characters of the source commit, or `local` for a build without Git metadata. The installer uses both in its filename. Windows file metadata adds a fourth zero. Project and game export schemas keep their own versions.

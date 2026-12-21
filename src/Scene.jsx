@@ -42,7 +42,7 @@ import { prepareMeshyReference } from './meshyReferenceMaterial.js'
 import { frameHeight, faceFrame } from './compareMath.js'
 import { walkPlayback } from './walkPlayback.js'
 import { rigOverlay } from './walkSkeleton.js'
-import { createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
+import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
 
 const STUDIO = 'brandon'
 const ORIGINAL = 'meshy-original'
@@ -264,6 +264,7 @@ export async function loadModel(key, signal, pose, lip='previous', onParser) {
     if (key === STUDIO || key === ORIGINAL) await verifyHead(bytes,key === ORIGINAL?'original':pose,relaxedLips,matched)
     signal.throwIfAborted()
     const model = await new GLTFLoader(manager).parseAsync(bytes, '')
+    bindMaterialIndices(model.parser)
     onParser?.(model.parser)
     root = model.scene
     root.animations = model.animations
@@ -374,6 +375,30 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   const dye = createHairDye()
   const beardDye = createHairDye()
   let state, lastFit, frame, scalp, disposed = false, dragTimer
+  let pickStart
+  function beginPick(event) {
+    pickStart = state?.materialControl && event.button === 0 && event.isPrimary ? event : null
+  }
+  function endPick(event) {
+    const start = pickStart
+    pickStart = null
+    if (!start || !state?.materialControl || start.pointerId !== event.pointerId ||
+      Math.hypot(start.clientX - event.clientX, start.clientY - event.clientY) > 4) return
+    const rect = canvas.getBoundingClientRect()
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera({x:2 * (event.clientX - rect.left) / rect.width - 1,
+      y:1 - 2 * (event.clientY - rect.top) / rect.height}, camera)
+    const hit = ray.intersectObject(models, true).find(hit => hit.object.isMesh && hit.object.visible)
+    if (!hit) return
+    for (const [key, entry] of entries) {
+      const index = entry.object?.pick(hit.object, hit.face?.materialIndex)
+      if (index != null) return state.materialControl.onPick(key, index)
+    }
+  }
+  if (!assembly) {
+    canvas.addEventListener('pointerdown', beginPick)
+    canvas.addEventListener('pointerup', endPick)
+  }
   let spinStart
   const currentHair = () => state && entries.get(groomKey(state.project))?.group
   function attachGroom() {
@@ -946,7 +971,10 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       studio.invalidate()
       if (key === STUDIO) group.userData.fallback=entries.get(groomKey(state.project))?.fallback
       if (key === STUDIO || isHair(key)) group.traverse(node => dye.attach(key, node))
-      if (state.project.mode === 'object' && entry.part?.kind === 'Prop') entry.object = createObjectPreview(group)
+      if (state.project.mode === 'object' && entry.part?.kind === 'Prop') {
+        entry.object = createObjectPreview(group)
+        state.materialControl?.onSlots(key, entry.object.slots)
+      }
       applySettings(group, entry.part, state, entry.object)
       if (state.onWalkReady && entry.part?.walkCycle) {
         const walk = entry.walk = walkPlayback(group.children[0], shadows && scene, entry.part.bodySettings?.height)
@@ -1083,6 +1111,12 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
         if (entry.group) applySettings(entry.group, part, state, entry.object)
       }
     }
+    const selection = state.materialControl?.selection
+    if (selection !== previous?.materialControl?.selection) {
+      const prior = previous?.materialControl?.selection
+      if (prior && prior.key !== selection?.key) entries.get(prior.key)?.object?.flash(null, draw)
+      if (selection) entries.get(selection.key)?.object?.flash(selection.index, draw)
+    }
     syncFootwear()
     syncClothes()
     syncBeard()
@@ -1127,6 +1161,8 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   }
   function dispose() {
     disposed = true
+    canvas.removeEventListener('pointerdown', beginPick)
+    canvas.removeEventListener('pointerup', endPick)
     clearTimeout(dragTimer)
     observer?.disconnect()
     cancelAnimationFrame(frame)
@@ -1195,7 +1231,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera }
 }
 
-export default function Scene({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview }) {
+export default function Scene({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
   const {quality, antialias, shadows, fps} = usePreferences()
   const handle = useRef(null)
   const host = useRef(null)
@@ -1228,8 +1264,8 @@ export default function Scene({ project, view, zoom, onZoomChange, wire, resetKe
     return () => onCameraReady(null)
   }, [onCameraReady, quality, antialias, shadows, fps])
   useLayoutEffect(() => {
-    viewer.current?.update({ project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview })
-  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, quality, antialias, shadows, fps])
+    viewer.current?.update({ project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl })
+  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, quality, antialias, shadows, fps])
   const status=piercingNotice || (piercingControl?.picking?
     'Tap the '+siteNames[piercingControl.piece.site].toLowerCase()+' to place · Drag to orbit':necklaceNotice)
   return <>

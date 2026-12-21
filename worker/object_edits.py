@@ -1,5 +1,11 @@
 """Apply imported object transforms, material overrides and optional spin in Blender."""
+import json
 import math
+import shutil
+import struct
+import tempfile
+import uuid
+from pathlib import Path
 
 import bpy
 from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
@@ -9,6 +15,56 @@ from outfit_colors import _multiply
 
 # Editor X, Y, Z correspond to Blender X, Z, -Y.
 AXES = {'x': (0, 1), 'y': (2, 1), 'z': (1, -1)}
+
+
+def import_materials(path, overrides, linear_color, **options):
+    """Keep glTF slot IDs through Blender's renaming and instancing.
+
+    Only the JSON header changes. Let the importer build the correct base
+    color and emission graph around the original UVs, textures and alpha.
+    """
+    tag = 'forma_' + uuid.uuid4().hex
+    with tempfile.TemporaryDirectory(prefix='forma-material-') as folder:
+        target = Path(folder) / 'model.glb'
+        with path.open('rb') as src, target.open('wb') as dest:
+            magic, version, size, old, kind = struct.unpack('<4sIII4s', src.read(20))
+            doc = json.loads(src.read(old))
+            for index, edit in overrides.items():
+                if int(index) >= len(doc.get('materials', [])):
+                    raise ValueError('The GLB no longer has the selected material.')
+                material = doc['materials'][int(index)]
+                if not isinstance(material.get('extras'), dict):
+                    material['extras'] = {}
+                material['extras'][tag] = index
+                pbr = material.setdefault('pbrMetallicRoughness', {})
+                if 'color' in edit:
+                    alpha = pbr.get('baseColorFactor', [1., 1., 1., 1.])[3]
+                    pbr['baseColorFactor'] = [*linear_color(edit['color'], 'material'), alpha]
+                if 'emissive' in edit or 'intensity' in edit:
+                    extensions = material.setdefault('extensions', {})
+                    if 'KHR_materials_unlit' in extensions:
+                        del extensions['KHR_materials_unlit']
+                        pbr.update(roughnessFactor=.5, metallicFactor=0.)
+                        pbr.pop('metallicRoughnessTexture', None)
+                    if 'emissive' in edit:
+                        material['emissiveFactor'] = linear_color(edit['emissive'], 'emissive')
+                    if 'intensity' in edit:
+                        key = 'KHR_materials_emissive_strength'
+                        extensions[key] = {'emissiveStrength': edit['intensity']}
+                        if key not in doc.setdefault('extensionsUsed', []):
+                            doc['extensionsUsed'].append(key)
+            data = json.dumps(doc, separators=(',', ':')).encode()
+            data += b' ' * (-len(data) % 4)
+            dest.write(struct.pack('<4sIII4s', magic, version, size - old + len(data), len(data), kind))
+            dest.write(data)
+            shutil.copyfileobj(src, dest)
+        result = bpy.ops.import_scene.gltf(filepath=str(target), **options)
+    slots = {}
+    for mat in bpy.data.materials:
+        if tag in mat:
+            slots[mat] = overrides[mat[tag]]
+            del mat[tag]
+    return result, slots
 
 
 def _default_material(obj, is_obj, linear_color):
@@ -57,8 +113,8 @@ def _light_unlit_material(tree):
     tree.nodes.remove(emission)
 
 
-def _finish(meshes, edits, is_obj, linear_color):
-    color = linear_color(edits['color'], 'object') if 'color' in edits else None
+def _finish(meshes, edits, is_obj, linear_color, slots):
+    tint = linear_color(edits['color'], 'object') if 'color' in edits else None
     copies = {}
     for mesh in meshes:
         if not mesh.material_slots:
@@ -75,10 +131,13 @@ def _finish(meshes, edits, is_obj, linear_color):
             if source:
                 copies[source] = mat
             slot.material = mat
+            local = slots.get(source, {})
+            color = None if 'color' in local else tint
+            finish = {**edits, **local}
             if color:
                 mat.diffuse_color = (*[v * c for v, c in zip(mat.diffuse_color, color)], mat.diffuse_color[3])
             tree = mat.node_tree
-            if 'roughness' in edits or 'metalness' in edits:
+            if 'roughness' in finish or 'metalness' in finish:
                 _light_unlit_material(tree)
             for node in list(tree.nodes):
                 if node.type == 'EMISSION' and color:
@@ -88,11 +147,11 @@ def _finish(meshes, edits, is_obj, linear_color):
                 if color:
                     _multiply(tree, node.inputs['Base Color'], color, 'object tint')
                 for key, socket in [('roughness', 'Roughness'), ('metalness', 'Metallic')]:
-                    if key in edits:
+                    if key in finish:
                         target = node.inputs[socket]
                         for link in list(target.links):
                             tree.links.remove(link)
-                        target.default_value = edits[key]
+                        target.default_value = finish[key]
 
 
 def _child(scene, parent, name):
@@ -149,10 +208,10 @@ def orbit_bounds(root, meshes, axis):
             yield center + extent
 
 
-def apply_edits(scene, root, meshes, part, linear_color, *, animate):
+def apply_edits(scene, root, meshes, part, linear_color, *, animate, slots=None):
     edits = part['objectEdits']
-    if any(key in edits for key in ('color', 'roughness', 'metalness')):
-        _finish(meshes, edits, part['file'].lower().endswith('.obj'), linear_color)
+    if any(key in edits for key in ('color', 'roughness', 'metalness', 'materials')):
+        _finish(meshes, edits, part['file'].lower().endswith('.obj'), linear_color, slots or {})
     # Place the editable root at the scaled pivot, then take the spin and
     # stretch in local coordinates without altering the imported hierarchy.
     x, y, z = edits.get('pivot', (0, 0, 0))

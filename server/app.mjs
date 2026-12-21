@@ -19,6 +19,10 @@ import {bridgeRoute,editorAccess} from './editorAccess.mjs'
 import {storagePaths} from './runtime.mjs'
 import {saveHandoff} from './gameHandoff.mjs'
 import {cleanImport,cleanupPreview} from './modelCleanup.mjs'
+import {importPortable} from './portable.mjs'
+import {inspectionCache} from './inspection.mjs'
+import {packageLimit} from '../src/portableProject.js'
+import {validMaterialOverrides} from '../src/objectMaterials.js'
 import {saveMcpHandoff} from './mcp-game.mjs'
 import {renderGameAsset} from './renderGameAsset.mjs'
 import {chooseLocalPath} from './picker.mjs'
@@ -144,12 +148,13 @@ function checkOutfitColors(colors,kind,fitFeet,fitBody){
  demand(entries.every(([key,value])=>allowed.includes(key)&&typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)),error)
  return entries.length?{outfitColors:Object.fromEntries(entries)}:{}
 }
-function checkObjectEdits(edits,source,kind){
+function checkObjectEdits(edits,source,kind,type){
  if(edits===undefined)return {}
  demand(source==='import'&&kind==='Prop','Object edits require an imported prop.')
  demand(edits&&typeof edits==='object'&&!Array.isArray(edits),'Check the object edits.')
  const keys=Object.keys(edits)
- demand(keys.every(k=>['size','pivot','color','roughness','metalness','spin'].includes(k)),'Unknown object edit.')
+ demand(keys.every(k=>['size','pivot','color','roughness','metalness','spin','materials'].includes(k)),'Unknown object edit.')
+ if(edits.materials!==undefined)demand(type==='glb'&&validMaterialOverrides(edits.materials),'Check the GLB material settings.')
  const {size,pivot,color,spin}=edits
  if(size!==undefined)demand(validVector(size)&&size.every(n=>n>=.01&&n<=100),'Check the object stretch factors.')
  if(pivot!==undefined)demand(validVector(pivot)&&pivot.every(n=>Math.abs(n)<=10000),'Check the object pivot.')
@@ -222,7 +227,7 @@ export function buildParts(assets,source,parts){
   if(hiddenLayers!==undefined)demand(kind==='Top'&&!fitFeet&&(!fitBody||fitBody==='top')&&Array.isArray(hiddenLayers)&&
    hiddenLayers.length===1&&['shirt','jacket'].includes(hiddenLayers[0]),'Check the visible clothing layers.')
   return {file:join(assets,key),position,rotation,scale,name:String(name).slice(0,80),
-   ...checkObjectEdits(objectEdits,source,kind),
+   ...checkObjectEdits(objectEdits,source,kind,key.split('.').pop()),
    ...(hiddenLayers?{hiddenLayers}:{}),...(kind==='Top'&&!fitBody?{kind}:{}),
    ...(fitFeet?{fitFeet:true}:{}),...(fitBody?{fitBody}:{}),...checkOutfitColors(outfitColors,kind,fitFeet,fitBody)}
  })
@@ -287,6 +292,7 @@ export function createApp(base,generationOptions){
  const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
  const imports=cleanupPreview()
+ const inspection=inspectionCache()
  let queue=Promise.resolve()
  const server=http.createServer(async(req,res)=>{
   try{
@@ -340,6 +346,12 @@ export function createApp(base,generationOptions){
     demand(!bound||bound===scope,
      'Another window switched folders. Reload to open the new workspace.',409)
    }
+   if(path==='/api/portable'){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
+    const state=settings.active,bytes=await body(req,packageLimit)
+    return send(res,await importPortable({state,settings,bytes,revision:url.searchParams.get('revision'),
+     checkAsset,validateEdits:checkObjectEdits}),201)
+   }
    if(path==='/api/cleanup'){
     demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
     const state=settings.active
@@ -354,11 +366,20 @@ export function createApp(base,generationOptions){
     const input=JSON.parse((await body(req,2048)).toString())
     return send(res,await saveMcpHandoff({input,settings,state,checkAsset,render:request=>renderGameAsset(request,checkObjectEdits)}),201)
    }
+   if(path.startsWith('/api/inspection/')){
+    demand(role==='editor'&&req.method==='GET'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    const state=settings.active
+    const data=await inspection.read(path.slice('/api/inspection/'.length),state)
+    demand(settings.active===state,'The workspace changed. Reload Forma3D.',409)
+    res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':data.length,'Cache-Control':'no-store'})
+    return res.end(data)
+   }
    if(path==='/api/handoff'){
     demand(!bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
     const state=settings.active
     const bytes=await body(req,200*1024*1024)
-    return send(res,await saveHandoff({query:url.searchParams,bytes,settings,state,checkAsset}),201)
+    const saved=await saveHandoff({query:url.searchParams,bytes,settings,state,checkAsset})
+    return send(res,{...saved,inspection:inspection.remember(saved,state)},201)
    }
    if(path.startsWith('/api/generation/')){
     demand(!bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma editor.',403)

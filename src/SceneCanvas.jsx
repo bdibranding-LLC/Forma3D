@@ -8,8 +8,8 @@ import {viewportRatio,frameGate} from './graphicsSettings.js'
 import {createStudioLighting,snapshotCamera} from './studioLighting.js'
 import {visibleInstances} from './sceneModel.js'
 import {environmentAssembly} from './environmentPreview.js'
-import {groundHit,groundHeight} from './scenePlacement.js'
-import {bottomY,constrainTransform,floorPoint,frameFace,frameScene,pickInstance,place,pointerRay,readPlacement,visibleBounds} from './scenePlacement.js'
+import {alignedPosition,dropPosition,geometryBounds,groundHeight,surfacePoint,surfacePosition} from './scenePlacement.js'
+import {bottomY,constrainTransform,frameFace,frameScene,pickInstance,place,pointerRay,readPlacement,visibleBounds} from './scenePlacement.js'
 
 // The grid follows the camera without moving the lines off their world
 // coordinates. It never participates in fit, selection, lighting or export.
@@ -60,6 +60,18 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   const grid = groundGrid()
   const box = new THREE.Box3Helper(new THREE.Box3(), 0xdbc4ff)
   Object.assign(box.material,{transparent:true, opacity:.6, depthWrite:false, toneMapped:false})
+  const preview = new THREE.Box3Helper(new THREE.Box3(), 0x61ffd0)
+  Object.assign(preview.material,{transparent:true, depthTest:false, depthWrite:false, toneMapped:false})
+  preview.visible = false
+  preview.renderOrder = 10
+  const rulerStyle = {color:0xffdf80,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}
+  const ruler = new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial(rulerStyle))
+  const ends = new THREE.Points(ruler.geometry,new THREE.PointsMaterial({...rulerStyle,size:6,sizeAttenuation:false}))
+  ruler.add(ends)
+  ruler.frustumCulled = ends.frustumCulled = false
+  ruler.renderOrder = ends.renderOrder = 9
+  ruler.visible = false
+  let footprint, hover, measureId
   const studio = createStudioLighting(scene,renderer,shadows)
   // The gizmo gets first refusal on pointer down, before OrbitControls.
   const gizmo = new TransformControls(camera,canvas)
@@ -67,7 +79,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   const orbit = new OrbitControls(camera,canvas)
   orbit.rotateSpeed = .72
   orbit.zoomSpeed = .8
-  scene.add(models, camera, grid, box, gizmo.getHelper())
+  scene.add(models, camera, grid, box, preview, ruler, gizmo.getHelper())
   const entries = new Map(), ready = frameGate(fps)
   let state, frame, disposed = false, start, moving, press, loaded, issue, seconds = 0
   let autoFit = true, fitPending = true, focusId = null, movingLastFrame = false
@@ -187,11 +199,17 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     const active = state.duration && state.playing ? null : entries.get(state.project.active)
     if (active) box.box.copy(visibleBounds(active.root))
     box.visible = !!active && !box.box.isEmpty() && state.view!=='Face close-up'
+    const reference = entries.get(measureId)
+    ruler.visible = !!(active && reference && !state.surface && !state.playing)
+    if (ruler.visible) ruler.geometry.setFromPoints([active.root.position,reference.root.position])
+    // Raycast at most once per rendered frame during hover on dense meshes.
+    if (hover && state.surface) previewSurface(hover)
+    hover = null
     if (grid.visible) {
       const distance = camera.position.distanceTo(orbit.target)
       grid.position.set(orbit.target.x, 0, orbit.target.z)
       grid.scale.setScalar(3 * distance)
-      grid.material.uniforms.stepSize.value = 10 ** Math.floor(Math.log10(distance / 6))
+      grid.material.uniforms.stepSize.value = state.snapping?.position || 10 ** Math.floor(Math.log10(distance / 6))
     }
     studio.track(camera,models)
     render()
@@ -234,15 +252,41 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     }
     moving = null
   })
-  orbit.addEventListener('change',draw)
+  function clearPreview() {
+    hover = null
+    if (!preview.visible) return
+    preview.visible = false
+    draw()
+  }
+  const cursor = () => {canvas.style.cursor = state?.surface ? 'crosshair' : 'grab'}
+  orbit.addEventListener('change',() => {clearPreview();draw()})
   orbit.addEventListener('start',() => {canvas.style.cursor = 'grabbing'})
-  orbit.addEventListener('end',() => {canvas.style.cursor = 'grab'})
+  orbit.addEventListener('end',cursor)
   canvas.addEventListener('wheel',() => {autoFit = false},{passive:true})
   const rayAt = (x,y) => pointerRay(camera,canvas.getBoundingClientRect(),x,y)
+  function previewSurface(e) {
+    const entry = entries.get(state.project.active)
+    if (!entry?.assembly.loaded()) return null
+    const hit = surfacePoint(rayAt(e.clientX,e.clientY),entries,entry.item.id)
+    footprint ??= geometryBounds(entry.root)
+    const position = surfacePosition(entry.root,footprint,hit)
+    if (!position) {
+      clearPreview()
+      return null
+    }
+    preview.box.copy(footprint).translate(new THREE.Vector3(...position).sub(entry.root.position))
+    preview.visible = true
+    return position
+  }
+  canvas.addEventListener('pointerleave',clearPreview)
   canvas.addEventListener('pointerdown',e => {
     press = !gizmo.dragging && e.isPrimary && e.button === 0 ? e : null
   })
   canvas.addEventListener('pointermove',e => {
+    if (state?.surface && !e.buttons) {
+      hover = e
+      draw()
+    }
     if (e.buttons && (!press || Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>4)) {
       press = null
       autoFit = false
@@ -251,6 +295,11 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   canvas.addEventListener('pointerup', e => {
     if (press?.pointerId !== e.pointerId) return
     press = null
+    if (state.surface) {
+      const position = previewSurface(e)
+      if (position) callbacks.current.onTransform(state.project.active,{position})
+      return
+    }
     callbacks.current.onSelect?.(pickInstance(rayAt(e.clientX,e.clientY),entries))
   })
 
@@ -267,7 +316,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     studio.configure(state.lighting)
     const visible = visibleInstances(next.project)
     const ids = new Set(visible.map(item => item.id))
-    if (moving && (moving.entry.item.id !== next.project.active || next.tool !== previous.tool ||
+    if (moving && (moving.entry.item.id !== next.project.active || next.tool !== previous.tool || next.surface ||
         !ids.has(moving.entry.item.id))) cancelDrag()
     const empty = !entries.size
     const changed = entries.size !== ids.size || visible.some(item => !entries.has(item.id))
@@ -288,7 +337,14 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
         (changed && (autoFit || empty || !entries.size))) requestFit()
     else if (autoFit && (previous?.duration !== next.duration || (!next.duration && previous?.playing !== next.playing))) requestFit(focusId)
     const active = entries.get(next.project.active)
-    if (!active || next.tool === 'orbit' || (next.duration && next.playing)) gizmo.detach()
+    if (previous?.surface !== next.surface) cursor()
+    if (next.surface || previous?.surface) {
+      clearPreview()
+      footprint = null
+    }
+    gizmo.setTranslationSnap(next.snapping?.position || null)
+    gizmo.setRotationSnap(next.snapping?.rotation ? THREE.MathUtils.degToRad(next.snapping.rotation) : null)
+    if (!active || next.surface || next.tool === 'orbit' || (next.duration && next.playing)) gizmo.detach()
     else {
       if (gizmo.object !== active.root) gizmo.attach(active.root)
       gizmo.setMode(next.tool)
@@ -319,6 +375,10 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     orbit.dispose()
     studio.dispose()
     box.dispose()
+    preview.dispose()
+    ruler.geometry.dispose()
+    ruler.material.dispose()
+    ends.material.dispose()
     grid.geometry.dispose()
     grid.material.dispose()
     renderer.dispose()
@@ -332,13 +392,22 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   const controls = {
     focus:requestFit,
     time:()=>seconds,
+    measure(id) {
+      measureId = id
+      draw()
+    },
     getModels(id) {
       const entry = entries.get(id)
       return entry?.assembly.loaded() ? entry.assembly.models : null
     },
-    dropPoint:(x,y,flat=false) => {
-      const ray=rayAt(x,y)
-      return (!flat&&groundHit(ray,entries)?.toArray())||floorPoint(ray.ray)
+    dropPoint:(x,y,flat=false) => dropPosition(rayAt(x,y),entries,flat,state.snapping?.position),
+    align(id,reference,axis,edge) {
+      const entry = entries.get(id), target = entries.get(reference)
+      if (!entry?.assembly.loaded() || !target?.assembly.loaded()) return false
+      const position = alignedPosition(entry.root,target.root,axis,edge)
+      if (!position) return false
+      callbacks.current.onTransform(id,{position})
+      return true
     },
     ground(id) {
       const entry = entries.get(id)
@@ -356,7 +425,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
 
 export default function SceneCanvas(props) {
   const {quality,antialias,shadows,fps} = usePreferences()
-  const {project,lighting,wire,grid,playing,cursor=0,duration=0,tool,view,resetKey,controlsRef,onCameraReady} = props
+  const {project,lighting,wire,grid,playing,cursor=0,duration=0,tool,view,resetKey,controlsRef,onCameraReady,snapping,surface} = props
   const host = useRef(null), editor = useRef(null), callbacks = useRef(props)
   useLayoutEffect(() => {callbacks.current = props})
   useLayoutEffect(() => {
@@ -379,7 +448,7 @@ export default function SceneCanvas(props) {
     }
   }, [controlsRef,onCameraReady,quality,antialias,shadows,fps])
   useLayoutEffect(() => {
-    editor.current?.update({project,lighting,wire,grid,playing,cursor,duration,tool,view,resetKey})
-  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,resetKey,quality,antialias,shadows,fps])
+    editor.current?.update({project,lighting,wire,grid,playing,cursor,duration,tool,view,resetKey,snapping,surface})
+  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,resetKey,snapping,surface,quality,antialias,shadows,fps])
   return <div ref={host} className="sceneMount" style={{width:'100%',height:'100%',overflow:'hidden'}}/>
 }

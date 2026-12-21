@@ -1,0 +1,8 @@
+.portable>label{display:flex;align-items:center;gap:.6rem;line-height:1.4}
+.portable input[type=checkbox]{width:1rem;height:1rem;accent-color:var(--accent);flex:none}
+.portable input[type=file]{display:block;width:100%;max-width:100%;cursor:pointer}
+.portableContents{display:grid;gap:.4rem;overflow-wrap:anywhere;padding:.85rem;border:1px solid var(--border);border-radius:.7rem}
+.portableContents summary{cursor:pointer}
+.portableContents ul{max-height:9rem;overflow:auto;padding-left:1.2rem}
+.pickerContent .pickerTitleRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-bottom:1.35rem}
+.pickerContent .pickerTitleRow h1{margin:0}

@@ -183,7 +183,7 @@ export function compactFaceTargets(bytes){
  return writeMotionGLB(json,aligned,length)
 }
 
-function writeMotionGLB(json,arrays,length){
+export function writeMotionGLB(json,arrays,length){
  json.buffers[0].byteLength=length
  const encoded=new TextEncoder().encode(JSON.stringify(json))
  const padded=Math.ceil(encoded.length/4)*4

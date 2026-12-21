@@ -30,7 +30,10 @@ export default function ProjectPicker({db,choose,open}){
   </header>
   <section className="projectPicker" aria-labelledby="pickerTitle">
    <div className="pickerContent">
-    <h1 id="pickerTitle">{s('Open a project','Abrir un proyecto')}</h1>
+    <div className="pickerTitleRow">
+     <h1 id="pickerTitle">{s('Open a project','Abrir un proyecto')}</h1>
+     <button className="outline" onClick={()=>open('portable')}>{s('Open .forma3d','Abrir .forma3d')}</button>
+    </div>
     <label className="pickerSearch"><Search/>
      <input type="search" aria-label={s('Search projects','Buscar proyectos')} placeholder={s('Search by name or mode','Buscar por nombre o modo')}
       value={query} onChange={e=>search(e.target.value)}

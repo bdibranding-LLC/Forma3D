@@ -136,6 +136,18 @@ export function useWorkspace(){
  },[saving])
  const retry=useCallback(()=>writer.current?.retry(),[])
  const flush=useCallback(()=>writer.current?.flush(),[])
+ const importPortable=useCallback(async file=>{
+  const previous=writer.current
+  await previous.flush()
+  const revision=previous.savedRevision,local=previous.latest
+  if(!revision)throw Error('Finish saving the current workspace before importing.')
+  const saved=await api('portable?revision='+encodeURIComponent(revision),'POST',file)
+  if(writer.current!==previous||previous.savedRevision!==revision||previous.latest!==local)
+   throw Error('The project was imported, but this tab changed. Reload to see the copy.')
+  const {projects,current}=saved
+  install({...local,revision:saved.revision,projects:[...local.projects,...projects],current})
+  return projects.find(p=>p.id===current)
+ },[install])
  useEffect(()=>{
   function saveNow(event){
    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
@@ -165,7 +177,7 @@ export function useWorkspace(){
   install(latest,next)
   return next.projects.find(p=>p.id===next.current)
  },[install])
- return {db,setDb,assets,preferences,configure,choosing,showProjects,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry,
+ return {db,setDb,assets,preferences,configure,choosing,showProjects,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry,importPortable,
   savedRevision:()=>writer.current?.savedRevision}
 }
 

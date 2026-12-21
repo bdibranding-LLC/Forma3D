@@ -27,7 +27,7 @@ async function prepare({project,state,checkAsset},validateEdits){
  for(const file of files){
   const {key}=file
   requireModel(typeof key==='string'&&/^[a-f0-9-]{36}\.(obj|glb)$/.test(key)&&key.endsWith('.'+file.type)&&validPlacement(file),'Check the model and its transforms.')
-  validateEdits(file.objectEdits,project.source,file.kind)
+  validateEdits(file.objectEdits,project.source,file.kind,file.type)
   if(models.has(key))continue
   const path=join(assets,key)
   const stat=await lstat(path)

@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {McpServer} from '@modelcontextprotocol/server'
 import {z} from 'zod'
 import {browseLibrary,hairValue,matchStyle} from '../src/hair.js'
@@ -8,6 +9,7 @@ import {bridgeToken,modelLink} from './bridgeSession.mjs'
 import {changes,createProject,createScene,describeProject,describeScene,getProject,listLibrary,name,placeAsset,
  placement,projectId,revision,summarize,updateProject} from './mcp-projects.mjs'
 
+const {version}=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'))
 const source=z.enum(['brandon','import']).describe('Brandon template or custom assembly (import).')
 const page={offset:z.int().min(0).default(0),limit:z.int().min(1).max(50).default(20)}
 const stale='Workspace changed. Read the project again and review the new revision before saving or exporting.'
@@ -83,7 +85,7 @@ function jobInfo({id,status,stage,path,render}){
 }
 
 export function createFormaMcp(port,allowWrites=false){
- const server=new McpServer({name:'forma',version:'1.0.0'},{
+ const server=new McpServer({name:'forma',version},{
   instructions:'Use forma_list_characters for saved characters and objects or forma_list_library for scene assets and scenes. Use the latest revision for changes and exports. Ask before starting a Blender job. Game exports use the current Forma3D profile and may run Blender for optional companion files.'
  })
  function tool(name,description,shape,run,{write=false,destructive=false}={}){

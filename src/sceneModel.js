@@ -85,6 +85,35 @@ export function duplicateInstance(scene,id){
  position[0]+=position[0]>9999?-1:1
  return insert(scene,{...structuredClone(item),position})
 }
+export function snapValue(value,step){
+ if(!step)return value
+ const limit=Math.floor(10000/step)
+ const steps=Math.round(Number((value/step).toFixed(9)))
+ return Number((Math.max(-limit,Math.min(limit,steps))*step).toFixed(7))
+}
+export const originDistance=(a,b)=>Math.hypot(...a.position.map((n,i)=>n-b.position[i]))
+
+// Return a single patch so an entire pattern can be undone together. The
+// original stays at the start of the row or the centre of the ring.
+export function duplicatePattern(scene,id,{kind,count,spacing,axis='x'}){
+ const item=findInstance(scene,id)
+ if(!Number.isInteger(count)||count<1||count>sceneLimit-scene.instances.length)
+  throw Error('Check the number of copies.')
+ if(!['row','circle'].includes(kind)||!['x','y','z'].includes(axis)||!Number.isFinite(spacing)||
+    Math.abs(spacing)<.001||(kind==='circle'&&spacing<0))throw Error('Check the pattern spacing.')
+ let patch={instances:scene.instances}
+ for(let i=0;i<count;i++){
+  const position=[...item.position]
+  if(kind==='row')position['xyz'.indexOf(axis)]+=(i+1)*spacing
+  else {
+   const angle=2*Math.PI*i/count
+   position[0]+=Math.cos(angle)*spacing
+   position[2]+=Math.sin(angle)*spacing
+  }
+  patch=insert({...scene,...patch},{...structuredClone(item),position:position.map(n=>Number(n.toFixed(7))+0)})
+ }
+ return patch
+}
 export function updateInstance(scene,id,patch){
  const item=findInstance(scene,id)
  const next={...item,...patch}

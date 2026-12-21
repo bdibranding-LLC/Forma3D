@@ -277,7 +277,8 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
     return <>
      <div className="brandCredit"><img src={companyMark} width="66" height="66" alt="bdibranding"/><div><strong>bdibranding LLC</strong><span>{s('Design and development','Diseño y desarrollo')}</span></div></div>
      <div className="prefLine"><b>Forma3D</b><span>{s('Version','Versión')} {version}</span></div>
-     <p>{s('Local character and object editor and Blender export tools.','Editor local de personajes y objetos con herramientas de exportación para Blender.')}</p>
+     <div className="prefLine"><b>{s('Build','Compilación')}</b><span>{typeof __FORMA_BUILD__==='string'?__FORMA_BUILD__:'local'}</span></div>
+     <p>{s('Local editor for characters, objects and scenes with Blender and game export tools.','Editor local de personajes, objetos y escenas con herramientas de exportación para Blender y juegos.')}</p>
      <small>{s('The bdibranding logo is excluded from the MIT license. All rights reserved.','El logotipo de bdibranding queda excluido de la licencia MIT. Todos los derechos reservados.')}</small>
      <details><summary>{s('MIT license · Forma3D and Scout','Licencia MIT · Forma3D y Scout')}</summary><pre>{license}</pre></details>
      <details><summary>{s('Third-party licenses','Licencias de terceros')}</summary><pre>{notices}</pre></details>

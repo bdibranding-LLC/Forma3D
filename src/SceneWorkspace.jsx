@@ -4,7 +4,8 @@ import {ArrowDownToLine,Box,Camera,Check,ChevronDown,Copy,Eye,EyeOff,Focus,Folde
  Download,Film,Pause,Square,Scaling,Trash2,Upload,UserRound,Volume2,VolumeX,X} from 'lucide-react'
 import {included,missingAsset} from './model.js'
 import {addInstance,duplicateInstance,libraryProjects,refreshInstance,removeInstance,sceneLimit,
- sceneProject,updateInstance,visibleInstances} from './sceneModel.js'
+ sceneProject,snapValue,updateInstance,visibleInstances} from './sceneModel.js'
+import SceneArrange,{SurfaceGuide} from './SceneArrange.jsx'
 import {Modal} from './Panels.jsx'
 import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
@@ -210,7 +211,7 @@ function SceneTimeline({ref,playing,duration,seek,toggle,fps,sound,toggleSound})
  </div>
 }
 
-function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,disabled,assets,hasGround,beginMotion,removeMotion}){
+function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,disabled,assets,hasGround,beginMotion,removeMotion,snapping,children}){
  const t=useText(),[naming,rename]=useState(false)
  const canRefresh=!item.motion&&source&&!missingAsset(source,assets)&&libraryProjects([source]).length&&(!item.fileKey||included(source).some(f=>f.key===item.fileKey))
  return <div className="placement">
@@ -223,9 +224,10 @@ function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,di
    <div className="row"><strong>{t('Transform')}</strong><button className="textButton" onClick={()=>edit({position:[0,0,0],rotation:[0,0,0],scale:1})}>{t('Reset')}</button></div>
    {['position','rotation'].map(k=>{
     const label=t(k==='position'?'Position (m)':'Rotation (°)')
+    const step=snapping[k],limit=step?Math.floor(10000/step)*step:10000
     return <div key={k}><small>{label}</small><div className="vector">{item[k].map((n,i)=>
-     <label key={i}>{'XYZ'[i]}<NumberField label={label+' '+'XYZ'[i]} value={n} step={k==='position'?.01:5}
-      change={v=>edit({[k]:item[k].map((x,j)=>j===i?v:x)})}/></label>)}</div></div>
+     <label key={i}>{'XYZ'[i]}<NumberField label={label+' '+'XYZ'[i]} value={n} min={-limit} max={limit} step={step||(k==='position'?.01:5)}
+      change={v=>edit({[k]:item[k].map((x,j)=>j===i?snapValue(v,step):x)})}/></label>)}</div></div>
    })}
    <label className="row">{t('Scale')}<NumberField label={t('Scale')} value={item.scale} step={.05} min={.00001} change={scale=>edit({scale})}/></label>
   </div>
@@ -235,6 +237,7 @@ function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,di
    <button disabled={disabled} onClick={duplicate}><Copy/>{t('Duplicate')}</button>
    <button onClick={remove}><Trash2/>{t('Remove')}</button>
   </div>
+  {children}
   <div className="sourceAsset">
    <small>{t('Library source')}</small>
    <strong className="instanceTitle">{source?.name||item.project.name}</strong>
@@ -247,7 +250,7 @@ function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,di
  </div>
 }
 
-function SceneInspector({p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion}){
+function SceneInspector({p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion,arrange}){
  const t=useText()
  const item=p.instances.find(i=>i.id===p.active)
  const source=item&&projects.find(project=>project.id===item.sourceId)
@@ -280,8 +283,11 @@ function SceneInspector({p,update,open,select,controls,projects,choose,disabled,
    </div>
    {item?<Placement key={item.id} item={item} edit={patch=>update(old=>updateInstance(old,item.id,patch))}
     refresh={refresh} source={source} choose={choose} controls={controls} disabled={disabled} assets={assets} {...{beginMotion,removeMotion}}
+    snapping={arrange.snapping}
     hasGround={visibleInstances(p).some(i=>i.project.mode==='environment')}
-    duplicate={()=>update(duplicateInstance(p,item.id))} remove={()=>update(removeInstance(p,item.id))}/>:
+    duplicate={()=>update(duplicateInstance(p,item.id))} remove={()=>update(removeInstance(p,item.id))}>
+    <SceneArrange {...{p,item,controls,update,disabled,notify,arrange}}/>
+   </Placement>:
     !!p.instances.length&&<p>{t('Select an item to adjust its placement.')}</p>}
   </div>
   <button className="sceneSettings" onClick={()=>open('files')}><Folder/>{t('Project settings')}</button>
@@ -292,6 +298,7 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
  const t=useText()
  const models=useTrackingModels()
  const [tool,setTool]=useState('translate'),[grid,setGrid]=useState(true),[wire,setWire]=useState(false)
+ const [snapping,setSnapping]=useState({position:0,rotation:0}),[surfaceFor,setSurfaceFor]=useState(null)
  const [playing,play]=useState(false),[ready,setReady]=useState(false),[problem,report]=useState('')
  const [cursor,setCursor]=useState(0),[actor,capture]=useState(null)
  const timeline=useRef(null)
@@ -300,6 +307,14 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
  const controls=useRef(null),cameraReader=useRef(null)
  const bindCamera=useCallback(reader=>{cameraReader.current=reader},[])
  const visible=visibleInstances(p),disabled=loading||p.instances.length>=sceneLimit
+ const subject=visible.find(i=>i.id===p.active)
+ const surface=!!(surfaceFor&&surfaceFor===subject&&ready&&!playing&&!actor&&visible.some(i=>i!==subject&&i.project.mode==='object'))
+ if(surfaceFor&&!surface)setSurfaceFor(null)
+ function toggleSurface(){
+  if(!surface)seek(controls.current?.time()??0)
+  setSurfaceFor(surface?null:subject)
+ }
+ const arrange={snapping,setSnapping,surface,toggleSurface,ready}
  const duration=Math.max(0,...visible.map(i=>i.motion?.duration??0))
  const fps=Math.max(12,...visible.map(i=>i.motion?.fps??0))
  const sources=useRef(new Map())
@@ -398,7 +413,10 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
   function shortcut(e){
    if(e.defaultPrevented||e.repeat||e.altKey||drawer||document.querySelector('dialog[open]')||
      e.target.closest?.('input,textarea,select,[contenteditable]'))return
-   if(e.key==='Escape')expand(false)
+   if(e.key==='Escape'){
+    if(surface)setSurfaceFor(null)
+    else expand(false)
+   }
    if(!p.active||loading)return
    if(e.key==='Delete'){e.preventDefault();update(removeInstance(p,p.active))}
    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){
@@ -409,7 +427,6 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
   window.addEventListener('keydown',shortcut)
   return ()=>window.removeEventListener('keydown',shortcut)
  })
- const subject=visible.find(i=>i.id===p.active)
  const hasFace=hasFaceCamera(subject?.motion)
  const cameraOptions=['Fit',...(hasFace?['Face close-up']:[]),'Overview','Front','Three-quarter','Profile','Back','Top']
  const cameraView=view==='Face close-up'&&!hasFace?'Fit':view
@@ -422,21 +439,23 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
     aria-label={t('Scene preview')} onDragOver={allowDrop} onDrop={drop}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}}>
     <Suspense fallback={null}>
-     <SceneCanvas project={preview} {...{lighting,grid,tool,resetKey,cursor,duration}} view={cameraView} playing={motion&&playing}
+     <SceneCanvas project={preview} {...{lighting,grid,tool,resetKey,cursor,duration,snapping,surface}} view={cameraView} playing={motion&&playing}
       wire={wire&&actor?.project.source!=='brandon'}
       onTime={syncClock}
       controlsRef={controls} onIssue={report} onReady={setReady} onCameraReady={bindCamera}
-      onSelect={select} onTransform={(id,patch)=>update(old=>updateInstance(old,id,patch))}/>
+      onSelect={select} onTransform={(id,patch)=>{setSurfaceFor(null);update(old=>updateInstance(old,id,patch))}}/>
     </Suspense>
     {!!visible.length&&<>
      <div className="float sceneTools" role="group" aria-label={t('Scene tools')}>
       {tools.map(([key,Icon,label])=><button key={key} aria-label={t(label)} title={t(label)}
-       aria-pressed={tool===key} onClick={()=>{
+       aria-pressed={!surface&&tool===key} onClick={()=>{
         if(duration&&playing&&key!=='orbit')seek(controls.current?.time()??0)
+        setSurfaceFor(null)
         setTool(key)
        }}><Icon/><span>{t(label)}</span></button>)}
      </div>
      <RenderTools {...{p,update,cameraReader,lighting,wire,renderRequest}}/>
+     {surface&&<SurfaceGuide cancel={()=>setSurfaceFor(null)}/>}
     </>}
     {!visible.length&&!problem&&<div className="sceneEmpty">
      <Layers3/><h2>{t(p.instances.length?'All items are hidden':'Start your scene')}</h2>
@@ -466,7 +485,7 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
     </div>
     {dragging&&<div className="sceneDrop"><Move3D/>{t('Drop to place')}</div>}
    </section>
-   <SceneInspector {...{p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion}}/>
+   <SceneInspector {...{p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion,arrange}}/>
   </main>
   {importing&&<ImportAsset initial={importing} close={()=>askImport(null)} submit={importAsset}/>}
   {actor&&<VideoMotion item={actor} close={()=>capture(null)} onGenerate={applyMotion}

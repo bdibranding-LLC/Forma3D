@@ -1,5 +1,6 @@
-import {Box3, MathUtils, Matrix4, Plane, Raycaster, Vector2, Vector3} from 'three'
+import {Box3, MathUtils, Matrix3, Matrix4, Plane, Raycaster, Vector2, Vector3} from 'three'
 import {objectDistance} from './objectPreview.js'
+import {snapValue} from './sceneModel.js'
 
 const {clamp, degToRad, radToDeg} = MathUtils
 const floor = new Plane(new Vector3(0,1,0), 0)
@@ -51,16 +52,16 @@ export function visibleBounds(root) {
   return result
 }
 
-// A rotated mesh's box can extend far below its lowest vertex. Use real
-// vertices for grounding, and decoded bounds for GPU-generated strands.
-export function bottomY(root) {
+// Rotated boxes can extend beyond the mesh. Scan real vertices once on an
+// explicit placement action, using decoded bounds for GPU-generated strands.
+function vertexBounds(root, onlyBottom) {
   const vertex = new Vector3(), instance = new Matrix4()
-  let low = Infinity
+  const bounds = new Box3()
   visibleMeshes(root, (mesh, box) => {
-    if (box.min.y >= low && !mesh.isSkinnedMesh) return
+    if (onlyBottom && box.min.y >= bounds.min.y && !mesh.isSkinnedMesh) return
     const {attributes, index, groups} = mesh.geometry
     if (attributes.strandArc) {
-      low = Math.min(low, box.min.y)
+      bounds.union(box)
       return
     }
     const count = index?.count ?? attributes.position.count
@@ -75,12 +76,61 @@ export function bottomY(root) {
         const end = Math.min(count, range.start + range.count)
         for (let j=range.start; j<end; ++j) {
           mesh.getVertexPosition(index ? index.getX(j) : j, vertex)
-          low = Math.min(low, vertex.applyMatrix4(instance).y)
+          vertex.applyMatrix4(instance)
+          if (onlyBottom) bounds.min.y = Math.min(bounds.min.y, vertex.y)
+          else bounds.expandByPoint(vertex)
         }
       }
     }
   })
-  return low
+  return bounds
+}
+
+export const geometryBounds = root => vertexBounds(root, false)
+export const bottomY = root => vertexBounds(root, true).min.y
+
+function validPosition(point) {
+  return point.toArray().every(n=>Number.isFinite(n)&&Math.abs(n)<=10000) ? point.toArray().map(rounded) : null
+}
+
+// Scene instance roots share the world coordinate system. Align just one
+// axis, preserving the other two coordinates as well as scale and rotation.
+export function alignedPosition(root, reference, axis, edge) {
+  if (!['x','y','z'].includes(axis) || !['min','center','max'].includes(edge)) return null
+  const bounds = geometryBounds(root), target = geometryBounds(reference)
+  if (bounds.isEmpty() || target.isEmpty()) return null
+  const anchor = box => edge==='center' ? box.getCenter(new Vector3())[axis] : box[edge][axis]
+  const point = root.position.clone()
+  point[axis] += anchor(target) - anchor(bounds)
+  return validPosition(point)
+}
+
+// Only accept an upward-facing visible surface of another object. Keep the
+// selected item upright, placing the centre of its footprint on the hit.
+export function surfacePoint(ray, entries, selected) {
+  const targets = []
+  for (const [id,{root,item}] of entries) {
+    if (id===selected || item.project.mode!=='object' || item.enabled===false) continue
+    visibleMeshes(root, (mesh,box) => {
+      if (!mesh.geometry.attributes.strandArc && (mesh.isSkinnedMesh || ray.ray.intersectsBox(box))) targets.push(mesh)
+    })
+  }
+  const hit = ray.intersectObjects(targets,false).find(({object,face}) =>
+    face && (!Array.isArray(object.material) || object.material[face.materialIndex]?.visible))
+  if (!hit) return null
+  const {object,instanceId,face,point} = hit
+  const world = new Matrix4()
+  if (instanceId != null) object.getMatrixAt(instanceId,world)
+  world.premultiply(object.matrixWorld)
+  const normal = face.normal.clone().applyNormalMatrix(new Matrix3().getNormalMatrix(world))
+  return normal.y>=.7 && normal.dot(ray.ray.direction)<0 ? point : null
+}
+
+export function surfacePosition(root, bounds, hit) {
+  if (!hit || bounds.isEmpty()) return null
+  const base = bounds.getCenter(new Vector3())
+  base.y = bounds.min.y
+  return validPosition(root.position.clone().add(hit).sub(base))
 }
 
 export function frameScene(camera, controls, bounds, view) {
@@ -155,6 +205,15 @@ export function groundHit(ray, entries) {
 export function groundHeight([x,,z],entries){
   const ray=new Raycaster(new Vector3(x,10001,z),new Vector3(0,-1,0))
   return rounded(groundHit(ray,entries)?.y??0)
+}
+
+export function dropPosition(ray, entries, flat, step) {
+  const point = (!flat && groundHit(ray,entries)?.toArray()) || floorPoint(ray.ray)
+  if (!point || !step) return point
+  point[0] = snapValue(point[0],step)
+  point[2] = snapValue(point[2],step)
+  if (!flat) point[1] = groundHeight(point,entries)
+  return point
 }
 
 export function pickInstance(ray, entries) {

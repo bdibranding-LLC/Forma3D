@@ -10,7 +10,8 @@ import {openEditor} from './editorSession.js'
 import Viewport from './Viewport'
 import Inspector from './Inspector'
 import Wardrobe from './Wardrobe.jsx'
-import {CreateDialog,FilesDialog,ExportDialog} from './Panels'
+import {CreateDialog,FilesDialog,ExportDialog,Modal} from './Panels'
+import {OpenPortable} from './PortableProject.jsx'
 import HairLibrary from './HairLibrary'
 import HairlineEditor from './HairlineEditor'
 import {hairlinePatch} from './hairline'
@@ -58,6 +59,7 @@ function Header({db,save,choose,open,retry,stepBack,compare,loading,missing,brow
    <button className="selectName" onClick={()=>setShow(!show)} aria-expanded={show}><Folder/><span>{db.projects.find(p=>p.id===db.current).name}</span><ChevronDown size={17}/></button>
    {show&&<div className="dropdown">
     <button className="menuTitle" disabled={loading||save!=='Saved locally'} onClick={browse}><FolderOpen/>{language==='es'?'Explorar proyectos':'Browse projects'}</button>
+    <button disabled={loading} onClick={()=>{open('portable');setShow(false)}}><FolderOpen/>{language==='es'?'Abrir .forma3d':'Open .forma3d'}</button>
     {db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
     {!missing&&libraryProjects([current]).length>0&&<button className="menuEnd" onClick={()=>{open('place');setShow(false)}}><Layers3/>{t('Add to scene')}</button>}
     {!missing&&<button className="menuEnd" onClick={()=>{open('files');setShow(false)}}><FolderOpen/>{t('Project settings')}</button>}
@@ -96,7 +98,7 @@ function Rail({p,go,open,drawer}){
 }
 
 function App(){
- const {db,setDb,assets,save,error,conflict,resolveConflict,retry,preferences,configure,flush,savedRevision,choosing,showProjects}=useWorkspace()
+ const {db,setDb,assets,save,error,conflict,resolveConflict,retry,preferences,configure,flush,savedRevision,choosing,showProjects,importPortable}=useWorkspace()
  const renderRequest=useRef(null)
  useAppearance(preferences)
  const t=translator(preferences.language)
@@ -283,6 +285,11 @@ function App(){
   </main>}
   </>}
   {settings}
+  {modal==='portable'&&<Modal title={preferences.language==='es'?'Abrir .forma3d':'Open .forma3d'} open={()=>{if(!loading)open(null)}}>
+   <OpenPortable busy={loading} setBusy={busy} importPortable={importPortable} opened={project=>{
+    setWardrobe(false);showRestored(project);notify((preferences.language==='es'?'Copia abierta · ':'Opened copy · ')+project.name)
+   }}/>
+  </Modal>}
   {review&&<ImportCleanup key={review.id} review={review}/>}
   {(modal==='history'||modal==='recovery')&&<HistoryDialog {...common} initialTab={modal==='recovery'?'recovery':'versions'} db={db} setDb={setDb} save={save} switchProject={switchProject}
    restored={entry=>{showRestored(entry.project);notify(t('Restored “{name}”. Your previous version is in History.',{name:entry.name}))}}/>}

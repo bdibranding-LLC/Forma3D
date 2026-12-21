@@ -18,6 +18,15 @@ export function attachImport(project,original,copy){
  const name=source.name.replace(/\.glb$/i,'')+' (clean).glb'
  const part={...source,key:copy.asset.key,size:copy.asset.size,name,
   cleanup:copy.cleanup,originalKey:source.key,enabled:true}
+ if(source.objectEdits?.materials){
+  const {materials,...edits}=source.objectEdits
+  for(const [slot,value] of Object.entries(materials)){
+   const target=copy.materialMap?.[slot]
+   if(Number.isInteger(target))(edits.materials??={})[target]=value
+  }
+  if(Object.keys(edits).length)part.objectEdits=edits
+  else delete part.objectEdits
+ }
  const files=setPart(project,part)
  if(!existing)files.push({...source,enabled:false})
  return {files,active:part.key}

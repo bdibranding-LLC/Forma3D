@@ -17,6 +17,12 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const commit=git('rev-parse','HEAD')
 assert.equal(commit,process.argv[3],'Pass the full reviewed commit hash after the staging directory.')
 const build=commit.slice(0,7)
+const {version}=JSON.parse(readFileSync('package.json','utf8'))
+const lock=JSON.parse(readFileSync('package-lock.json','utf8'))
+assert.equal(lock.version,version)
+assert.equal(lock.packages[''].version,version)
+assert(/^\d+\.\d+\.\d+$/.test(version)&&version.split('.').every(n=>String(Number(n))===n&&Number(n)<=65535),
+ 'Use a major.minor.patch release version with each field in the range 0–65535.')
 assert.equal(git('status','--porcelain'),'')
 assert(!existsSync('studio')&&!existsSync('public')&&Object.keys(modelDigests).every(name=>!existsSync(join('src',name))))
 assert(process.platform==='win32'&&process.version==='v24.14.1'&&process.arch==='x64')
@@ -60,7 +66,7 @@ for(const path of walk('dist'))take(path)
 for(const name of ['@hono/node-server','@modelcontextprotocol/core','@modelcontextprotocol/server','@modelcontextprotocol/node','@opentelemetry/api','hono','zod','react','scheduler','three']){
  const base='node_modules/'+name
  const pkg=JSON.parse(readFileSync(base+'/package.json'))
- assert.equal(pkg.version,JSON.parse(readFileSync('package-lock.json')).packages[base].version)
+ assert.equal(pkg.version,lock.packages[base].version)
  take(base+'/package.json')
  take(base+'/LICENSE')
  if(name!=='three'){
@@ -71,7 +77,7 @@ for(const name of ['@hono/node-server','@modelcontextprotocol/core','@modelconte
 }
 function template(input,name){
  const path=join(kit,name)
- const text=readFileSync(input,'utf8').replaceAll('@BUILD@',build)
+ const text=readFileSync(input,'utf8').replaceAll('@VERSION@',version).replaceAll('@BUILD@',build)
  writeFileSync(path,text,{flag:'wx'})
  return path
 }
@@ -118,6 +124,6 @@ for(const module of ['windows_upgrade.mjs','windows_legacy_assets.mjs']){
 writeFileSync(join(kit,'install.nsh'),commands.join('\r\n')+'\r\n')
 writeFileSync(join(kit,'uninstall.nsh'),uninstall.join('\r\n')+'\r\n')
 template('tools/installer.nsi','Forma3D.nsi')
-console.log('Staged',files.size,'files,',bytes,'bytes from',commit)
+console.log('Staged Forma3D',version,'build',build,'with',files.size,'files,',bytes,'bytes from',commit)
 console.log('Runtime source modules:',[...files.keys()].filter(k=>k.startsWith('src/')).length)
 console.log('Three.js files:',[...files.keys()].filter(k=>k.startsWith(three)))

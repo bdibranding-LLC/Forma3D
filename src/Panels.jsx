@@ -25,12 +25,14 @@ import {exportStem} from './exportName.js'
 import {RenderOptions} from './RenderTools'
 import {lightingFor} from './renderSettings.js'
 import GameAssetExport from './GameAssetExport.jsx'
+import {PortableExport} from './PortableProject.jsx'
+import ScenePackage from './ScenePackage.jsx'
 
 export function Modal({open,title,children}){
  const t=translator(usePreferences().language)
  const dialog=useRef()
  useEffect(()=>{const d=dialog.current;d.showModal();return()=>d.close()},[])
- return <dialog ref={dialog} onCancel={()=>open(null)} onClick={e=>{if(e.target===dialog.current)open(null)}} aria-label={t(title)}>
+ return <dialog ref={dialog} onCancel={e=>{e.preventDefault();open(null)}} onClick={e=>{if(e.target===dialog.current)open(null)}} aria-label={t(title)}>
   <div className="modalInner"><div className="row"><h1>{t(title)}</h1><button className="icon" aria-label={t('Close dialog')} onClick={()=>open(null)}><X/></button></div>{children}</div>
  </dialog>
 }
@@ -173,13 +175,17 @@ export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeT
   <label className="field">{t('Export format')}
    <select value={format} onChange={e=>setFormat(e.target.value)} disabled={busy}>
     <option value="blend">{t('Blender scene (.blend)')}</option>
+    <option value="portable">{preferences.language==='es'?'Proyecto portátil':'Portable project'} (.forma3d)</option>
+    {scene&&<option value="scene">{preferences.language==='es'?'Paquete de escena Unreal':'Unreal scene package'} (.zip)</option>}
     <option value="game">{preferences.language==='es'?'Recurso de juego':'Game asset'} (.glb + .forma.json)</option>
     <option value="png">{t('Rendered image (.png)')}</option>
     <option value="zip">{t('Workflow package (.zip)')}</option>
    </select>
   </label>
   {format==='game'&&<GameAssetExport project={p} {...{open,notify,busy,setBusy,savedRevision,flush}}/>}
-  {format!=='zip'&&format!=='game'&&<>
+  {format==='portable'&&<PortableExport project={p} {...{busy,setBusy}}/>}
+  {format==='scene'&&scene&&<ScenePackage project={p} {...{busy,setBusy,notify,flush,savedRevision}}/>}
+  {(format==='png'||format==='blend')&&<>
    {empty&&<p className="warning">{t(scene?'Show at least one scene item to export.':!object&&assets.hair?'Choose a library hairstyle or add a GLB or OBJ mesh to enable Blender export.':'Add a GLB or OBJ mesh to enable Blender export.')}</p>}
    {connected===false&&<p className="warning">{t('Blender is unavailable. Check the local installation.')}</p>}
    {!supported(p)&&<p className="warning">{t('Restore the saved head revision before exporting this character.')}</p>}

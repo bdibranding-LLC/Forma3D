@@ -4,6 +4,16 @@ const axes = ['x','y','z']
 const zero = [0,0,0]
 const unit = [1,1,1]
 
+// GLTFLoader associates each material (including vertex-color variants)
+// with the source index. Avoid leaking that bookkeeping via GLB extras.
+const sourceIndices = new WeakMap()
+export function bindMaterialIndices(parser) {
+  for (const [material, ref] of parser?.associations ?? []) {
+    if (material.isMaterial && Number.isInteger(ref?.materials) && ref.materials >= 0 && ref.materials <= 999999)
+      sourceIndices.set(material, String(ref.materials))
+  }
+}
+
 export function objectResized(before, after) {
   const a = before.objectEdits?.size ?? unit, b = after.objectEdits?.size ?? unit
   return (before.scale ?? 1) !== (after.scale ?? 1) || a.some((n, i) => n !== b[i])
@@ -44,26 +54,41 @@ function surface(original) {
     lit.flatShading = !!original.flatShading
   }
   const {roughness, metalness, roughnessMap, metalnessMap} = lit
-  function apply(edits, tint) {
-    const matte = edits.roughness ?? roughness
-    const metal = edits.metalness ?? metalness
-    const rMap = edits.roughness == null ? roughnessMap : null
-    const mMap = edits.metalness == null ? metalnessMap : null
+  const emissive = lit.emissive.clone(), intensity = lit.emissiveIntensity
+  const index = sourceIndices.get(original)
+  function apply(edits, tint, highlight) {
+    const local = index == null ? {} : edits.materials?.[index] ?? {}
+    const r = local.roughness ?? edits.roughness, m = local.metalness ?? edits.metalness
+    const rMap = r == null ? roughnessMap : null
+    const mMap = m == null ? metalnessMap : null
     if (lit.roughnessMap !== rMap || lit.metalnessMap !== mMap) lit.needsUpdate = true
-    Object.assign(lit, {roughness:matte, metalness:metal, roughnessMap:rMap, metalnessMap:mMap})
-    const material = original.isMeshBasicMaterial && edits.roughness == null && edits.metalness == null ? original : lit
-    material.color.copy(color).multiply(tint)
+    Object.assign(lit, {roughness:r ?? roughness, metalness:m ?? metalness, roughnessMap:rMap, metalnessMap:mMap})
+    lit.emissive.set(local.emissive ?? emissive)
+    lit.emissiveIntensity = local.intensity ?? intensity
+    const unlit = original.isMeshBasicMaterial && r == null && m == null && !local.emissive && local.intensity == null
+    const material = unlit ? original : lit
+    if (local.color) material.color.set(local.color)
+    else material.color.copy(color).multiply(tint)
+    if (highlight != null && index === highlight) {
+      material.color.set(0x51fff8)
+      lit.emissive.set(0x1cded5)
+      lit.emissiveIntensity = 1.25
+    }
     return material
   }
   function restore() {
     if (original !== lit) lit.dispose()
     original.color.copy(color)
-    if (original === lit) Object.assign(original, {roughness, metalness, roughnessMap, metalnessMap})
+    if (original === lit) {
+      original.emissive.copy(emissive)
+      Object.assign(original, {roughness, metalness, roughnessMap, metalnessMap, emissiveIntensity:intensity})
+    }
   }
   return {apply, restore}
 }
 
-export function createObjectPreview(group) {
+export function createObjectPreview(group, parser) {
+  if (parser) bindMaterialIndices(parser)
   // The imported scene keeps its hierarchy and local transforms. The outer
   // group places the pivot, and rotation runs about that point in local axes.
   const content = new Group().add(...group.children)
@@ -71,17 +96,46 @@ export function createObjectPreview(group) {
   const rotor = new Group().add(content)
   group.add(rotor)
   const pivot = new Vector3(), tint = new Color()
-  const materials = new Map(), meshes = new Map()
+  const materials = new Map(), meshes = new Map(), slots = new Map()
   content.traverse(node => {
     if (!node.isMesh) return
     meshes.set(node, node.material)
     for (const material of [node.material].flat()) {
       if (!materials.has(material)) materials.set(material, surface(material))
+      const index = sourceIndices.get(material)
+      if (index == null) continue
+      if (!slots.has(index)) slots.set(index, {
+        index, name:typeof material.name === 'string' ? material.name : '', color:'#' + material.color.getHexString(),
+        roughness:material.roughness ?? .5, metalness:material.metalness ?? 0,
+        emissive:'#' + (material.emissive?.getHexString() ?? '000000'), intensity:material.emissiveIntensity ?? 1,
+        texture:!!material.map, uv:true
+      })
+      const channel = material.map?.channel ?? 0
+      if (!node.geometry.getAttribute(channel ? 'uv' + channel : 'uv')) slots.get(index).uv = false
     }
   })
-  let axis
+  let axis, highlight, timer, edits = {}
+  function pick(mesh, materialIndex = 0) {
+    const source = meshes.get(mesh)
+    return sourceIndices.get(Array.isArray(source) ? source[materialIndex] : source)
+  }
+  function refresh() {
+    const apply = material => materials.get(material).apply(edits, tint, highlight)
+    for (const [mesh, original] of meshes)
+      mesh.material = Array.isArray(original) ? original.map(apply) : apply(original)
+  }
+  function flash(index, draw) {
+    clearTimeout(timer)
+    highlight = slots.has(index) ? index : null
+    refresh()
+    if (highlight != null) timer = setTimeout(() => {
+      highlight = null
+      refresh()
+      draw()
+    }, 520)
+  }
   function update(part) {
-    const edits = part.objectEdits ?? {}
+    edits = part.objectEdits ?? {}
     const scale = part.scale ?? 1
     pivot.fromArray(edits.pivot ?? zero)
     group.position.fromArray(part.position ?? zero).addScaledVector(pivot, scale)
@@ -92,9 +146,7 @@ export function createObjectPreview(group) {
     content.position.copy(pivot).negate()
     content.scale.fromArray(edits.size ?? unit)
     tint.set(edits.color ?? 0xffffff)
-    const apply = material => materials.get(material).apply(edits, tint)
-    for (const [mesh, original] of meshes)
-      mesh.material = Array.isArray(original) ? original.map(apply) : apply(original)
+    refresh()
   }
   function animate(elapsedMs) {
     if (!axis) return false
@@ -115,8 +167,9 @@ export function createObjectPreview(group) {
     return box.applyMatrix4(group.matrixWorld)
   }
   function dispose() {
+    clearTimeout(timer)
     for (const value of materials.values()) value.restore()
     for (const [mesh, original] of meshes) mesh.material = original
   }
-  return {update, animate, spinBounds, dispose}
+  return {update, animate, spinBounds, dispose, pick, flash, slots:[...slots.values()].sort((a,b) => a.index - b.index)}
 }

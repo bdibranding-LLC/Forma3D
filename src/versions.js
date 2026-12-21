@@ -69,6 +69,13 @@ export function editProject(db,id,change,time){
         const keys=Object.keys({...before,...after}).filter(k=>after[k]!==before[k])
         if(keys.length===1&&['color','metalness','roughness'].includes(keys[0])&&after[keys[0]]!=null)
           field='object.'+current.key+'.'+keys[0]
+        if(keys.length===1&&keys[0]==='materials'&&after.materials){
+          const slots=Object.keys({...before.materials,...after.materials}).filter(i=>after.materials[i]!==before.materials?.[i])
+          const index=slots[0],a=after.materials[index],b=before.materials?.[index]
+          const fields=Object.keys({...a,...b}).filter(k=>a?.[k]!==b?.[k])
+          if(slots.length===1&&fields.length===1&&a?.[fields[0]]!=null)
+            field='object.'+current.key+'.materials.'+index+'.'+fields[0]
+        }
       }
       const colors=current.outfitColors??{},before=old.outfitColors??{}
       const changed=Object.keys({...before,...colors}).filter(k=>colors[k]!==before[k])

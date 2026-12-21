@@ -5,6 +5,7 @@ import {beardStyle,beardStyles} from '../src/beardStyles.js'
 import {bodyChoices,bodyDefaults} from '../src/bodyOptions.js'
 import {cleanupRecord} from '../src/cleanupProfiles.js'
 import {gameAssets} from '../src/gameProfiles.js'
+import {validMaterialOverrides} from '../src/objectMaterials.js'
 import {hasMustache,pickBeard,toggleMustache} from '../src/facialHair.js'
 import {hairValue} from '../src/hair.js'
 import {pinHead,supported} from '../src/headLock.js'
@@ -71,6 +72,7 @@ const objectOptions=z.object({
  position:vector.default([0,0,0]),rotation:vector.default([0,0,0]),scale:z.number().positive().default(1),
  objectEdits:z.object({
   size:vector.default([1,1,1]),pivot:vector.default([0,0,0]),color:rgb.nullable().default(null),
+  materials:z.custom(validMaterialOverrides).optional(),
   roughness:z.number().min(0).max(1).nullable().default(null),metalness:z.number().min(0).max(1).nullable().default(null),
   spin:z.enum(['x','y','z']).nullable().default(null)
  }).prefault({})
@@ -78,8 +80,9 @@ const objectOptions=z.object({
 function describePart(file,partIndex){
  const clean=cleanupRecord(file.cleanup)
  const edits=objectOptions.safeParse(file)
+ const valid=edits.success&&(!edits.data.objectEdits.materials||file.type==='glb')
  const name=typeof file.name==='string'?file.name.split(/[\\/]/).at(-1).slice(0,255):'Part'
- return {partIndex,name,type:file.type,...(edits.success?edits.data:{invalidEdits:true}),...(clean?{cleanup:clean}:{})}
+ return {partIndex,name,type:file.type,...(valid?edits.data:{invalidEdits:true}),...(clean?{cleanup:clean}:{})}
 }
 function gameChoices(project){
  return gameAssets(project).map(({kind,instance})=>({kind,...(instance?{instanceId:instance}:{})}))

@@ -73,15 +73,15 @@ export function cleanupPreview(){
   clearTimeout(item.timer)
   return unlink(item.path).catch(()=>{})
  }
- async function stage(binding,cleanup,buffer){
+ async function stage(binding,cleanup,buffer,materialMap){
   const token=randomUUID(),path=join(tmpdir(),'forma-preview-'+randomUUID()+'.glb')
   await writeFile(path,buffer,{flag:'wx',mode:0o600})
-  const item={binding,cleanup,path,token,digest:hash(buffer)}
+  const item={binding,cleanup,path,token,digest:hash(buffer),materialMap}
   discard()
   current=item
   item.timer=setTimeout(()=>discard(item),600000)
   item.timer.unref()
-  return {preview:token,cleanup}
+  return {preview:token,cleanup,...(materialMap?{materialMap}:{})}
  }
  async function accept(binding,token,folder,unchanged,save){
   const item=current
@@ -96,7 +96,7 @@ export function cleanupPreview(){
    unchanged()
    await save({key,digest:item.digest,cleanup:item.cleanup})
   }catch(error){await unlink(path).catch(()=>{});throw error}
-  return {asset:{key,size:buffer.length},cleanup:item.cleanup}
+  return {asset:{key,size:buffer.length},cleanup:item.cleanup,...(item.materialMap?{materialMap:item.materialMap}:{})}
  }
  return {stage,accept,discard}
 }
@@ -153,7 +153,27 @@ async function cleanModel({state,checkAsset,options,unchanged,previews,acceptTok
  const cleanup=cleanupRecord({...report,profile:options.profile,kind:options.kind,yaw:options.yaw})
  ensure(cleanup,'Blender returned an incomplete cleanup report.')
  if(!cleanup.applied.length||files.clean.equals(bytes))return {cleanup}
- return previews.stage(binding,cleanup,files.clean)
+ const materialMap=source==='import'&&options.kind==='prop'&&doc.materials?.length?
+  cleanupMaterialMap(doc.materials,checkAsset('glb',files.clean).materials??[]):undefined
+ return previews.stage(binding,cleanup,files.clean,materialMap)
+}
+
+// Blender can reorder or remove slots. Never carry a paint edit to another
+// surface just because its new index matches an old one.
+export function cleanupMaterialMap(before,after){
+ function uniqueNames(items){
+  const names=new Map()
+  items.forEach(({name},index)=>{
+   if(typeof name==='string'&&name.trim())names.set(name,names.has(name)?null:index)
+  })
+  return names
+ }
+ const names=uniqueNames(after),result={}
+ for(const [name,index] of uniqueNames(before)){
+  const target=names.get(name)
+  if(index!=null&&target!=null)result[index]=target
+ }
+ return result
 }
 
 export async function companionFiles(bytes,preferences,checkAsset){
