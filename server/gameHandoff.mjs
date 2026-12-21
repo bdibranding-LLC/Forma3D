@@ -92,8 +92,9 @@ export async function saveHandoff({query,bytes,settings,state,checkAsset}){
   ensure(!bytes.length&&/^[a-f0-9-]{36}\.glb$/.test(item.body.key),'Invalid motion asset.')
   const folder=join(state.data,'assets'),path=join(folder,item.body.key)
   const stat=await lstat(path)
-  ensure((await lstat(folder)).isDirectory()&&stat.isFile()&&stat.size<=200*1024*1024,'Invalid motion file.')
+  ensure((await lstat(folder)).isDirectory()&&stat.isFile()&&stat.nlink===1&&stat.size<=200*1024*1024,'Invalid motion file.')
   bytes=await readFile(path)
+  ensure(bytes.length===stat.size,'The motion file changed during export. Try again.',409)
  }
  let details
  try{

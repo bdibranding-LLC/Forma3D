@@ -10,12 +10,15 @@ export default function CleanupSettings({p,set,s}){
  function toggle(key,label,help){
   return <label className="prefLine">
    <span><b>{label}</b>{help&&<small>{help}</small>}</span>
-   <input type="checkbox" role="switch" aria-label={label} checked={profile[key]} onChange={e=>update(key,e.target.checked)}/>
+   <input type="checkbox" role="switch" aria-label={label} checked={profile[key]??profile.enabled} onChange={e=>update(key,e.target.checked)}/>
   </label>
  }
  const names={prop:s('Objects','Objetos'),character:s('Characters','Personajes'),head:s('Heads','Cabezas')}
  return <>
   <h3>{s('Model cleanup','Limpieza de modelos')} · {profileNames[id]}</h3>
+  {toggle('imports',s('Clean imported GLBs','Limpiar GLB importados'),
+   s('Blender prepares a local copy for review. You can keep the original. Clothing and accessories keep their placement.',
+     'Blender prepara una copia local para revisar. Puedes conservar el original. La ropa y los accesorios mantienen su posición.'))}
   {toggle('enabled',s('Clean generated models on import','Limpiar modelos generados al importar'),
    s('Use local Blender for Meshy and Tripo3D. Review changes before adding a copy. The original stays available.',
    'Usa Blender local con Meshy y Tripo3D. Revisa los cambios antes de añadir una copia. Se conserva el original.'))}

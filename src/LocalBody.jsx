@@ -3,6 +3,7 @@ import {LoaderCircle,RotateCcw,UserRoundPlus,X,ZoomIn,ZoomOut} from 'lucide-reac
 import {usePreferences} from './preferences.jsx'
 import {api} from './storage.js'
 import {bodyChoices,bodyDefaults} from './bodyOptions.js'
+import './bodyDetail.css'
 
 const shirts=['#28746f','#35496e','#a94536','#ceb566','#353338','#e8e4df']
 const skinTones=['#5c382b','#84503a','#af7455','#c88d6e','#dfac8b','#efcbae']
@@ -14,10 +15,12 @@ const closeUp=section=>section==='head'||section==='hair'
 
 function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
  const dialog=useRef(),canvas=useRef(),preview=useRef()
- const previous=p.files.find(f=>f.enabled&&f.bodySettings)?.bodySettings
+ const bodies=p.files.filter(f=>f.enabled&&f.bodySettings)
+ const previous=(bodies.find(f=>f.key===p.active)??bodies[0])?.bodySettings
  const [settings,change]=useState(()=>({...bodyDefaults,...previous}))
  const [section,setSection]=useState(initialSection),[portrait,zoom]=useState(closeUp(initialSection))
  const [ready,setReady]=useState(false),[saving,save]=useState(false),[error,warn]=useState('')
+ const [triangles,setTriangles]=useState(null)
  const patch=(key,value)=>change(old=>({...old,[key]:value}))
  useEffect(()=>{
   let live=true
@@ -33,8 +36,8 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
  useEffect(()=>{
   if(!ready)return
   const frame=requestAnimationFrame(()=>{
-   try{preview.current.update(settings,portrait);warn('')}
-   catch(e){warn(e.message)}
+   try{setTriangles(preview.current.update(settings,portrait));warn('')}
+   catch(e){setTriangles(null);warn(e.message)}
   })
   return ()=>cancelAnimationFrame(frame)
  },[ready,settings,portrait])
@@ -62,9 +65,9 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
    <input aria-label={title} type="color" value={settings[key]} onChange={e=>patch(key,e.target.value)}/>
   </div></div>
  }
- function choices(key,title){
+ function choices(key,title,metric){
   return <div className="bodyChoices" role="group" aria-label={title}>
-   <strong>{title}</strong>
+   <strong>{title}{metric}</strong>
    {Object.entries(bodyChoices[key]).map(([value,label])=>
     <button key={value} aria-pressed={settings[key]===value} onClick={()=>patch(key,value)}>{s(...label)}</button>)}
   </div>
@@ -83,8 +86,14 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
      </div>
     </div>
     <fieldset disabled={saving}>
-     <p>{s('Build a full character on this computer. No credits or photo needed.',
-      'Crea un personaje completo en este equipo. Sin créditos ni foto.')}</p>
+     <div className="bodyDetail">
+      {choices('detail',s('Mesh detail','Detalle de malla'),
+       <output aria-live="polite">{triangles==null?'…':
+        triangles.toLocaleString(s('en-US','es-ES'))+s(' triangles',' triángulos')}</output>)}
+      <small>{previous?s('Creates a new body and keeps the previous one in your files.',
+       'Crea un cuerpo nuevo y conserva el anterior en tus archivos.'):
+       s('Build offline without a photo or credits.','Crea sin conexión, sin foto ni créditos.')}</small>
+     </div>
      <div className="bodySections" role="group" aria-label={s('Customize character','Personalizar personaje')}>
       {Object.entries(sections).map(([key,label])=>
        <button key={key} aria-pressed={section===key} onClick={()=>{setSection(key);zoom(closeUp(key))}}>{s(...label)}</button>)}
@@ -111,7 +120,7 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
      </>}
      <button className="textButton" onClick={()=>{change(bodyDefaults);preview.current?.reset()}}><RotateCcw/>{s('Reset all','Restablecer todo')}</button>
      {error&&<small role="alert" className="warning">{error}</small>}
-     <button className="primary full" disabled={!ready||saving} onClick={create}>{saving?<LoaderCircle className="spin"/>:<UserRoundPlus/>}
+     <button className="primary full" disabled={!ready||saving||triangles==null} onClick={create}>{saving?<LoaderCircle className="spin"/>:<UserRoundPlus/>}
       {p.source==='brandon'?s('Create new character','Crear personaje nuevo'):s('Add to character','Añadir al personaje')}</button>
     </fieldset>
    </div>

@@ -251,9 +251,45 @@ def export(path, selection=False, loose=False):
         raise ValueError('Could not export static model.')
 
 
+def align_lod(objects, low, high):
+    # Edge collapses can lift the feet, shorten the top and shift the
+    # silhouette. Fit the whole level to the same world bounds as the base.
+    start, end = bounds(objects)
+    tolerance = max(1e-7, max(high - low) * 1e-6)
+    if (start - low).length <= tolerance and (end - high).length <= tolerance:
+        return True
+    scale = []
+    for target, reduced in zip(high - low, end - start):
+        if min(target, reduced) <= tolerance:
+            # Preserve flat props. Never squash a solid or stretch a collapsed
+            # axis back into a solid from floating point noise.
+            if abs(target - reduced) > tolerance:
+                return False
+            scale.append(1.)
+        else:
+            scale.append(target / reduced)
+    correction = Matrix.Diagonal((*scale, 1.))
+    correction.translation = (low + high - correction @ (start + end)) * .5
+
+    # Apply that same world correction in each mesh's local coordinates.
+    # This keeps node transforms and off-centre pivots intact, even under
+    # rotated parents. Shared geometry may need different local corrections.
+    for obj in objects:
+        world = obj.matrix_world
+        try:
+            local = world.inverted() @ correction @ world
+        except ValueError:
+            return False
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
+        obj.data.transform(local)
+    return all((actual - expected).length <= tolerance
+               for actual, expected in zip(bounds(objects), (low, high)))
+
+
 def companions(source, folder, objects, settings, applied, skipped):
+    low, high = bounds(objects)
     if settings.get('collision'):
-        low, high = bounds(objects)
         bpy.ops.mesh.primitive_cube_add(size=1, location=(low + high) / 2)
         box = bpy.context.object
         box.name = box.data.name = 'Collision'
@@ -270,15 +306,23 @@ def companions(source, folder, objects, settings, applied, skipped):
                 objects = load(source)
             # UVs and hard normals can split a closed GLB into separate faces.
             # Keep the distance meshes connected while collapsing their edges.
-            geometry(objects, {'weld': True}, set())
-            reduce_meshes(objects, ratio)
-            current = triangles(objects)
-            if current >= previous:
+            try:
+                geometry(objects, {'weld': True}, set())
+                reduce_meshes(objects, ratio)
+                current = triangles(objects)
+                valid = 0 < current < previous and align_lod(objects, low, high)
+            except ValueError:
+                # Invalid bounds or a mesh lost during welding.
+                valid = False
+            if not valid:
+                if level == 2:
+                    # Only reached after this worker created the first level.
+                    (folder / 'lod1.glb').unlink()
                 skipped.add('lods')
+                return
             previous = current
             export(folder / f'lod{level}.glb')
-        if 'lods' not in skipped:
-            applied.add('lods')
+        applied.add('lods')
 
 
 def clean(source, output, options, report):

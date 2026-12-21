@@ -18,6 +18,9 @@ import {createPreferences} from './preferences.mjs'
 import {bridgeRoute,editorAccess} from './editorAccess.mjs'
 import {storagePaths} from './runtime.mjs'
 import {saveHandoff} from './gameHandoff.mjs'
+import {cleanImport,cleanupPreview} from './modelCleanup.mjs'
+import {saveMcpHandoff} from './mcp-game.mjs'
+import {renderGameAsset} from './renderGameAsset.mjs'
 import {chooseLocalPath} from './picker.mjs'
 import {studioLibrary,blenderExecutable,blenderEnvironment} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
@@ -283,6 +286,7 @@ export function createApp(base,generationOptions){
  base??=locations.data
  const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
+ const imports=cleanupPreview()
  let queue=Promise.resolve()
  const server=http.createServer(async(req,res)=>{
   try{
@@ -314,7 +318,7 @@ export function createApp(base,generationOptions){
    if(bridge||role==='model')demand(!blocked&&preferences.integrations!=='off'&&
      (role==='model'||bridgeRoute(req.method,path,preferences.integrations)),'App access is restricted in Forma Settings.',403)
    if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:!!blenderExecutable(preferences.blenderPath),
-    assets:installed,scope,...(bridge?{integrations:preferences.integrations}:{preferences,jobSession:settings.active.jobSession}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true})
+    assets:installed,scope,...(bridge?{integrations:preferences.integrations,gameProfile:preferences.gameProfile,settingsRevision:settings.active.revision}:{preferences,jobSession:settings.active.jobSession}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true})
    if(path==='/api/settings'&&req.method==='GET')return send(res,await settings.describe())
    if(req.method==='POST'&&path.startsWith('/api/settings')){
     const input=JSON.parse((await body(req,16384)).toString())
@@ -335,6 +339,20 @@ export function createApp(base,generationOptions){
     const bound=req.headers['x-forma-scope']||url.searchParams.get('scope')
     demand(!bound||bound===scope,
      'Another window switched folders. Reload to open the new workspace.',409)
+   }
+   if(path==='/api/cleanup'){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    const state=settings.active
+    const unchanged=()=>demand(settings.active===state&&!settings.updating,'Settings changed. Review cleanup again.',409)
+    const input=JSON.parse((await body(req,2048)).toString())
+    unchanged()
+    return send(res,await cleanImport(input,state,checkAsset,unchanged,imports))
+   }
+   if(path==='/api/mcp/handoff'){
+    demand(bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use a connected app with write access.',403)
+    const state=settings.active
+    const input=JSON.parse((await body(req,2048)).toString())
+    return send(res,await saveMcpHandoff({input,settings,state,checkAsset,render:request=>renderGameAsset(request,checkObjectEdits)}),201)
    }
    if(path==='/api/handoff'){
     demand(!bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
@@ -440,5 +458,6 @@ export function createApp(base,generationOptions){
  })
  server.access=editorAccess(server)
  server.once('close',generation.dispose)
+ server.once('close',imports.discard)
  return server
 }

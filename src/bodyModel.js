@@ -12,6 +12,14 @@ const series=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
 const vector=p=>new T.Vector3(...p)
 const tau=2*PI
 
+export function bodyTriangles(model){
+ let count=0
+ model.traverseVisible(mesh=>{
+  if(mesh.isMesh)count+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3
+ })
+ return count
+}
+
 // Shape-preserving cubic interpolation through measured cross sections.
 function profile(rows){
  const last=rows.length-1
@@ -36,6 +44,7 @@ export function bodyModel(options={}){
  for(const c of [shirt,skin,hairColor,eyes,pants])if(typeof c!=='string'||!/^#[\da-f]{6}$/i.test(c))throw Error('Choose a six-digit color.')
  for(const [key,choices] of Object.entries(bodyChoices))
   if(typeof settings[key]!=='string'||!Object.hasOwn(choices,settings[key]))throw Error('Choose a listed body style.')
+ const game=settings.detail==='game'
  const root=new T.Group()
  root.name='Studio athlete'
  const scale=height/1780
@@ -63,7 +72,14 @@ export function bodyModel(options={}){
   root.add(obj)
   return obj
  }
- function sheet(name,mat,n,m,fn,{ring=false,flip=false,caps=false}={}){
+ // Sample the same parametric surfaces at two resolutions before rigging.
+ // Closed rings retain the four cardinal directions. Open sheets retain
+ // both edges, including the mirrored inseam and the garment trim.
+ function sheet(name,mat,n,m,fn,{ring=false,flip=false,caps=false,gameCols,gameRows}={}){
+  if(game){
+   n=gameCols??(ring?max(8,4*Math.round(n/8)):max(2,Math.round(n/2)))
+   m=gameRows??max(2,Math.floor(m/2))
+  }
   const pos=[],idx=[],stride=ring?n:n+1
   const tri=(a,b,c)=>flip?idx.push(a,c,b):idx.push(a,b,c)
   for(let j=0;j<=m;j++){
@@ -95,19 +111,21 @@ export function bodyModel(options={}){
    const [,w,f,b,x=0]=read(y)
    return shape(x+w*sin(a),y,(f+b+(f-b)*cos(a))/2,a)
   }
-  const m=(rows.length-1)*steps
+  // Retain a ring at every measured section, especially fingers and joints.
+  const m=(rows.length-1)*steps,gameRows=(rows.length-1)*max(1,Math.floor(steps/2))
   sheet(name,mat,n,m,(u,v)=>{
    const k=v*(rows.length-1),i=min(rows.length-2,Math.floor(k))
    return point(tau*u,mix(rows[i][0],rows[i+1][0],k-i))
-  },{ring:true,flip,caps:true})
+  },{ring:true,flip,caps:true,gameRows})
   return point
  }
  function cord(name,mat,points,r,closed=false){
   const curve=new T.CatmullRomCurve3(points.map(vector),closed)
-  mesh(name,new T.TubeGeometry(curve,points.length*2,r,7,closed),mat)
+  const segments=game?max(5,Math.ceil(points.length*.6)):points.length*2
+  mesh(name,new T.TubeGeometry(curve,segments,r,game?4:7,closed),mat)
  }
  function oval(name,mat,x,y,z,w,h,d,angle=0){
-  const g=new T.SphereGeometry(1,24,16)
+  const g=new T.SphereGeometry(1,game?12:24,game?8:16)
   g.scale(w,h,d);g.rotateZ(angle);g.translate(x,y,z)
   mesh(name,g,mat)
  }
@@ -147,7 +165,11 @@ export function bodyModel(options={}){
   const [,w,f,b]=head(y),x=w*sin(a)
   return [x,y+(cut==='bald'?5*ease(1700,1775,y):0),cos(a)>0?face(x,y):(f+b+(f-b)*cos(a))/2]
  }
- sheet('Head sculpt',tone,144,126,(u,v)=>skull(tau*u,1547+228*v),{ring:true,caps:true})
+ // Concentrate the game mesh around the nose, mouth and eye sockets.
+ sheet('Head sculpt',tone,144,126,(u,v)=>{
+  const a=tau*u
+  return skull(game?a-.42*sin(a):a,1547+228*v)
+ },{ring:true,caps:true,gameCols:84,gameRows:76})
  loft('Neck',tone,[[1448,78,48,-58],[1490,62,43,-61],[1523,53,46,-69],[1553,52,46,-66],
   [1586,54,49,-64],[1620,55,46,-64]],(x,y,z,a)=>{
    const tendon=bump(abs(sin(a))-.52-.0025*(y-1520),.13)*max(0,cos(a))
@@ -186,7 +208,8 @@ export function bodyModel(options={}){
     const yy=y+(upper?6:-5)*v*(.06+.94*sin(u*PI)**.6)
     return [x,yy,mix(z+.4,face(x,yy)-.6,v)+1.25*sin(v*PI)]
    }
-   sheet(tag+(upper?'upper':'lower')+' eyelid',tone,36,8,rim,{flip:(upper?1:-1)!==side})
+   // localEyes matches the moving crease on this 36-column grid.
+   sheet(tag+(upper?'upper':'lower')+' eyelid',tone,36,8,rim,{flip:(upper?1:-1)!==side,gameCols:36})
   }
   cord(tag+'lash line',brow,series(25,u=>eye(u,1,.6)),.69)
   sheet(tag+'brow',brow,36,5,(u,v)=>{
@@ -199,13 +222,14 @@ export function bodyModel(options={}){
   },{ring:true,flip:side<0})
  }
  const seam=x=>1592+1.9*(x/24)**2+.8*bump(x,4)
+ // Preserve all 18 lip vertices per column for the oral lining.
  for(const upper of [false,true]){
   sheet(upper?'Upper lip':'Lower lip',lip,60,8,(u,v)=>{
    const x=u*48-24,w=.02+.98*sin(PI*u)**.9
    const h=upper?5+1.9*bump(abs(x)-6,4)-1.4*bump(x,3):-7
    const y=seam(x)+v*h*w
    return [x,y,face(x,y)+.38+w*(1-v+1.8*sin(v*PI))]
-  },{flip:!upper})
+  },{flip:!upper,gameCols:60,gameRows:8})
  }
  cord('Mouth',shadow,series(42,t=>{const x=t*48-24,y=seam(x);return [x,y,face(x,y)+.55+sin(PI*t)**.9]}),.57)
 

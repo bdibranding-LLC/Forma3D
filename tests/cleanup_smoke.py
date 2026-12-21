@@ -2,6 +2,7 @@
 import json
 import math
 from pathlib import Path
+import shutil
 import struct
 import sys
 from tempfile import TemporaryDirectory
@@ -58,6 +59,59 @@ def run(source, name, **options):
     return output, json.loads(report.read_text())
 
 
+def check_lods(source, collision=False):
+    objects = load(source)
+    reference = bounds(objects)
+    transforms = {obj.name: obj.matrix_world.copy() for obj in bpy.context.scene.objects}
+    original = stats(objects)
+    _, report = run(source, 'extras', lods=True, collision=collision)
+    assert report['applied'] == (['collision', 'lods'] if collision else ['lods']), report
+    previous = original['triangles']
+    for level in (1, 2):
+        meshes = load(source.with_name(f'lod{level}.glb'))
+        reduced = stats(meshes)
+        low, high = bounds(meshes)
+        print('LOD', source.name, level, reduced['triangles'], 'bottom, top:', low.z, high.z, flush=True)
+        assert 0 < reduced['triangles'] < previous
+        previous = reduced['triangles']
+        assert reduced['texture'] == original['texture']
+        for actual, expected in zip((low, high), reference):
+            assert (actual - expected).length < 1e-5, (actual, expected)
+        # Keep the source nodes and their local pivots in place.
+        for name, expected in transforms.items():
+            actual = bpy.context.scene.objects[name].matrix_world
+            assert all((a - b).length < 1e-5 for a, b in zip(actual, expected)), name
+
+
+def check_transformed(root):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.object.empty_add(location=(2, -1, 8), rotation=(.12, -.31, .63))
+    pivot = bpy.context.object
+    pivot.name = 'Offset pivot'
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, location=(-2, -.4, 1))
+    left = bpy.context.object
+    left.parent = pivot
+    left.scale = (.7, .8, 1.6)
+    # Shared geometry with different rotations, both clear of the floor.
+    right = left.copy()
+    right.location = (1.5, 1.2, -.4)
+    right.rotation_euler = (.8, .5, .3)
+    bpy.context.scene.collection.objects.link(right)
+    source = root / 'offset.glb'
+    bpy.ops.export_scene.gltf(filepath=str(source), export_format='GLB')
+    check_lods(source)
+
+
+def check_scout(root):
+    source = root / 'Scout.glb'
+    shutil.copyfile(Path(__file__).resolve().parents[1] / 'examples' / 'Scout.glb', source)
+    result, report = run(source, 'Scout-clean', height=1.75, ground=True, triangles=7000, loose=True,
+                         normals=True, materials=True, texture=4096)
+    assert math.isclose(report['after']['size'][1], 1.75, abs_tol=1e-5)
+    assert 0 < report['after']['triangles'] <= 7000
+    check_lods(result)
+
+
 def check_flat(root):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.mesh.primitive_plane_add(location=(1, 2, 3))
@@ -70,6 +124,21 @@ def check_flat(root):
     assert mesh.active_material.name.startswith('Forma3D_prop')
     assert mesh.matrix_world == Matrix.Identity(4)
     assert all(abs(v.co.z) < 1e-6 for v in mesh.data.vertices)
+    _, simple = run(model, 'flat-extras', lods=True, collision=True)
+    assert simple['skipped'] == ['lods'] and simple['applied'] == ['collision'], simple
+    assert not list(root.glob('lod*.glb'))
+
+
+def check_small(root):
+    # The second reduction hits the same four-triangle limit as the first.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.mesh.primitive_cone_add(vertices=4)
+    small = root / 'pyramid.glb'
+    bpy.ops.export_scene.gltf(filepath=str(small), export_format='GLB')
+    _, report = run(small, 'pyramid-extras', lods=True, collision=True)
+    assert report['skipped'] == ['lods'] and report['applied'] == ['collision'], report
+    assert not list(root.glob('lod*.glb'))
+    assert stats(load(root / 'collision.glb'))['triangles'] == 12
 
 
 def verify(root):
@@ -97,11 +166,7 @@ def verify(root):
     assert measured['size'][0] > 1.5 * measured['size'][2], measured
     low, high = bounds(objects)
     assert max(abs(low.z), abs(low.x + high.x), abs(low.y + high.y)) < 1e-5
-    _, report = run(result, 'extras', lods=True, collision=True)
-    assert report['applied'] == ['collision', 'lods'], report
-    lods = [stats(load(root / f'lod{n}.glb')) for n in (1, 2)]
-    assert measured['triangles'] > lods[0]['triangles'] > lods[1]['triangles'] > 0
-    assert all(lod['texture'] == 32 for lod in lods)
+    check_lods(result, collision=True)
     collision = load(root / 'collision.glb')
     assert stats(collision)['triangles'] == 12 and stats(collision)['texture'] == 0
     assert collision[0].matrix_world == Matrix.Identity(4)
@@ -112,7 +177,10 @@ def verify(root):
     rot_low, rot_high = bounds(load(turn))
     assert (rot_low - Vector((-original_high.y, original_low.x, original_low.z))).length < 1e-5
     assert (rot_high - Vector((-original_low.y, original_high.x, original_high.z))).length < 1e-5
-    check_flat(root)
+    for test in (check_flat, check_small, check_transformed, check_scout):
+        folder = root / test.__name__
+        folder.mkdir()
+        test(folder)
     try:
         run(source, 'clean', **opts)
     except FileExistsError:

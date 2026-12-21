@@ -71,7 +71,7 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
    <strong><Check/>{s('Game asset saved','Recurso de juego guardado')}</strong>
    <code>{result.path}</code>
    {!!result.companions?.length&&<small>{result.companions.map(file=>file.file).join(' · ')}</small>}
-   {result.lodsSkipped&&<small className="warning">{s('Too few triangles for two smaller LODs. The main model was saved.','No hay suficientes triángulos para dos niveles menores. Se guardó el modelo principal.')}</small>}
+   {result.lodsSkipped&&<small className="warning">{s('Could not create two smaller, aligned LODs. The main model was saved.','No se pudieron crear dos niveles menores alineados. Se guardó el modelo principal.')}</small>}
    <button className="textButton" onClick={async()=>{try{await navigator.clipboard.writeText(result.path);notify(s('Path copied.','Ruta copiada.'))}catch{notify(s('Select the path to copy it.','Selecciona la ruta para copiarla.'))}}}><Copy/>{s('Copy path','Copiar ruta')}</button>
   </div>}
   {error&&<p className="warning long" role="alert">{error}</p>}

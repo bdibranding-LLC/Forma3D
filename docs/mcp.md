@@ -4,7 +4,7 @@ Start **Launch Forma3D.cmd** or `npm start` and keep Forma3D running. The MCP se
 
 Run the bridge under the same OS account as the editor. Each server start creates a separate bridge credential for its port. The bridge reads it automatically from `%LOCALAPPDATA%\Temp\Forma3D Sessions` on Windows or `~/.forma3d-sessions` on other systems. Normal server shutdown removes the file. A restart replaces a stale credential. Keep these files private. Other programs running as your account may also read them. Choose **Settings → Privacy → Local app access → Blocked** to turn off bridge access.
 
-The browser launch link, the bridge credential and the HTTP MCP client token have different permissions. Never put the browser link or the session file contents in a client configuration. A client header alone cannot authorize a request. Editor settings, recovery history, uploads, game handoffs and provider operations require an editor session.
+The browser launch link, the bridge credential and the HTTP MCP client token have different permissions. Never put the browser link or the session file contents in a client configuration. A client header alone cannot authorize a request. Changing settings, recovery history, uploads and provider operations require an editor session. A trusted app with write access can request a game export of an eligible saved project.
 
 ## Connect by command (stdio)
 
@@ -16,7 +16,7 @@ node server/mcp.mjs --config
 
 Copy the `forma` entry into your app’s `mcpServers` object. If the app has separate command and argument fields, use the printed values directly. Keep existing servers in your configuration. Your app starts the Node process and manages its lifetime. Run the command again if you move Forma3D.
 
-The default is **read-only**. To allow a trusted app to create or edit projects, place assets in scenes and start Blender jobs, generate its configuration with `node server/mcp.mjs --config --allow-writes`. Reconnect after changing permissions. **Settings → Privacy → Local app access** in Forma3D can further restrict connected apps.
+The default is **read-only**. To allow a trusted app to create or edit projects, place assets in scenes, export game assets and start Blender jobs, generate its configuration with `node server/mcp.mjs --config --allow-writes`. Reconnect after changing permissions. **Settings → Privacy → Local app access** in Forma3D can further restrict connected apps.
 
 Ask the connected app to “Check Forma3D and list my saved characters.” If your workspace is empty, save a character in the editor or use a write-enabled client to create one.
 
@@ -40,11 +40,11 @@ HTTP listens only on this computer and rejects foreign browser origins. Cloud-on
 
 | Tool | What the client can do |
 | --- | --- |
-| `forma_status` | Check Blender, installed assets, Scene Mode and Environment Mode support, and write access. |
+| `forma_status` | Check Blender, installed assets, Scene Mode and Environment Mode support, the active `gameProfile` and write access. |
 | `forma_list_characters` | Read character and object project IDs, the current selection and workspace revision. |
-| `forma_get_character` | Inspect a character’s settings, stage, visible mesh count and version count by `projectId`. Set `includeGeneratedModels` to `true` to get local GLB links. |
+| `forma_get_character` | Inspect a character, object or environment by `projectId`. Read its settings, stage, visible mesh count, version count, game export choices and revision. Set `includeGeneratedModels` to `true` to get local GLB links for eligible generated models. |
 | `forma_list_library` | List placeable characters, objects and environments in `assets`, saved scene summaries in `scenes`, the active project ID and workspace revision. |
-| `forma_get_scene` | Read a saved scene by `projectId`, including placement IDs, source IDs, visibility, names, transforms, lighting and revision. |
+| `forma_get_scene` | Read a saved scene by `projectId`, including placement IDs, source IDs, visibility, names, transforms, lighting, game export choices and revision. |
 | `forma_search_hairstyles` | Search by `query` with the character’s `source` (`brandon` or `import`). Use the returned `hair` value for that source. |
 | `forma_list_animations` | Look up installed animation IDs for `move`. |
 | `forma_get_job` | Poll a `jobId` until `done` or `error`. A completed job returns its local path. Set `includeImage` to true to receive a completed preview PNG inline. |
@@ -52,11 +52,41 @@ HTTP listens only on this computer and rejects foreign browser origins. Cloud-on
 | `forma_update_character` | With writes enabled, supply a `projectId` and only the desired `changes`. Custom assemblies accept name, hair, hair color and lighting. Brandon also supports sculpt, lip preset, facial hair, shirt color, pose and animation. |
 | `forma_create_scene` | With writes enabled, save an empty scene with a unique `name` and the current `revision`. |
 | `forma_place_asset` | With writes enabled, add a snapshot from the library to a saved scene. Returns the updated scene and revision. |
-| `forma_export` | With writes enabled, queue a new Blender job for a character, object or scene by `projectId`. Choose `format` of `blend`, `preview` or `final`. |
+| `forma_export` | With writes enabled, save one game asset with `format` set to `game`, or queue a Blender job with `blend`, `preview` or `final`. Supply a `projectId` and `revision` for every export. |
 
 Character lists, library lists and hair searches accept `offset` and `limit` (default 20, maximum 50). Library pagination applies independently to assets and scenes. Use `totalAssets` and `totalScenes` to check for more results. The tools omit original reference images, private notes and version snapshots. A connected app can still see names, settings, tags, requested previews and export paths. Check how it handles that data before connecting.
 
 After a generated model has been added and saved in the editor, call `forma_get_character` with `{"projectId":"…","includeGeneratedModels":true}`. Each entry in `generatedModels` gives the source (`local`, `meshy` or `tripo`), kind, name and a `url` for the visible GLB. Each private link permits a GET for that one file for up to five minutes on the same computer. Request another link after switching workspaces or restarting the server. Read-only clients can retrieve eligible generated models. Private template characters and their rig derivatives are excluded.
+
+## Inspect saved edits
+
+Call `forma_list_library` to find the project ID, including IDs for rooms and terrain. Pass that ID to `forma_get_character`. Read-only clients can inspect these fields.
+
+- For an object, `settings.parts` lists visible parts with a zero-based `partIndex`, name, file type, position, rotation and scale. Each part’s `objectEdits` includes axis multipliers (`size`), pivot, color, roughness, metalness and spin axis. A null material value leaves the original material unchanged. A null spin means the loop is off.
+- For a locally created body, `settings.bodySettings` shows the selected visible body’s dimensions, colors, head, hairstyle, outfit and detail level (`detailed` or `game`). The separate `settings.hair` value describes a library hairstyle.
+- Saved cleanup reports appear in each affected object part’s `cleanup` or in a character’s `settings.cleanedParts`.
+- For an environment, `settings.environment` describes the saved layout.
+
+Use the editor to change these details. An imported model can have edits and be eligible for game export even when `generatedModels` is empty.
+
+## Export a game asset
+
+1. Wait for **Saved locally**. Check `forma_status` for `allowWrites` and `gameProfile`. Set the destination and profile in the editor. The client cannot supply a file path or model bytes.
+2. Inspect `gameAssets` and `revision` in `forma_get_character` or `forma_get_scene`. An empty list means there is no eligible game asset. Private template rigs are excluded.
+3. For a prop, environment or standalone walk, call `forma_export` with the saved project ID, latest revision and `"format":"game"`. Omit `instanceId`. For a scene, select one visible walk or video take and include its `instanceId` from `gameAssets`. For example, replace all three identifiers below with values from `forma_get_scene`.
+
+```json
+{
+  "format": "game",
+  "projectId": "scene-project-id",
+  "revision": "latest-workspace-revision",
+  "instanceId": "selected-motion-instance-id"
+}
+```
+
+The call waits for completion and returns `status` of `done`, the GLB `path`, metadata `sidecar` path, `sha256`, asset `kind` and active `profile`. Check `companions` and `lodsSkipped` when present. Optional Blender work can take several minutes. Only queued Blender jobs need `forma_get_job`. If settings or the workspace change during export, review the current settings and read the project again before retrying.
+
+MCP preserves embedded PNG, JPEG and WebP textures. If the same texture controls both roughness and metalness and you override just one of them, use **Export → Game asset** in the editor. It can rewrite that channel while preserving the other. MCP supports leaving both original values in place or overriding both.
 
 ## Assemble a scene
 

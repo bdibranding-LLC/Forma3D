@@ -1,7 +1,9 @@
 import React,{useEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowUpRight,Box,CheckCircle2,ChevronDown,Circle, CircleDot,CloudCheck,Download,Folder,FolderOpen,Image as Picture, Menu,Mountain,PlaySquare,Plus,Shirt,UserRound,Bone,PersonStanding,ScanFace,X,AlertCircle,Check} from 'lucide-react'
-import {character,steps,chapter,reviewed,isPhoto,isVideo,initialView,setPart,missingAsset} from './model'
+import {character,steps,chapter,reviewed,isPhoto,isVideo,initialView,missingAsset} from './model'
+import {attachImport} from './importCleanup.js'
+import ImportCleanup,{useImportCleanup} from './ImportCleanup.jsx'
 import mark from './mark.svg?no-inline'
 import {useWorkspace,upload} from './storage'
 import {openEditor} from './editorSession.js'
@@ -99,6 +101,7 @@ function App(){
  const [epoch,resetEditor]=useState(0)
  const [modal,open]=useState(null),[mode,modeTo]=useState(null),[message,notify]=useState(''),[loading,busy]=useState(false)
  const [jobs,setJobs]=useState({}),[moves,setMoves]=useState([])
+ const {review,inspect}=useImportCleanup(preferences)
  useEffect(()=>{
   function reconnect(){
    if(!location.hash.startsWith('#open='))return
@@ -192,10 +195,22 @@ function App(){
     const type=p.mode==='object'?objectFileKind(file.name):kind
     if(!type)throw Error(t('Choose a GLB, OBJ, PNG, JPEG or WebP file.'))
     const item=await upload(file,type,p.stage)
-    update(old=>({files:setPart(old,item),active:item.key}))
+    const copy=await inspect(item)
+    update(old=>attachImport(old,item,copy))
     if(db.current===p.id)modeTo(isPhoto(item)?'Portrait':isVideo(item)?'Motion':'3D model')
    }
    notify(files.length===1?t('File added to {name}.',{name:p.name}):t('{count} files added to {name}.',{count:files.length,name:p.name}))
+  }catch(e){notify(e.message)}finally{busy(false)}
+ }
+ async function reviewImport(item){
+  if(loading)return
+  busy(true)
+  try{
+   const copy=await inspect(item,true)
+   if(copy){
+    update(old=>attachImport(old,item,copy))
+    modeTo('3D model')
+   }
   }catch(e){notify(e.message)}finally{busy(false)}
  }
  function compare(entry=null){notify('');setReference(entry);open('compare')}
@@ -229,7 +244,9 @@ function App(){
    const names=new Set(db.projects.map(c=>c.name.toLowerCase()))
    let name=stem,n=2
    while(names.has(name.toLowerCase()))name=stem+' '+n++
-   const source={...(object?objectProject(name):character(name)),stage:mesh.stage,files:[mesh],active:mesh.key}
+   const copy=await inspect(mesh)
+   const base=object?objectProject(name):character(name)
+   const source={...base,stage:mesh.stage,...attachImport(base,mesh,copy)}
    const time=Date.now()
    const patch=addInstance(p,source,point)
    setDb(old=>{
@@ -240,7 +257,7 @@ function App(){
    open(null)
   }catch(e){notify(e.message)}finally{busy(false)}
  }
- const common={p,assets,renderRequest,update,add,addGenerated,addWalk,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
+ const common={p,assets,renderRequest,update,add,reviewImport,addGenerated,addWalk,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><div className="shell">
   {!missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
@@ -260,6 +277,7 @@ function App(){
   </main>}
   </>}
   {settings}
+  {review&&<ImportCleanup key={review.id} review={review}/>}
   {(modal==='history'||modal==='recovery')&&<HistoryDialog {...common} initialTab={modal==='recovery'?'recovery':'versions'} db={db} setDb={setDb} save={save} switchProject={switchProject}
    restored={entry=>{showRestored(entry.project);notify(t('Restored “{name}”. Your previous version is in History.',{name:entry.name}))}}/>}
   {modal==='create'&&<CreateDialog {...common} projects={db.projects} create={c=>switchProject(c.id,c)}/>}

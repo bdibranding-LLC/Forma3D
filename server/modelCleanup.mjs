@@ -4,7 +4,7 @@ import {lstat,mkdtemp,readFile,rm,unlink,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {blenderEnvironment,blenderExecutable} from './studio.mjs'
-import {cleanupRecord,importOptions} from '../src/cleanupProfiles.js'
+import {cleanupRecord,importOptions,cleanupOptions,modelKinds} from '../src/cleanupProfiles.js'
 
 const script=resolve(import.meta.dirname,'../worker/clean_generated.py')
 const keyPattern=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.glb$/
@@ -22,8 +22,9 @@ function embeddedModel(bytes,checkAsset){
 }
 async function model(folder,key,checkAsset){
  const info=await lstat(join(folder,key))
- ensure(info.isFile()&&info.size<=200*1024*1024,'Use an ordinary GLB up to 200 MB.')
+ ensure(info.isFile()&&info.nlink===1&&info.size<=200*1024*1024,'Use an ordinary GLB up to 200 MB.')
  const bytes=await readFile(join(folder,key))
+ ensure(bytes.length===info.size,'The model changed during cleanup. Try again.',409)
  return {bytes,doc:embeddedModel(bytes,checkAsset)}
 }
 
@@ -85,7 +86,8 @@ export function cleanupPreview(){
  async function accept(binding,token,folder,unchanged,save){
   const item=current
   ensure(item&&item.binding===binding&&item.token===token,'This preview expired or changed. Run cleanup again.',409)
-  const buffer=await readFile(item.path)
+  current=null
+  const buffer=await readFile(item.path).finally(()=>discard(item))
   ensure(hash(buffer)===item.digest,'The preview changed. Run cleanup again.',409)
   const key=randomUUID()+'.glb',path=join(folder,key)
   unchanged()
@@ -94,7 +96,6 @@ export function cleanupPreview(){
    unchanged()
    await save({key,digest:item.digest,cleanup:item.cleanup})
   }catch(error){await unlink(path).catch(()=>{});throw error}
-  await discard(item)
   return {asset:{key,size:buffer.length},cleanup:item.cleanup}
  }
  return {stage,accept,discard}
@@ -108,27 +109,46 @@ export async function cleanDownload(job,state,checkAsset,unchanged,save,previews
  ensure(profile.enabled,'Turn on automatic cleanup in Game Development first.')
  const options=importOptions(preferences,job.stage)
  const folder=join(data,'assets')
- ensure(job.status==='done'&&typeof job.asset?.key==='string'&&keyPattern.test(job.asset.key)&&
+ ensure(job.status==='done'&&typeof job.asset?.key==='string'&&keyPattern.test(job.asset.key)&&Number.isSafeInteger(job.asset.size)&&
   (await lstat(folder)).isDirectory(),'No completed model for this task.')
- const {bytes,doc}=await model(folder,job.asset.key,checkAsset)
- ensure(job.asset.size===bytes.length,'The original file changed.')
+ return cleanModel({state,checkAsset,options,unchanged,previews,acceptToken,folder,key:job.asset.key,
+  source:job.id,size:job.asset.size,copies:job.copies,
+  save:(fingerprint,copy)=>save({...job,copies:{...job.copies,[fingerprint]:copy}})})
+}
+
+// Imported models are ordinary workspace files. A review token is tied to
+// the exact source bytes, workspace, kind and active profile settings.
+export async function cleanImport(input,state,checkAsset,unchanged,previews){
+ ensure(input&&typeof input==='object'&&!Array.isArray(input)&&
+  Object.keys(input).every(name=>['key','kind','preview'].includes(name)),'Invalid cleanup request.')
+ const {key,kind,preview:acceptToken}=input,folder=join(state.data,'assets')
+ ensure(typeof key==='string'&&keyPattern.test(key)&&(await lstat(folder)).isDirectory(),'Choose a local GLB.')
+ ensure(modelKinds.includes(kind)||kind==='part','Select an object, character, head or part.')
+ ensure(acceptToken===undefined||typeof acceptToken==='string'&&/^[a-f0-9-]{36}$/.test(acceptToken),'Choose a cleanup preview.')
+ const options=cleanupOptions(state.preferences,kind)
+ return cleanModel({state,checkAsset,options,unchanged,previews,acceptToken,folder,key,source:'import',save:()=>{}})
+}
+
+async function cleanModel({state,checkAsset,options,unchanged,previews,acceptToken,folder,key,source,size,copies,save}){
+ const {bytes,doc}=await model(folder,key,checkAsset)
+ unchanged()
+ ensure(size===undefined||size===bytes.length,'The original file changed.')
  if(doc.skins?.length||doc.animations?.length||doc.meshes.some(m=>m.primitives?.some(p=>p.targets?.length)))
   return {protected:true}
  const fingerprint=hash(JSON.stringify([1,hash(bytes),options]))
- const binding=JSON.stringify([state.scope,job.id,job.asset.key,fingerprint])
+ const binding=JSON.stringify([state.scope,source,key,fingerprint])
  if(acceptToken!==undefined){
-  return previews.accept(binding,acceptToken,folder,unchanged,copy=>
-   save({...job,copies:{...job.copies,[fingerprint]:copy}}))
+  return previews.accept(binding,acceptToken,folder,unchanged,copy=>save(fingerprint,copy))
  }
- const cached=job.copies?.[fingerprint]
- if(cached&&typeof cached.key==='string'&&keyPattern.test(cached.key)&&cached.key!==job.asset.key&&cleanupRecord(cached.cleanup)){
+ const cached=copies?.[fingerprint]
+ if(cached&&typeof cached.key==='string'&&keyPattern.test(cached.key)&&cached.key!==key&&cleanupRecord(cached.cleanup)){
   const file=await model(folder,cached.key,checkAsset).catch(()=>null)
   if(file&&hash(file.bytes)===cached.digest){
    unchanged()
    return {asset:{key:cached.key,size:file.bytes.length},cleanup:cleanupRecord(cached.cleanup)}
   }
  }
- const {data:report,files}=await processModel(bytes,options,preferences,checkAsset)
+ const {data:report,files}=await processModel(bytes,options,state.preferences,checkAsset)
  unchanged()
  const cleanup=cleanupRecord({...report,profile:options.profile,kind:options.kind,yaw:options.yaw})
  ensure(cleanup,'Blender returned an incomplete cleanup report.')

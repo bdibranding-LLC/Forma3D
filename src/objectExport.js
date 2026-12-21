@@ -160,6 +160,7 @@ export async function exportObjectGLB(project,options={},models){
    },
    writeTexture(texture,def){delete def.name}
   }))
+  if(models?.imagePlugin)exporter.register(models.imagePlugin)
   const bytes=await exporter.parseAsync(scene,{binary:true,animations:tracks.length?[clip]:[]})
   check()
   return new Uint8Array(bytes)

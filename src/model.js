@@ -66,12 +66,15 @@ function fittedSlot(project,part){
  if(isFittedShoe(project,part))return 'footwear'
  return part.fitBody===false?null:garmentSlot(project,part)
 }
+const offlineBody=f=>f.kind==='Body'&&f.generatedBy==='local'&&f.bodySettings&&!f.walkCycle&&!f.videoMotion
 export function setPart(project,part){
  const head=part.enabled&&part.stage===1&&isMesh(part)
  const slot=part.enabled&&fittedSlot(project,part)
+ const body=part.enabled&&offlineBody(part)
  const files=project.files.map(f=>{
   if(f.key===part.key)return part
-  // A generated original and its cleanup variants are alternate versions.
+  if(f.enabled&&body&&offlineBody(f))return {...f,enabled:false}
+  // An original and its cleanup variants are alternate versions.
   if(f.enabled&&part.enabled&&(part.originalKey||f.originalKey)&&
    (f.originalKey||f.key)===(part.originalKey||part.key))return {...f,enabled:false}
   if(f.enabled&&((head&&f.stage===1&&isMesh(f))||(slot&&fittedSlot(project,f)===slot)))return {...f,enabled:false}

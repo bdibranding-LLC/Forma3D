@@ -65,7 +65,7 @@ function Material({edits,change,t}){
  </section>
 }
 
-function ObjectEditor({p,file,update,t,playing,play,canPlay}){
+function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading}){
  const edits=file.objectEdits||{}
  function change(patch){update(old=>editObject(old,file.key,patch))}
  return <>
@@ -73,7 +73,7 @@ function ObjectEditor({p,file,update,t,playing,play,canPlay}){
    <a className="icon" href={asset(file)} download={file.name} title={t(file.cleanup?'Download cleaned copy':'Download original')} aria-label={t(file.cleanup?'Download cleaned copy':'Download original')}><Download/></a>
   </div>
   <small>{file.type.toUpperCase()} · {(file.size/1048576).toFixed(1)} MB{!file.enabled&&' · '+t('Hidden')}</small>
-  <Transform p={p} update={update} file={file} title="Transform"/>
+  <Transform p={p} update={update} file={file} title="Transform" reviewImport={reviewImport} loading={loading}/>
   <section className="objectGroup">
    <div className="row"><strong><Scan/>{t('Shape')}</strong>
     <button className="textButton" disabled={!edits.size} onClick={()=>change({size:undefined})}>{t('Reset shape')}</button>
@@ -124,7 +124,7 @@ export default function ObjectWorkspace(props){
   <Viewport {...props} modeTo={switchView} spinPreview={playing&&canPlay}/>
   <aside className="inspector objectInspector">
    <div className="scroll" key={selected?.key}>
-    {file?<ObjectEditor p={p} file={file} update={update} t={t} playing={playing} play={play} canPlay={canPlay}/>:
+    {file?<ObjectEditor p={p} file={file} update={update} t={t} playing={playing} play={play} canPlay={canPlay} reviewImport={props.reviewImport} loading={loading}/>:
      <div className="objectStart">
       <h1>{t(selected?'Reference photo':'Create an object')}</h1>
       {selected&&<strong className="photoName">{selected.name}</strong>}

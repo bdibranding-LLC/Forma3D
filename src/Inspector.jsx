@@ -24,6 +24,7 @@ import {usePreferences} from './preferences.jsx'
 import GenerateModel from './GenerateModel.jsx'
 import LocalBody from './LocalBody.jsx'
 import CleanupReport from './CleanupReport.jsx'
+import {importKind} from './importCleanup.js'
 import RigWalk from './RigWalk.jsx'
 
 export function ImportButton({label,accept,kind,add,loading}){
@@ -46,8 +47,8 @@ export function FileList({p,update,files,focus}){
  </div>)}</div>
 }
 const partLabel=kind=>kind==='Top'?'Top (shirt)':kind==='Trousers'?'Trousers (pants)':kind
-export function Transform({p,update,file,hair=false,title}){
- const t=translator(usePreferences().language)
+export function Transform({p,update,file,hair=false,title,reviewImport,loading}){
+ const {language}=usePreferences(),t=translator(language)
  const shoes=!hair&&isFootwear(p,file)
  const slot=hair?null:garmentSlot(p,file)
  const fitted=shoes?isFittedShoe(p,file):Boolean(slot&&isFittedGarment(p,file))
@@ -71,6 +72,8 @@ export function Transform({p,update,file,hair=false,title}){
  {['position','rotation'].map(name=><div key={name}><small>{t(name==='position'?(fitted?'Offset (m)':'Position (m)'):'Rotation (°)')}</small><div className="vector">{settings[name].map((n,i)=><label key={i}>{'XYZ'[i]}<input type="number" step={name==='position'?(fitted?.001:.01):fitted?1:5} value={n} onChange={e=>change(name,settings[name].map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}</div></div>)}
  <label className="row">{t('Scale')}<input className="shortInput" type="number" step={fitted?.01:.05} min=".00001" max="10000" value={settings.scale} onChange={e=>change('scale',Math.min(10000,Math.max(.00001,Number(e.target.value))))}/></label>
  {report}
+ {reviewImport&&importKind(file)&&<button className="outline full" disabled={loading} onClick={()=>reviewImport(file)}>
+  {language==='es'?'Limpiar modelo':'Clean up model'}</button>}
  </div>
 }
 function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){

@@ -1,0 +1,4 @@
+.bodyDetail{display:grid;gap:.5rem}
+.bodyDetail strong{display:flex;justify-content:space-between;gap:.3rem;flex-wrap:wrap}
+.bodyDetail output{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.bodyDetail small{line-height:1.4;margin:0}

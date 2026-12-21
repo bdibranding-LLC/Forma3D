@@ -18,6 +18,10 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 - [x] Added verified Windows update cleanup for obsolete bundles, including the two earlier Forma3D installers. Tests cover edited and unknown files, projects, exports, custom storage, links and interrupted updates.
 - [x] Added profile-based cleanup for completed Meshy and Tripo3D downloads. Checked the original, clean copy, static LODs, collision and metadata locally with Scout and synthetic meshes. Paid services were not contacted.
 - [x] Verified offline head, hair and outfit options with saved character settings and local walk tests.
+- [x] Added automatic and manual local GLB cleanup, protected rigged and animated files and checked that imported originals remain available.
+- [x] Aligned both static LODs with the main prop’s bounds and checked Scout, rotated assemblies, flat geometry and collision output.
+- [x] Verified Game mesh detail on an offline character, including a 22-bone walk and facial animation.
+- [x] Extended [MCP inspection and game exports](docs/mcp.md). Checked write permissions, revision changes, embedded materials and selected scene takes with local fixtures.
 - [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, LODs, collision, room groups and door pivot.
 
 ## Completed locally

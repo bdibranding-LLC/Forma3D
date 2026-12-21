@@ -5,7 +5,7 @@ export const textureLimits=[0,512,1024,2048,4096,8192]
 export const turns=[0,90,180,-90]
 const switches=['enabled','weld','loose','normals','islands','materials','lods','collision']
 const template=Object.freeze({
- enabled:true,weld:false,loose:true,normals:true,islands:false,materials:true,
+ enabled:true,imports:true,weld:false,loose:true,normals:true,islands:false,materials:true,
  texture:4096,yaw:0,lods:false,collision:false,
  prop:Object.freeze({height:0,triangles:0,ground:true}),
  character:Object.freeze({height:0,triangles:0,ground:true}),
@@ -18,7 +18,8 @@ function sameKeys(record,example){
 }
 export function validCleanupProfiles(record){
  return !!sameKeys(record,cleanupDefaults)&&Object.values(record).every(p=>
-  !!sameKeys(p,template)&&switches.every(key=>typeof p[key]==='boolean')&&
+  !!p&&typeof p==='object'&&!Array.isArray(p)&&!!sameKeys({imports:true,...p},template)&&
+  (!Object.hasOwn(p,'imports')||typeof p.imports==='boolean')&&switches.every(key=>typeof p[key]==='boolean')&&
   textureLimits.includes(p.texture)&&turns.includes(p.yaw)&&modelKinds.every(kind=>{
    const v=p[kind]
    return !!sameKeys(v,template[kind])&&typeof v.ground==='boolean'&&Number.isFinite(v.height)&&
@@ -29,10 +30,17 @@ export function validCleanupProfiles(record){
 // Normalize a source to the editor's +Z convention. The export profile
 // subsequently applies its own scale and front once, to the whole assembly.
 export function importOptions(preferences,stage){
- const profile=preferences.gameProfile,p=preferences.cleanupProfiles[profile]
  const kind=({1:'head',3:'character',4:'prop'})[stage]
  if(!kind)throw Error('Choose a generated object, head or body.')
+ return cleanupOptions(preferences,kind)
+}
+
+export function cleanupOptions(preferences,kind){
+ const profile=preferences.gameProfile,p=preferences.cleanupProfiles[profile]
  const {yaw,weld,loose,normals,islands,materials,texture}=p
+ // Parts such as clothing already share the body coordinate system.
+ if(kind==='part')return {profile,kind,height:0,triangles:0,ground:false,yaw:0,weld,loose,normals,islands,materials,texture}
+ if(!modelKinds.includes(kind))throw Error('Choose an object, body, head or part.')
  return {profile,kind,...p[kind],yaw,weld,loose,normals,islands,materials,texture}
 }
 
@@ -47,7 +55,7 @@ const steps=(array,allowed)=>Array.isArray(array)&&array.length<=allowed.length&
 // Both the workspace and the saved job can contain user-edited data.
 // Copy only validated metrics and enum values to the export.
 export function cleanupRecord(value){
- if(!value||typeof value.profile!=='string'||!Object.hasOwn(profileNames,value.profile)||!modelKinds.includes(value.kind)||
+ if(!value||typeof value.profile!=='string'||!Object.hasOwn(profileNames,value.profile)||!(modelKinds.includes(value.kind)||value.kind==='part')||
   !turns.includes(value.yaw)||!validStats(value.before)||!validStats(value.after)||
   !steps(value.applied,appliedSteps)||!steps(value.skipped,skippedSteps))return null
  const stats=({triangles,size,texture})=>({triangles,size:[...size],texture})

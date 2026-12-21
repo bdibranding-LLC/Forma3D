@@ -34,7 +34,10 @@ async function connect(port,signal){
    if(method==='POST')throw Error('Forma did not confirm the operation. Check the workspace or exports before retrying.')
    throw Error('Cannot reach Forma at '+origin+'. Start Launch Forma3D.cmd or npm start and check FORMA_PORT.')
   }
-  if(response.status===409)throw Error(stale)
+  // The handoff route also reports busy workers and settings changes as 409.
+  // Missing asset errors can contain the private workspace path and file key.
+  if(response.status===409&&path!=='/api/mcp/handoff')throw Error(stale)
+  if(response.status===404&&path==='/api/mcp/handoff')throw Error('Check the saved model and export folder in Forma3D.')
   if(response.status===500)throw Error('Forma could not read or save local data. Check the server and available disk space.')
   if(!response.ok)throw Error(value?.error||'Forma returned HTTP '+response.status+'.')
   return value
@@ -81,7 +84,7 @@ function jobInfo({id,status,stage,path,render}){
 
 export function createFormaMcp(port,allowWrites=false){
  const server=new McpServer({name:'forma',version:'1.0.0'},{
-  instructions:'Use forma_list_characters for saved characters and objects or forma_list_library for scene assets and scenes. Use the latest revision for changes and exports. Ask before starting a Blender job.'
+  instructions:'Use forma_list_characters for saved characters and objects or forma_list_library for scene assets and scenes. Use the latest revision for changes and exports. Ask before starting a Blender job. Game exports use the current Forma3D profile and may run Blender for optional companion files.'
  })
  function tool(name,description,shape,run,{write=false,destructive=false}={}){
   if(write&&!allowWrites)return
@@ -90,7 +93,9 @@ export function createFormaMcp(port,allowWrites=false){
    annotations:{readOnlyHint:!write,destructiveHint:destructive,idempotentHint:!write,openWorldHint:false}
   },async(args,ctx)=>{
    try{
-    const signal=AbortSignal.any([ctx.mcpReq.signal,AbortSignal.timeout(15000)])
+    // Allow time for local mesh rendering and optional Blender companions.
+    const timeout=name==='export'&&args.format==='game'?480000:15000
+    const signal=AbortSignal.any([ctx.mcpReq.signal,AbortSignal.timeout(timeout)])
     const data=await run(await connect(port,signal),args)
     return data.structuredContent?data:result(data)
    }catch(error){
@@ -98,9 +103,9 @@ export function createFormaMcp(port,allowWrites=false){
    }
   })
  }
- tool('status','Check the local Forma server, installed asset packs, Blender and MCP write access.',{},
+ tool('status','Check the local Forma server, installed asset packs, Blender, active game profile and MCP write access.',{},
   ({health})=>({app:health.app,blender:health.blender,assets:health.assets,sceneMode:health.sceneMode===true,
-   environmentMode:health.environmentMode===true,allowWrites:allowWrites&&health.integrations!=='read'}))
+   gameProfile:health.gameProfile,environmentMode:health.environmentMode===true,allowWrites:allowWrites&&health.integrations!=='read'}))
  tool('list_characters','List saved characters and object projects, the active project ID and workspace revision. A new workspace has a null revision.',page,
   async({workspace},{offset,limit})=>{
    const db=await workspace()
@@ -108,7 +113,7 @@ export function createFormaMcp(port,allowWrites=false){
    return {revision:db.revision,currentProjectId:db.current,total:characters.length,
     characters:characters.slice(offset,offset+limit).map(summarize)}
   })
- tool('get_character','Read saved settings, stage, version count and revision. Request includeGeneratedModels for private five-minute GLB links to eligible visible models.',
+ tool('get_character','Read a character, object or environment, including visible prop transforms and edits, offline body settings, game export choices, stage, version count and revision. Request includeGeneratedModels for private five-minute GLB links to eligible visible generated models.',
   {projectId,includeGeneratedModels:z.boolean().default(false)},
   async({workspace,generatedModels},{projectId,includeGeneratedModels})=>{
    const db=await workspace()
@@ -120,7 +125,7 @@ export function createFormaMcp(port,allowWrites=false){
   })
  tool('list_library','List placeable characters, objects and environments, saved scenes and workspace revision. Pagination applies to each list separately.',page,
   async({workspace,health},args)=>listLibrary(await workspace(),args,health.assets))
- tool('get_scene','Read placement transforms, visibility, lighting and revision for a saved scene. Use a scene projectId from forma_list_library.',
+ tool('get_scene','Read placement transforms, visibility, lighting, available gameAssets with instanceId, and revision for a saved scene. Use a scene projectId from forma_list_library.',
   {projectId},async({workspace},{projectId})=>{
    const db=await workspace()
    return describeScene(db,db.projects.find(p=>p.id===projectId))
@@ -163,8 +168,16 @@ export function createFormaMcp(port,allowWrites=false){
    const db=await workspace(args.revision)
    return updateProject(api,db,health.assets,()=>library(db),args)
   },{write:true,destructive:true})
- tool('export','Queue a new .blend (about 770 MB for Brandon) or front-facing PNG of a character, object or scene. Use forma_get_job for the result. Does not change the project.',
-  {projectId,revision,format:z.enum(['blend','preview','final'])},async({api,workspace,health,library},{projectId,revision,format})=>{
+ tool('export','Save one game GLB and .forma.json with the active profile and optional Blender companion files. A scene requires the instanceId of one eligible walk or take. Game exports return paths directly. For blend or PNG, queue a Blender job and poll forma_get_job.',
+  {projectId,revision,format:z.enum(['blend','preview','final','game']),
+   instanceId:projectId.optional().describe('Only for game exports of a scene. Use an instanceId from forma_get_scene gameAssets.')},
+  async({api,workspace,health,library},{projectId,revision,format,instanceId})=>{
+   if(format==='game'){
+    if(health.integrations!=='enabled')throw Error('Game exports require write access in Forma3D.')
+    if(!health.gameProfile||health.settingsRevision===undefined)throw Error('Restart Forma3D to enable game exports.')
+    return api('mcp/handoff','POST',{projectId,revision,instanceId,settingsRevision:health.settingsRevision})
+   }
+   if(instanceId!==undefined)throw Error('Only game exports of a scene accept an instanceId.')
    const db=await workspace(revision)
    const p=getProject(db,projectId)
    const catalog=typeof p.hair==='string'||health.assets.hair&&[1,2].includes(p.hair)?await library(db):[]

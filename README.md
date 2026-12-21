@@ -41,7 +41,7 @@ Start with [Scout](#try-the-included-character). Choose **Export → Save Blende
 ## Create an object
 
 1. Choose **New project → Object mode**, enter a name, and click **Create object project**. Object projects start with an empty scene. Existing characters keep their original workflow.
-2. To work offline, drag in a self-contained GLB or plain OBJ. Use **Add photos** to save local references. Switch between **Reference** and **3D model** to check your work.
+2. To work offline, drag in a self-contained GLB or plain OBJ. For GLBs, review the local [cleanup report](docs/settings.md#model-cleanup) and choose **Add cleaned copy** or **Use original**. Use **Add photos** to save local references. Switch between **Reference** and **3D model** to check your work.
 3. To generate a textured GLB, add a Meshy or Tripo3D key in **Settings → API keys**, turn off **Local-only mode** and save. Choose **Generate object from photo**. Select a PNG, JPEG or WebP up to 20 MB, use a saved reference, or choose **Multiple views**. Show the entire object against a plain background.
 4. Check the preview and provider before confirming the image upload and credit charge. When the task finishes, click **Add to project**. Reopen **Generate object from photo → Recent tasks** to resume a pending task without paying for a new one.
 
@@ -107,7 +107,9 @@ Keep the face and fingers large enough to see, with the hands clear of the face.
 
 Open **Body & outfit → Create body locally**. Blank characters also have **Create character offline** under **Head sculpt** and **Appearance**. Choose a head shape, hairstyle, outfit, colors and proportions. Drag to rotate the preview, then select **Add to character**. Forma3D saves a clothed adult in an A-pose as a static GLB with its settings. This works offline without a photo, key, Blender installation or credits. Generating again hides the previous body and keeps it in the project. Starting from the Brandon template creates a separate character.
 
-**Generated model cleanup** runs in local Blender 5.2 when adding a completed Meshy or Tripo3D task. Choose a profile under **Settings → Game Development** to adjust size, pivot, geometry and texture limits. Review the changes, then use the cleaned copy or the untouched download. [Cleanup and optional game files](docs/settings.md#model-cleanup) explains the defaults and how to switch versions.
+**Mesh detail** starts on **Detailed** for new characters and legacy projects. Choose **Game** to see a live triangle count for the lighter body. For example, Tapered, Curls and Track jacket at the default proportions use 53,844 triangles in Game and 208,980 in Detailed. Select a saved body in the file list to switch versions. **Rig and walk** uses the selected body.
+
+**Model cleanup** runs in local Blender 5.2 for compatible imported GLBs and completed Meshy or Tripo3D tasks. Use the two switches under **Settings → Game Development** to control the sources independently. For a previously imported GLB, select the original and choose **Clean up model**. [Cleanup and optional game files](docs/settings.md#model-cleanup) explains how to adjust the profile and compare versions.
 
 For optional image generation, open **Settings → API keys** and add your Meshy or Tripo3D key. You can also set `MESHY_API_KEY` or `TRIPO_API_KEY` before starting the server. Turn off **Local-only mode**, save changes and test the key. Under **Head sculpt** or **Body & outfit**, choose **Generate head from image** or **Generate body from image**. Review the image and provider before confirming the upload and credit charge. Return to **Recent tasks** to resume an existing job or add its GLB to the character.
 

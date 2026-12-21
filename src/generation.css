@@ -58,6 +58,14 @@
 .cleanupReport dt{margin-top:.45rem;color:var(--muted)}
 .cleanupReport dd{margin:0}
 .cleanupReport small{display:block;line-height:1.45}
+.importCleanup .importSource{display:flex;align-items:center;gap:1rem}
+.importCleanup .importSource>svg{flex:none;color:var(--accent);width:2rem;height:2rem}
+.importCleanup .importSource h1{overflow-wrap:anywhere;font-size:1.16rem;margin:.18rem 0 0}
+.importCleanup p[role=status]{display:flex;align-items:center;gap:.7rem}
+.importCleanup .cleanupReport{padding:1rem;font-size:.97rem}
+.importCleanup .cleanupReport dl{margin:.7rem 0}
+.importCleanup .cleanupReport dt{margin-top:.65rem;font-size:.85rem}
+.importCleanup .cleanupReport dd{margin-top:.18rem}
 .genSetup .textButton{justify-self:start}
 .genLaunch.outline,.genLaunch.primary{height:auto;min-height:2.66rem;padding:.56rem;white-space:normal}
 .bodyDialog{width:min(51rem,calc(100% - 1.5rem))}

@@ -4,7 +4,7 @@ Run these optional checks from the repository root in PowerShell on Windows. The
 
 ## Check Blender import and export
 
-The Blender 5.2 checks create synthetic inputs in temporary folders and work without the studio library. If Blender is installed elsewhere, set `$env:FORMA_BLENDER` to the full path of `blender.exe`.
+The Blender 5.2 checks use synthetic inputs and copies of the included Scout sample in temporary folders and work without the studio library. If Blender is installed elsewhere, set `$env:FORMA_BLENDER` to the full path of `blender.exe`.
 
 ```powershell
 $blender = $env:FORMA_BLENDER
@@ -22,9 +22,9 @@ Each script should exit successfully and print the indicated message.
 | [Import](../worker/smoke.py) | `VERIFIED import` | Imports an OBJ and a GLB, saves a scene, refuses a second write and reopens the scene to check transforms. |
 | [Object export](../tests/blender_object_export.py) | `VERIFIED object edits` | Checks a textured material, rotation around all three axes, PNG output and camera framing with and without an editor camera. |
 | [Scene export](../tests/blender_scene_export.py) | `VERIFIED multi-project placement` | Checks independent placements, duplicate animated imports, object edits and camera framing. |
-| [Model cleanup](../tests/cleanup_smoke.py) | `VERIFIED static cleanup` | Checks transforms, texture resizing, mesh reduction, LODs, collision and protected models. |
+| [Model cleanup](../tests/cleanup_smoke.py) | `VERIFIED static cleanup` | Checks transforms, texture resizing, mesh reduction, aligned LOD bounds on Scout and rotated assemblies, collision and protected models. |
 
-To exercise [the full cleanup request](../tests/model-cleanup.test.mjs) with Scout in temporary storage, set `$env:FORMA_TEST_BLENDER = '1'` and run `node --test tests/model-cleanup.test.mjs`. The test supplies a local task record, checks preview acceptance and reuse, and compares the original bytes. It does not contact a provider.
+To exercise the [local import](../tests/import-cleanup.test.mjs) and [generated model](../tests/model-cleanup.test.mjs) routes with Scout in temporary storage, set `$env:FORMA_TEST_BLENDER = '1'` and run `node --test tests/import-cleanup.test.mjs tests/model-cleanup.test.mjs`. The tests check original bytes, review tokens, manual cleanup, workspace changes and download reuse without contacting a provider.
 
 On a machine with the private studio pack, run the scene script separately with `--studio` after the final `--` to include two independently posed and dressed Brandon characters. Allow several gigabytes of free temporary space.
 

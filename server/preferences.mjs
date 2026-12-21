@@ -29,6 +29,9 @@ function validate(input){
  const p={...defaults,...input}
  requireSetting(validProfiles(p.gameProfiles),'Check the game export profiles.')
  requireSetting(validCleanupProfiles(p.cleanupProfiles),'Check model cleanup heights, triangle budgets and texture limits.')
+ // Upgrades inherit the prior cleanup choice once. Each switch then stands alone.
+ p.cleanupProfiles=Object.fromEntries(Object.entries(p.cleanupProfiles).map(([id,profile])=>
+  [id,{imports:profile.enabled,...profile}]))
  for(const [key,allowed] of Object.entries(options))requireSetting(allowed.includes(p[key]),'Unsupported '+key+' option.')
  for(const field of paths)requireSetting(localPath(p[field]),'Choose an absolute local path for '+field+'.')
  requireSetting(!/[{}#]/.test(p.exportPath),'Choose a folder without Blender frame or template characters (#, {, }).')

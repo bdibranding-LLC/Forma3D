@@ -64,5 +64,5 @@ export function bridgeRoute(method,path,permission){
  if(permission==='off')return false
  if(method==='GET')return ['/api/health','/api/workspace','/hair/forma-tags.json','/moves.json'].includes(path)||
    /^\/api\/(?:build\/[\da-f-]{36}|render\/[\da-f-]{36}\.png)$/.test(path)
- return method==='POST'&&permission==='enabled'&&['/api/workspace','/api/build'].includes(path)
+ return method==='POST'&&permission==='enabled'&&['/api/workspace','/api/build','/api/mcp/handoff'].includes(path)
 }

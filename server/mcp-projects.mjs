@@ -2,6 +2,9 @@ import {isDeepStrictEqual} from 'node:util'
 import {randomUUID} from 'node:crypto'
 import {z} from 'zod'
 import {beardStyle,beardStyles} from '../src/beardStyles.js'
+import {bodyChoices,bodyDefaults} from '../src/bodyOptions.js'
+import {cleanupRecord} from '../src/cleanupProfiles.js'
+import {gameAssets} from '../src/gameProfiles.js'
 import {hasMustache,pickBeard,toggleMustache} from '../src/facialHair.js'
 import {hairValue} from '../src/hair.js'
 import {pinHead,supported} from '../src/headLock.js'
@@ -55,15 +58,58 @@ export function summarize(p){
  return {projectId:p.id,name:p.name,source:p.source,stage:p.mode==='object'?'Object mode':steps[p.stage]?.title,visibleMeshes:included(p).length}
 }
 
+// Only project-level edits and selected parameters belong in a read response.
+// Never forward the saved file record, raw download, task ID or arbitrary extras.
+const rgb=z.string().regex(/^#[0-9a-fA-F]{6}$/)
+const bodyOptions=z.object({
+ height:z.number(),build:z.number(),shoulders:z.number(),
+ skin:rgb,shirt:rgb,pants:rgb,hairColor:rgb,eyes:rgb,
+ head:z.enum(Object.keys(bodyChoices.head)),hair:z.enum(Object.keys(bodyChoices.hair)),
+ outfit:z.enum(Object.keys(bodyChoices.outfit)),detail:z.enum(Object.keys(bodyChoices.detail))
+})
+const objectOptions=z.object({
+ position:vector.default([0,0,0]),rotation:vector.default([0,0,0]),scale:z.number().positive().default(1),
+ objectEdits:z.object({
+  size:vector.default([1,1,1]),pivot:vector.default([0,0,0]),color:rgb.nullable().default(null),
+  roughness:z.number().min(0).max(1).nullable().default(null),metalness:z.number().min(0).max(1).nullable().default(null),
+  spin:z.enum(['x','y','z']).nullable().default(null)
+ }).prefault({})
+})
+function describePart(file,partIndex){
+ const clean=cleanupRecord(file.cleanup)
+ const edits=objectOptions.safeParse(file)
+ const name=typeof file.name==='string'?file.name.split(/[\\/]/).at(-1).slice(0,255):'Part'
+ return {partIndex,name,type:file.type,...(edits.success?edits.data:{invalidEdits:true}),...(clean?{cleanup:clean}:{})}
+}
+function gameChoices(project){
+ return gameAssets(project).map(({kind,instance})=>({kind,...(instance?{instanceId:instance}:{})}))
+}
+
 export function describeProject(db,p){
  if(p.mode==='scene')return describeScene(db,p)
- if(p.mode==='environment')return {revision:db.revision,...summarize(p),settings:{environment:p.environment,lighting:lightingFor(p)},versions:versionsFor(db,p.id).length}
+ const details={revision:db.revision,...summarize(p),gameAssets:gameChoices(p),versions:versionsFor(db,p.id).length}
+ if(p.mode==='environment')return {...details,settings:{environment:p.environment,lighting:lightingFor(p)}}
  const settings={hair:p.hair,hairColor:p.hairColor??null,lighting:lightingFor(p)}
+ if(p.mode==='object')settings.parts=included(p).map(describePart)
+ else if(p.source==='import'){
+  const visible=included(p)
+  const local=visible.filter(f=>f.kind==='Body'&&f.generatedBy==='local'&&!f.rigSource&&f.bodySettings)
+  const body=local.find(f=>f.key===p.active)??local[0]
+  if(body){
+   const options=bodyOptions.safeParse({...bodyDefaults,...body.bodySettings})
+   if(options.success)settings.bodySettings=options.data
+  }
+  const cleaned=visible.flatMap((file,partIndex)=>{
+   const cleanup=cleanupRecord(file.cleanup)
+   return cleanup?[{partIndex,cleanup}]:[]
+  })
+  if(cleaned.length)settings.cleanedParts=cleaned
+ }
  if(p.source==='brandon')Object.assign(settings,{
   shirt:p.shirt??null,move:p.move,pose:displayPose(p),beard:beardStyle(p),mustache:hasMustache(p),
   beardColor:p.beardColor??null,lips:lipMode(p),sculpt:sculptFor(p)
  })
- return {revision:db.revision,...summarize(p),settings,versions:versionsFor(db,p.id).length}
+ return {...details,settings}
 }
 
 function uniqueName(db,value,id){
@@ -152,7 +198,7 @@ export function describeScene(db,scene){
  requireScene(scene)
  const {preset,exposure}=lightingFor(scene)
  // Expose placement metadata only. Snapshots can contain private project data.
- return {revision:db.revision,...sceneSummary(scene),active:scene.active,versions:versionsFor(db,scene.id).length,
+ return {revision:db.revision,...sceneSummary(scene),active:scene.active,versions:versionsFor(db,scene.id).length,gameAssets:gameChoices(scene),
   lighting:{preset,exposure},instances:scene.instances.map(({id,name,sourceId,fileKey,project,enabled,position,rotation,scale})=>({
    id,name,sourceId,mode:project.mode||'character',enabled,position,rotation,scale,
    ...(fileKey?{partName:project.files.find(f=>f.key===fileKey)?.name}:{})

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
-import {bodyModel} from './bodyModel.js'
+import {bodyModel,bodyTriangles} from './bodyModel.js'
 
 // Rotate the camera, keeping the exported body in the editor's +Z front view.
 export function previewBody(canvas){
@@ -21,7 +21,7 @@ export function previewBody(canvas){
  ground.rotation.x=-Math.PI/2
  ground.receiveShadow=true
  scene.add(ground,key,rim,new THREE.HemisphereLight(0xe7eeff,0xffefe2,1.6))
- let angle=.2,drag=null,model,parameters,portrait=false
+ let angle=.2,drag=null,model,parameters,portrait=false,triangles=0
  function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h||!model)return
@@ -43,15 +43,17 @@ export function previewBody(canvas){
  function update(next,focus=portrait){
   if(parameters===next){
    if(focus!==portrait){portrait=focus;draw()}
-   return
+   return triangles
   }
   const replacement=bodyModel(next)
   discard()
   parameters=next;portrait=focus
   model=replacement
+  triangles=bodyTriangles(model)
   model.traverse(o=>{if(o.isMesh)o.castShadow=true})
   scene.add(model)
   draw()
+  return triangles
  }
  const observer=new ResizeObserver(draw)
  observer.observe(canvas)

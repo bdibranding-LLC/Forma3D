@@ -34,9 +34,11 @@ Try a game export
 Try the offline tools
 
 1. In a Character project, choose Body & outfit > Create body locally.
-   Pick a head, hairstyle and outfit, then choose Add to character.
-2. For downloaded Meshy or Tripo3D tasks, open Settings > Game Development
-   to set model cleanup options. Review the changes or keep the original.
+   Choose Game for a lighter mesh or Detailed for full detail. Pick a
+   head, hairstyle and outfit, then choose Add to character.
+2. Open Settings > Game Development to adjust cleanup for imported GLBs
+   and downloaded Meshy or Tripo3D tasks. Review each copy or use the
+   original. To revisit an imported GLB, select it and click Clean up model.
 3. For new video takes, choose Settings > Assets > Tracking model folder.
    Use Check tracking models, then Save changes. See THIRD_PARTY_NOTICES.md
    for the three model files. Use Video to animation in Scene mode.
