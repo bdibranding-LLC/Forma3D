@@ -1,6 +1,6 @@
 # Forma3D GitHub readiness checklist
 
-**20 December 2026 · Local release candidate · Publication on hold**
+**21 December 2026 · Local release candidate · Publication on hold**
 
 The approved destination is **`bdibranding/Forma3D`**, with **private** visibility. The portable editor builds without the private studio library or tracking models. Repository creation, attaching a remote and pushing remain on hold.
 
@@ -22,6 +22,8 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 - [x] Aligned both static LODs with the main prop’s bounds and checked Scout, rotated assemblies, flat geometry and collision output.
 - [x] Verified Game mesh detail on an offline character, including a 22-bone walk and facial animation.
 - [x] Extended [MCP inspection and game exports](docs/mcp.md). Checked write permissions, revision changes, embedded materials and selected scene takes with local fixtures.
+- [x] Added the project display name to `forma3d/handoff/1` and clarified which exports AIO Studio accepts in Props. Verified local file timestamps, original filenames in metadata, file size and checksum. Existing LOD and collision roles are unchanged.
+- [x] Verified automatic object framing after scale and stretch, room and terrain preset confirmation, undo, and the searchable project picker on startup. Existing last-active and pinned-project preferences remain available.
 - [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, LODs, collision, room groups and door pivot.
 
 ## Completed locally
@@ -89,3 +91,14 @@ Record the tested commit ID and results locally. The original studio build copie
 - [ ] Verify the owner and private visibility of `bdibranding/Forma3D`. Connect only that repository and push the reviewed `main` branch. Leave backup bundles and internal refs local.
 - [ ] Verify GitHub Actions, rendered documentation, notices, sample downloads and relative links.
 - [ ] Clone from GitHub and repeat the quick start before tagging a release.
+
+## Windows updater plan for the next release
+
+The current build uses manual installation. The following is a proposal for a future Windows build after private publication is approved.
+
+1. **Define a release.** Give each reviewed Windows x64 build a monotonically increasing release number and retain its Git commit for diagnostics. Publish the installer, release notes and a signed manifest as release assets of the private repository. Keep signing keys outside the repository and installer. Include the product, platform, release number, commit, filename, byte count and SHA-256 in the manifest.
+2. **Make checks opt-in.** Add **Settings → About → Check for updates** to installed copies. Show the installed and available versions, notes, size and source. Use a user-authorized account with read access to the private release. Keep credentials out of the browser, logs and project files. Offer a local package chooser for offline users. Keep local-only mode free of network checks.
+3. **Verify before offering installation.** Use the bundled public key to verify the manifest. Check the installer against the manifest in a private local staging folder. Reject unknown publishers, mismatched products or platforms, altered files and older or duplicate releases. The editor and MCP must never accept an arbitrary executable path, URL or command from a client.
+4. **Let the user decide.** Offer **Update and restart** and **Later**. Wait for acknowledged project saves and idle exports, generation and Blender jobs. Resolve conflicts and warn about other open editors first. Preserve a recovery copy of the current version and settings. Keep projects, exports, library paths and keys in place.
+5. **Install and recover.** Have the verified installer wait for the launcher to exit and check for locked files. Reuse the managed installation checks and verify the resulting files before relaunching with a fresh one-time link. Recover the previous working build on failure. A development checkout should continue using its source workflow.
+6. **Test on two PCs before enabling updates.** Cover offline use, revoked access, canceled updates, altered downloads, downgrade attempts, unsaved changes, other running clients, low disk space, interrupted setup and recovery. Verify both default and custom storage locations and confirm that the previous projects reopen.

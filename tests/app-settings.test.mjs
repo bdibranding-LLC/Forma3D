@@ -193,11 +193,31 @@ test('saving respects the chosen delay and explicit flush bypasses the timer',as
 test('a pinned character opens without changing the stored workspace',async t=>{
  const workspace={revision:'r1',projects:[{id:'a',source:'import',files:[]},{id:'b',source:'import',files:[]}],current:'a'}
  t.mock.method(globalThis,'fetch',async path=>Response.json(path==='/api/health'?{assets:{},scope:'folder-a',jobSession:'worker-a',preferences:{startup:'b'}}:workspace))
- const {db,saved}=await openWorkspace()
+ const {db,saved,chooseProject}=await openWorkspace()
+ assert.equal(chooseProject,false)
  assert.equal(db.current,'b')
  assert.equal(db,saved)
  assert.equal(workspace.current,'a')
  const key=randomUUID()+'.glb'
  assert.equal(assetURL(key),'/api/assets/'+key+'?scope=folder-a')
  assert.equal(renderKey('b'),'forma-image-worker-a-b')
+})
+
+test('startup offers saved projects before loading a model and respects resume and pinned preferences',async t=>{
+ const workspace={revision:'r1',current:'a',projects:[{id:'a',name:'First',source:'import',files:[]},{id:'b',name:'Studio',source:'import',files:[]}]}
+ let preferences={},saved=workspace
+ t.mock.method(globalThis,'fetch',async(path,{method})=>{
+  assert.equal(method,'GET')
+  return Response.json(path==='/api/health'?{assets:{},preferences,scope:'pick',jobSession:'session'}:saved)
+ })
+ for(const [startup,choose,id] of [[undefined,true,'a'],['choose',true,'a'],['last',false,'a'],['b',false,'b'],['missing',true,'a']]){
+  preferences=startup?{startup}:{}
+  const loaded=await openWorkspace()
+  assert.equal(loaded.chooseProject,choose)
+  assert.equal(loaded.db.current,id)
+  assert.equal(loaded.db,loaded.saved)
+ }
+ saved=null
+ preferences={startup:'choose'}
+ assert.equal((await openWorkspace()).chooseProject,false)
 })

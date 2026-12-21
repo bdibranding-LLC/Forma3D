@@ -84,6 +84,8 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
   return <label className="prefLine">
    <span><b>{label}</b>{hint&&<small>{hint}</small>}</span>
    <select name={field} aria-label={label} value={p[field]} onChange={e=>set(field,numeric.has(field)?+e.target.value:e.target.value)}>
+    {field==='startup'&&!choices.some(([value])=>value===p.startup)&&
+     <option disabled value={p.startup}>{s('Unavailable project','Proyecto no disponible')}</option>}
     {choices.map(([value,text])=><option key={value} value={value}>{text}</option>)}
    </select>
   </label>
@@ -199,7 +201,10 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
      <p>{s('These choices apply to this installation across all projects.','Estas preferencias se aplican a todos los proyectos de esta instalación.')}</p>
      {picker('theme',s('Theme','Tema'),[['dark',s('Dark','Oscuro')],['light',s('Light','Claro')],['system',s('Use system','Sistema')]])}
      {picker('language',s('Language','Idioma'),[['en','English'],['es','Español']])}
-     {picker('startup',s('Startup project','Proyecto inicial'),[['last',s('Last active project','Último proyecto activo')],...projects.map(project=>[project.id,project.name])],s('Opens on the next launch.','Se abre al volver a iniciar.'))}
+     {picker('startup',s('Startup project','Proyecto inicial'),[
+      ['choose',s('Choose a project','Elegir proyecto')],['last',s('Last active project','Último proyecto activo')],
+      ...projects.map(project=>[project.id,project.name])
+     ],s('Choose from saved projects at launch, resume work or open a specific project.','Al iniciar, elige un proyecto guardado, reanuda tu trabajo o abre uno en concreto.'))}
     </>
    case 'graphics':
     return <>
@@ -215,7 +220,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
     const icons={unreal:Gamepad2,aio:Clapperboard,blender:Boxes,glb:Hexagon}
     const exportFolder=p.exportPath.trim()||paths.defaultExports
     return <>
-     <p>{s('Choose a target for game exports. Each profile keeps its own prop settings.','Elige un destino para los recursos de juego. Cada perfil guarda los ajustes de sus objetos.')}</p>
+     <p>{s('For the Stage, choose AIO Studio / Stage. Its Props importer accepts objects and environments. Walks and video takes need a character importer.','Para Stage, elige AIO Studio / Stage. Props acepta objetos y entornos. Las caminatas y tomas de vídeo necesitan un importador de personajes.')}</p>
      <div className="gameTargets" role="group" aria-label={s('Export profile','Perfil de exportación')}>
       {Object.entries(profileNames).map(([key,label])=>{
        const Icon=icons[key]
@@ -249,11 +254,12 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
     return <>
      {picker('exportFormat',s('Default format','Formato predeterminado'),[['blend',s('Blender scene','Escena de Blender')],['game',s('Game asset','Recurso de juego')],['png',s('PNG image','Imagen PNG')],['zip',s('Workflow ZIP','ZIP del proyecto')]])}
      {picker('renderQuality',s('PNG resolution','Resolución PNG'),[['preview','960 px'],['final','2400 px']],s('Length of the longest edge.','Longitud del lado más largo.'))}
-     {picker('naming',s('Filename pattern','Patrón del nombre'),[['character',s('Project first','Proyecto primero')],['date',s('Date first','Fecha primero')],['custom',s('Custom prefix','Prefijo personalizado')]])}
+     {picker('naming',s('Filename pattern','Patrón del nombre'),[['character',s('Project first','Proyecto primero')],['date',s('Date first','Fecha primero')],['custom',s('Custom prefix','Prefijo personalizado')]],
+      s('Filenames use your local date and time.','Los nombres de archivo usan la fecha y hora locales.'))}
      {p.naming==='custom'&&<label className="prefPath">{s('Filename prefix','Prefijo del archivo')}<input maxLength={40} value={p.prefix} onChange={e=>set('prefix',e.target.value)}/></label>}
      <h3>{s('Example filename','Ejemplo de nombre')}</h3>
      <code>{(p.exportFormat==='game'?['glb','forma.json']:[p.exportFormat]).map(ext=>
-      exportStem('Scout',p,new Date('2026-01-08T12:00:00Z'))+(ext==='zip'?'-workflow.zip':'-a1b2c3d4.'+ext)).join('\n')}</code>
+      exportStem('Scout',p,new Date('2026-01-08T12:00:00'))+(ext==='zip'?'-workflow.zip':'-a1b2c3d4.'+ext)).join('\n')}</code>
     </>
    case 'keys':
     return <>

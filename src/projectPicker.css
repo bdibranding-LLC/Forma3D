@@ -1,0 +1,28 @@
+.projectPicker{overflow:auto;background:var(--bg);color:var(--ink,#f5f5f8)}
+.pickerContent{width:min(45rem,100%);padding:clamp(2rem,10vh,7rem) 1.3rem 2rem;margin:0 auto}
+.pickerContent h1{font-size:clamp(1.6rem,3vw,2.1rem);margin-bottom:1.4rem}
+.pickerSearch{display:flex;align-items:center;position:relative;color:var(--muted)}
+.pickerSearch>svg{position:absolute;left:1rem;pointer-events:none}
+.projectPicker .pickerContent .pickerSearch input[type=search]{width:100%;padding:.8rem 1rem .8rem 3rem;background:var(--hover);border:1px solid var(--border);border-radius:.7rem;color:var(--ink,#f5f5f8)}
+.pickerSearch input::placeholder{color:var(--muted)}
+.pickerList{margin:1rem 0 1.45rem}
+.pickerList button{display:flex;width:100%;text-align:left;padding:1rem;gap:1rem}
+.pickerList button+button{box-shadow:0 -1px 0 var(--border)}
+.pickerList button:hover{background:var(--hover)}
+.pickerList button>svg:first-child{width:1.6rem;height:1.6rem;color:var(--accent)}
+.pickerList button>svg:last-child{color:var(--muted)}
+.pickerList span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pickerList small{margin-top:.15rem}
+.pickerRecent{display:flex;align-items:center;gap:.38rem}
+.pickerList p{padding:.7rem 0}
+.pickerContent>.textButton{color:var(--accent)}
+@media(max-width:760px){
+ .pickerHeader{gap:.6rem}
+ .pickerHeader .brand{display:flex}
+ .shell>header.pickerHeader button{padding:0 .68rem;font-size:.94rem;width:auto;height:2.5rem;gap:.45rem}
+ .pickerContent{padding-top:2.6rem}
+ .pickerList button{gap:.65rem;padding:.92rem .2rem}
+ .pickerRecent svg{display:none}
+}
+@media(max-width:385px){.pickerHeader .outline svg,.pickerHeader .primary svg{display:none}}
+@media(max-width:325px){.pickerHeader .brand{display:none}}

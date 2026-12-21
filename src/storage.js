@@ -88,11 +88,13 @@ export async function openWorkspace(){
  const saved=await loadWorkspace()
  if(!assets)throw Error('Restart Forma3D to check which local assets are installed.')
  if(saved){
-  if(preferences.startup!=='last'&&saved.projects.some(p=>p.id===preferences.startup))saved.current=preferences.startup
-  return {assets,preferences,saved,db:saved}
+  const {startup}=preferences
+  const pinned=!['choose','last'].includes(startup)&&saved.projects.some(p=>p.id===startup)
+  if(pinned)saved.current=startup
+  return {assets,preferences,saved,db:saved,chooseProject:!pinned&&startup!=='last'}
  }
  const first=assets.template?pinHead(character('Brandon','brandon',true)):character('Untitled character')
- return {assets,preferences,saved:null,db:{version:1,current:first.id,projects:[first]}}
+ return {assets,preferences,saved:null,db:{version:1,current:first.id,projects:[first]},chooseProject:false}
 }
 
 export function useWorkspace(){
@@ -105,6 +107,7 @@ export function useWorkspace(){
   setPreferences(next)
  },[])
  const [assets,setAssets]=useState(null)
+ const [choosing,showProjects]=useState(false)
  const [db,setDb]=useState(null),[save,setSave]=useState('Loading'),[error,setError]=useState('')
  const install=useCallback((saved,local=saved)=>{
   writer.current?.dispose()
@@ -113,9 +116,10 @@ export function useWorkspace(){
  },[])
  useEffect(()=>{
   let live=true
-  openWorkspace().then(({assets,saved,db,preferences})=>{
+  openWorkspace().then(({assets,saved,db,preferences,chooseProject})=>{
    if(!live)return
    configure(preferences)
+   showProjects(chooseProject)
    setAssets(assets)
    install(saved,db)
   }).catch(err=>{if(live)setError(err.message)})
@@ -161,7 +165,7 @@ export function useWorkspace(){
   install(latest,next)
   return next.projects.find(p=>p.id===next.current)
  },[install])
- return {db,setDb,assets,preferences,configure,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry,
+ return {db,setDb,assets,preferences,configure,choosing,showProjects,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry,
   savedRevision:()=>writer.current?.savedRevision}
 }
 

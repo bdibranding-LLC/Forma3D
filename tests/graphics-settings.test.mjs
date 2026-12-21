@@ -49,8 +49,24 @@ test('FPS limits follow elapsed time, support uncapped mode and never burst afte
  }
 })
 
+test('export filenames follow the local calendar, daylight saving and fractional time zones',()=>{
+ const previous=process.env.TZ
+ try{
+  process.env.TZ='America/New_York'
+  const midnight=new Date('2026-01-01T02:03:05.860Z')
+  assert.equal(exportStem('Scout',{},midnight),'Scout-2025-12-31T210305')
+  assert.equal(exportStem('Scout',{naming:'date'},new Date('2026-07-01T04:03:05Z')),'2026-07-01T000305-Scout')
+  process.env.TZ='Asia/Kathmandu'
+  assert.equal(exportStem('Scout',{naming:'custom',prefix:'Kit'},midnight),'Kit-2026-01-01T074805')
+  assert.equal(midnight.toISOString(),'2026-01-01T02:03:05.860Z')
+ }finally{
+  if(previous===undefined)delete process.env.TZ
+  else process.env.TZ=previous
+ }
+})
+
 test('export stems follow the selected order and prevent paths, hidden names and control characters',()=>{
- const at=new Date('2026-12-17T12:03:05.860Z')
+ const at=new Date('2026-12-17T12:03:05.860')
  assert.equal(exportStem('Scout',{naming:'character'},at),'Scout-2026-12-17T120305')
  assert.equal(exportStem('Scout',{naming:'date'},at),'2026-12-17T120305-Scout')
  assert.equal(exportStem('Scout',{naming:'custom',prefix:'Demo_3'},at),'Demo_3-2026-12-17T120305')

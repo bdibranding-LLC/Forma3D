@@ -34,7 +34,11 @@ Select the local library folder containing `public/` and `studio/`. Click **Chec
 
 ## General
 
-Choose English or Spanish, a light or dark theme, or the system theme. Set the project to open at startup or resume the last active one.
+Choose English or Spanish, a light or dark theme, or the system theme. **Startup project** takes effect next time you open the editor.
+
+- **Choose a project** opens a searchable list with the current project first. Search by name or mode and press Enter when one result remains. You can also create a new project. This is the default for new settings once the workspace has been saved. The first launch in an empty workspace still opens a starter project.
+- **Last active project** resumes your last workspace selection. Choose a specific title to always open that project. Existing startup settings are preserved. If a pinned project is missing, the editor shows the project list.
+- From the editor, open the project menu and choose **Browse projects** to return to the list.
 
 ## Graphics
 
@@ -42,7 +46,7 @@ Adjust viewport quality, frame rate, shadows and anti-aliasing. For smoother int
 
 ## Export
 
-Choose a default format and filename pattern. PNGs use the current camera, with a longest edge of 960 or 2400 pixels. You can change the format and resolution in **Export**.
+Choose a default format and filename pattern. Timestamped filenames use the local clock on the computer creating the file, in `YYYY-MM-DDTHHMMSS` format. PNGs use the current camera, with a longest edge of 960 or 2400 pixels. You can change the format and resolution in **Export**.
 
 Choose **Export → Workflow package (.zip) → Download ZIP** for the brief, project settings, notes, prompts and attached files. **Review the ZIP before sharing.** It includes hidden parts. Studio templates and libraries stay local.
 
@@ -51,6 +55,8 @@ Choose **Export → Workflow package (.zip) → Download ZIP** for the brief, pr
 Pick **Unreal Engine 5**, **AIO Studio / Stage**, **Blender** or **Standard GLB**. Each profile remembers a prop scale multiplier, front axis, rotation sampling rate and loop switch. GLB uses metres and +Y up. A scale of 1 keeps the model’s size. Changing the front rotates the exported prop around its vertical axis. Start with +Z and check facing in the target importer before changing it. Spin rates are 24, 30 or 60 frames per second. They do not change viewport playback or resample a character.
 
 Choose an existing **Studio handoff folder** on a local drive, or leave it blank for `Handoff` under your export folder. **Export → Game asset → Save game asset** saves a new subfolder containing the main GLB, matching metadata and any extra files. **Copy path** gives you the GLB path for a local importer. This action never opens Unreal or sends anything to another computer.
+
+For the Stage, choose **AIO Studio / Stage** and bring objects or environments into **Props**. Keep the GLB, its matching `.forma.json` and any companion files together, with their original filenames. Props does not currently accept walks or video takes. You can still export them for other tools. Check support in the receiving editor before relying on LODs, collision, animated doors or spin loops.
 
 | Selection | Contents |
 | --- | --- |
@@ -65,7 +71,9 @@ For a room, turn on **Openings → Doorway → Hinged door** and set **Opening a
 
 For a walk or take, `animation.resampled` is false. The handoff preserves the original animation and its timing. A 60 fps local walk stays at 60 fps even with a 30 fps prop spin setting.
 
-The `.forma.json` file uses schema `forma3d/handoff/1`. It records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The 22-bone local skeleton is `forma-humanoid/1`. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
+The `.forma.json` file uses schema `forma3d/handoff/1`. Its top-level `name` records the saved project title, including when you choose a custom filename prefix. For a motion selected from a scene, this is the scene title. Use `source.instanceId` to identify the selected motion. Check the title before sharing. Older exports may omit `name`.
+
+The file also records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The 22-bone local skeleton is `forma-humanoid/1`. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
 
 ### Model cleanup
 

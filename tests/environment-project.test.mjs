@@ -8,7 +8,7 @@ import {character,initialView} from '../src/model.js'
 import {environmentProject,environmentPresets,validEnvironment,environmentPreview} from '../src/environmentModel.js'
 import {sceneProject,libraryProjects,addInstance,refreshInstance} from '../src/sceneModel.js'
 import {buildScene,buildSceneInput} from '../src/sceneBuild.js'
-import {editProject,travel,activeProject} from '../src/versions.js'
+import {editProject,travel,activeProject,separateEdit} from '../src/versions.js'
 import {buildSceneJob,checkAsset} from '../server/app.mjs'
 import {withEnvironmentFiles} from '../server/environment-files.mjs'
 import {queueBuild} from '../server/mcp-build.mjs'
@@ -49,6 +49,25 @@ test('environment slider drags coalesce into one undo without folding distinct a
  assert.equal(activeProject(travel(db)).environment.width,9)
  assert.deepEqual(activeProject(travel(travel(db))).environment,p.environment)
  assert.equal(environmentPreview(p).instances[0].project,p)
+})
+
+test('a preset or reset between slider gestures gets its own undo even when only width differs',()=>{
+ for(const {name,settings} of environmentPresets){
+  const p=environmentProject(name,settings.kind)
+  p.environment={...settings}
+  let db={projects:[p],current:p.id}
+  const before={...settings,width:settings.width+1}
+  db=editProject(db,p.id,{environment:before},100)
+  db=editProject(db,p.id,{environment:{...settings},[separateEdit]:true},200)
+  assert.deepEqual(activeProject(db),p)
+  db=editProject(db,p.id,{environment:{...settings,width:settings.width+2}},300)
+  db=travel(db)
+  assert.deepEqual(activeProject(db).environment,settings)
+  db=travel(db)
+  assert.deepEqual(activeProject(db).environment,before)
+  assert.deepEqual(activeProject(travel(db,true)).environment,settings)
+  assert.deepEqual(activeProject(travel(db)).environment,settings)
+ }
 })
 
 test('pre-door rooms work in scenes and new hinges round-trip with strict settings',()=>{

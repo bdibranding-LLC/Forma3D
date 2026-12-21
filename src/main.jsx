@@ -29,6 +29,7 @@ import {pinHead} from './headLock'
 import {Settings as SettingsIcon} from 'lucide-react'
 import {Preferences,usePreferences} from './preferences.jsx'
 import AppSettings from './AppSettings.jsx'
+import ProjectPicker from './ProjectPicker.jsx'
 import {attachGenerated,newAssembly,walkingProject} from './generatedModel.js'
 import {objectFileKind,objectProject,OBJECT_STAGE} from './objectModel.js'
 import ObjectWorkspace from './ObjectWorkspace.jsx'
@@ -41,8 +42,9 @@ import './appearance.css'
 import './settings.css'
 
 const icons=[Picture,ScanFace,UserRound,Shirt,Bone,PersonStanding,Mountain,Box]
-function Header({db,save,choose,open,retry,stepBack,compare,loading,missing}){
- const t=translator(usePreferences().language)
+const settingsTabs={settings:'blender',apiKeys:'keys',gameSettings:'game',generalSettings:'general'}
+function Header({db,save,choose,open,retry,stepBack,compare,loading,missing,browse}){
+ const {language}=usePreferences(),t=translator(language)
  const current=activeProject(db),scene=current.mode==='scene'
  const [show,setShow]=useState(false)
  const menu=useRef()
@@ -54,7 +56,9 @@ function Header({db,save,choose,open,retry,stepBack,compare,loading,missing}){
   <div className="brand"><img src={mark} alt=""/>Forma3D</div><i className="separator"/>
   <div ref={menu} className="switcher">
    <button className="selectName" onClick={()=>setShow(!show)} aria-expanded={show}><Folder/><span>{db.projects.find(p=>p.id===db.current).name}</span><ChevronDown size={17}/></button>
-   {show&&<div className="dropdown"><div className="menuTitle">{t('Projects')}</div>{db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
+   {show&&<div className="dropdown">
+    <button className="menuTitle" disabled={loading||save!=='Saved locally'} onClick={browse}><FolderOpen/>{language==='es'?'Explorar proyectos':'Browse projects'}</button>
+    {db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
     {!missing&&libraryProjects([current]).length>0&&<button className="menuEnd" onClick={()=>{open('place');setShow(false)}}><Layers3/>{t('Add to scene')}</button>}
     {!missing&&<button className="menuEnd" onClick={()=>{open('files');setShow(false)}}><FolderOpen/>{t('Project settings')}</button>}
     <button onClick={()=>{open('settings');setShow(false)}}><SettingsIcon/>{t('App settings')}</button></div>}
@@ -92,7 +96,7 @@ function Rail({p,go,open,drawer}){
 }
 
 function App(){
- const {db,setDb,assets,save,error,conflict,resolveConflict,retry,preferences,configure,flush,savedRevision}=useWorkspace()
+ const {db,setDb,assets,save,error,conflict,resolveConflict,retry,preferences,configure,flush,savedRevision,choosing,showProjects}=useWorkspace()
  const renderRequest=useRef(null)
  useAppearance(preferences)
  const t=translator(preferences.language)
@@ -135,7 +139,7 @@ function App(){
   if(assets?.template&&assets.moves)fetch('/moves.json').then(r=>r.json()).then(setMoves).catch(()=>notify(t('Could not load the motion catalog.')))
  },[assets])
  useEffect(()=>{if(!message)return;const id=setTimeout(()=>notify(''),5200);return()=>clearTimeout(id)},[message])
- useEffect(()=>{const close=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&modal!=='settings')open(null)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[modal])
+ useEffect(()=>{const close=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]'))open(null)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[])
  function stepBack(redo){
    const next=travel(db,redo)
    if(next===db)return
@@ -147,7 +151,7 @@ function App(){
  }
  useEffect(()=>{
    function shortcut(e){
-    if(!db||missing||modal||conflict||loading||e.defaultPrevented||e.altKey||!(e.ctrlKey||e.metaKey))return
+    if(!db||choosing||missing||modal||conflict||loading||e.defaultPrevented||e.altKey||!(e.ctrlKey||e.metaKey))return
     if(e.target.closest?.('input,textarea,select,[contenteditable],dialog')||document.querySelector('dialog[open]'))return
     const key=e.key.toLowerCase()
     if(key==='z'||key==='y'){e.preventDefault();stepBack(key==='y'||e.shiftKey)}
@@ -155,7 +159,7 @@ function App(){
    window.addEventListener('keydown',shortcut)
    return()=>window.removeEventListener('keydown',shortcut)
  })
- const settings=['settings','apiKeys','gameSettings'].includes(modal)&&<AppSettings initialTab={modal==='apiKeys'?'keys':modal==='gameSettings'?'game':'blender'} projects={db?.projects||[]} save={save} flush={flush} loading={loading}
+ const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} projects={db?.projects||[]} save={save} flush={flush} loading={loading}
    close={()=>open(null)} recovery={db&&!missing?()=>open('recovery'):null}
    changed={next=>{if(!db||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(next.preferences.language==='es'?'Configuración guardada':'Settings saved')}}/>
@@ -166,9 +170,10 @@ function App(){
   setDb(old=>editProject(old,p.id,change,time))
  }
  function switchProject(id,newP){
+  showProjects(false)
   setWardrobe(false)
   const target=newP||db.projects.find(c=>c.id===id)
-  setDb(old=>({...old,current:id,projects:newP?[...old.projects,pinHead(newP)]:old.projects}))
+  if(newP||id!==db.current)setDb(old=>({...old,current:id,projects:newP?[...old.projects,pinHead(newP)]:old.projects}))
   modeTo(initialView(target));open(null);window.scrollTo(0,0)
  }
  function go(i){
@@ -213,9 +218,9 @@ function App(){
    }
   }catch(e){notify(e.message)}finally{busy(false)}
  }
- function compare(entry=null){notify('');setReference(entry);open('compare')}
+ function compare(entry=null){showProjects(false);notify('');setReference(entry);open('compare')}
  function showRestored(project){
-  resetEditor(n=>n+1);open(null);modeTo(initialView(project))
+  showProjects(false);resetEditor(n=>n+1);open(null);modeTo(initialView(project))
  }
  function addGenerated(job){
   if(p.source==='brandon'){
@@ -260,8 +265,9 @@ function App(){
  const common={p,assets,renderRequest,update,add,reviewImport,addGenerated,addWalk,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><div className="shell">
-  {!missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
-  <Header db={db} save={save} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing}/>
+  {choosing?<ProjectPicker db={db} choose={switchProject} open={open}/>:
+   !missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
+  <Header db={db} save={save} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
   {missing?<section className="empty">
    <h2>{t('This character needs the local {asset}.',{asset:t(missing)})}</h2>
    <p>{t('Restore the files and rebuild Forma3D, or switch to another character.')}</p>

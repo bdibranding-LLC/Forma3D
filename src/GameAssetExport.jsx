@@ -62,6 +62,14 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
     ?s('Export terrain in metres with separate groups for ground, trees, rocks and grass.','Exporta el terreno en metros con grupos separados para suelo, árboles, rocas y hierba.')
     :s('Export the room in metres with named floor and wall groups. A hinged door keeps its pivot and opening angle.','Exporta la sala en metros con grupos para el suelo y las paredes. Las puertas abatibles conservan el pivote y el ángulo de apertura.')}</p>}
    {item.body&&<p>{s('Save only this animated body, with its original skeleton, timing and facial shapes. Scene placement and separate attachments stay here.','Guarda solo este cuerpo animado, con su esqueleto, tiempos y formas faciales. Se excluyen la ubicación y los accesorios independientes.')}</p>}
+   {profile&&<small className="stageHint">{item.body?
+    s('AIO Studio accepts objects and environments in Props. Walks and video takes can’t be imported there yet.',
+      'Props de AIO Studio admite objetos y entornos. Aún no se pueden importar allí caminatas ni tomas de vídeo.'):
+    profile==='aio'?
+    s('For the Stage, import the GLB in AIO Studio → Props. Keep the matching .forma.json beside it.',
+      'Para Stage, importa el GLB en AIO Studio → Props. Conserva el archivo .forma.json junto al GLB.'):
+    s('Exporting an object or environment for the Stage? Choose AIO Studio / Stage in Game settings.',
+      '¿Exportas un objeto o entorno para Stage? Elige AIO Studio / Stage en Ajustes de juego.')}</small>}
    {settings&&<div className="gameDestination"><small>{s('Studio handoff folder','Carpeta de entrega a Studio')}</small><code>{settings.paths.handoff}</code></div>}
    <button className="primary full" onClick={save} disabled={!settings||busy}>{busy?<LoaderCircle className="spin"/>:<Gamepad2/>}
     {busy?s('Exporting…','Exportando…'):s('Save game asset','Guardar recurso de juego')}</button>

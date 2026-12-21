@@ -42,7 +42,7 @@ import { prepareMeshyReference } from './meshyReferenceMaterial.js'
 import { frameHeight, faceFrame } from './compareMath.js'
 import { walkPlayback } from './walkPlayback.js'
 import { rigOverlay } from './walkSkeleton.js'
-import { createObjectPreview, objectDistance } from './objectPreview.js'
+import { createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
 
 const STUDIO = 'brandon'
 const ORIGINAL = 'meshy-original'
@@ -547,7 +547,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     camera.updateProjectionMatrix()
     draw()
   }
-  function fit(preserveOrbit = false) {
+  function fit(reason) {
     if (!state || !models.children.length) return
     if (assembly) return draw()
     if (state.comparison?.frame) return compareCamera()
@@ -581,6 +581,10 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       return compareCamera()
     }
     const { view, project } = state
+    if (reason === 'scale' && lastFit) {
+      if (camera.zoom !== 1) state.onZoomChange?.(100)
+      return finishFit(refitObjectCamera(camera, controls.target, bounds))
+    }
     const portrait = view === 'Portrait' && project.source === STUDIO
     const groomBounds=portrait ? currentHair()?.children[0]?.geometry?.boundingBox?.clone().applyMatrix4(currentHair().matrixWorld) : null
     const top=Math.max(1.825,(groomBounds?.max.y??0)+.05)
@@ -624,12 +628,16 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     const distance = focus ? focus.span*.5/tangent :
       elevated ? objectDistance(size, direction, camera.aspect, tangent) :
       Math.max(size.y, width / camera.aspect, .0001) * (portrait || feet || head || chest ? .5 : .615) / tangent + depth / 2
-    if (preserveOrbit && lastFit && view !== 'Alignment') {
+    if (reason === 'viewport' && lastFit && view !== 'Alignment') {
       camera.position.sub(controls.target).multiplyScalar(distance / lastFit).add(controls.target)
     } else {
       controls.target.copy(center)
       camera.position.copy(center).addScaledVector(direction, distance)
     }
+    finishFit(distance)
+  }
+  function finishFit(distance) {
+    const { view } = state
     lastFit = distance
     controls.minDistance = distance * .006
     controls.maxDistance = distance * 25
@@ -646,7 +654,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    fit(true)
+    fit('viewport')
     draw()
   }
   const observer = assembly ? null : new ResizeObserver(resize)
@@ -1061,6 +1069,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
         entries.delete(key)
       }
     }
+    let resized = false
     for (const [key, part] of parts) {
       const entry = entries.get(key)
       if (!entry) add(key, part)
@@ -1069,6 +1078,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
           previous.project.wristwear!==state.project.wristwear)) ||
         previous.project.hair !== state.project.hair || previous.project.shirt !== state.project.shirt) {
         if (entry.part !== part || previous.wire !== state.wire || hairChanged || spinChanged) studio.invalidate()
+        if (entry.object && objectResized(entry.part, part)) resized = true
         entry.part = part
         if (entry.group) applySettings(entry.group, part, state, entry.object)
       }
@@ -1095,7 +1105,8 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       previous?.project.id !== state.project.id) {
       manualOrbit=false
       fit()
-    } else if (!manualOrbit && (spinChanged || (!hair && previous?.project.hair !== state.project.hair))) fit()
+    } else if (resized) fit('scale')
+    else if (!manualOrbit && (spinChanged || (!hair && previous?.project.hair !== state.project.hair))) fit()
     draw()
   }
 
@@ -1184,7 +1195,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera }
 }
 
-export default function Scene({ project, view, zoom, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview }) {
+export default function Scene({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview }) {
   const {quality, antialias, shadows, fps} = usePreferences()
   const handle = useRef(null)
   const host = useRef(null)
@@ -1217,8 +1228,8 @@ export default function Scene({ project, view, zoom, wire, resetKey, onIssue, on
     return () => onCameraReady(null)
   }, [onCameraReady, quality, antialias, shadows, fps])
   useLayoutEffect(() => {
-    viewer.current?.update({ project, view, zoom, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview })
-  }, [project, view, zoom, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, quality, antialias, shadows, fps])
+    viewer.current?.update({ project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview })
+  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, quality, antialias, shadows, fps])
   const status=piercingNotice || (piercingControl?.picking?
     'Tap the '+siteNames[piercingControl.piece.site].toLowerCase()+' to place · Drag to orbit':necklaceNotice)
   return <>

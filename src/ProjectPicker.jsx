@@ -1,0 +1,54 @@
+import React,{useState} from 'react'
+import {Box,ChevronRight,Clock3,Layers3,Mountain,Plus,Search,Settings,UserRound} from 'lucide-react'
+import {usePreferences} from './preferences.jsx'
+import {translator} from './locale.js'
+import mark from './mark.svg?no-inline'
+import './projectPicker.css'
+
+const modes={
+ character:[UserRound,'Character mode'],object:[Box,'Object mode'],
+ environment:[Mountain,'Environment mode'],scene:[Layers3,'Scene mode']
+}
+const typeOf=project=>modes[project.mode]??modes.character
+
+// Keep the project chooser independent of the viewport. Opening the list
+// should never fetch a project's meshes or start its animation.
+export default function ProjectPicker({db,choose,open}){
+ const {language}=usePreferences(),t=translator(language),s=(en,es)=>language==='es'?es:en
+ const [query,search]=useState('')
+ const match=query.trim().toLocaleLowerCase(language)
+ const current=db.projects.find(p=>p.id===db.current)
+ const ordered=[current,...db.projects.filter(p=>p!==current)]
+ const visible=match?ordered.filter(p=>[p.name,t(typeOf(p)[1])].some(value=>
+  String(value).toLocaleLowerCase(language).includes(match))):ordered
+ return <>
+  <header className="pickerHeader">
+   <div className="brand"><img src={mark} alt=""/>Forma3D</div>
+   <div className="spacer"/>
+   <button className="outline" onClick={()=>open('generalSettings')}><Settings/>{t('Settings')}</button>
+   <button className="primary" onClick={()=>open('create')}><Plus/>{t('New project')}</button>
+  </header>
+  <section className="projectPicker" aria-labelledby="pickerTitle">
+   <div className="pickerContent">
+    <h1 id="pickerTitle">{s('Open a project','Abrir un proyecto')}</h1>
+    <label className="pickerSearch"><Search/>
+     <input type="search" aria-label={s('Search projects','Buscar proyectos')} placeholder={s('Search by name or mode','Buscar por nombre o modo')}
+      value={query} onChange={e=>search(e.target.value)}
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&visible.length===1)choose(visible[0].id)}}/>
+    </label>
+    <div className="pickerList">
+     {visible.map(project=>{
+      const [Icon,label]=typeOf(project)
+      return <button key={project.id} onClick={()=>choose(project.id)}>
+       <Icon/><span><strong>{project.name}</strong><small>{t(label)}</small></span>
+       {project===current&&<small className="pickerRecent"><Clock3/>{s('Last active','Último activo')}</small>}
+       <ChevronRight/>
+      </button>
+     })}
+     {!visible.length&&<p role="status">{s('No matching projects. Try a different name or mode.','No hay coincidencias. Prueba con otro nombre o modo.')}</p>}
+    </div>
+    <button className="textButton" onClick={()=>open('generalSettings')}>{s('Change startup preference','Cambiar preferencia de inicio')}</button>
+   </div>
+  </section>
+ </>
+}

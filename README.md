@@ -24,6 +24,8 @@ Open **Settings** with the gear in the header or **App settings** in the project
 
 For a first offline project, [try Scout](#try-the-included-character) or create a local object or environment. You can build and edit projects without the studio library or tracking models.
 
+Choose **Browse projects** from the project menu to search saved projects by name or mode. Under **Settings → General → Startup project**, choose the project picker, resume the last active project or open a specific project at launch.
+
 ## Work on a second PC
 
 Keep a separate checkout on each PC's local disk. On the second PC, install Git and Node.js 24. From a local parent folder, run `git clone -b main "<repository or bundle path>" Forma3D`, then `cd Forma3D` and follow [Run from source](#run-from-source). The first dependency install needs registry access or a populated npm cache. Set the Git author name and email in each checkout before committing.
@@ -45,7 +47,7 @@ Start with [Scout](#try-the-included-character). Choose **Export → Save Blende
 3. To generate a textured GLB, add a Meshy or Tripo3D key in **Settings → API keys**, turn off **Local-only mode** and save. Choose **Generate object from photo**. Select a PNG, JPEG or WebP up to 20 MB, use a saved reference, or choose **Multiple views**. Show the entire object against a plain background.
 4. Check the preview and provider before confirming the image upload and credit charge. When the task finishes, click **Add to project**. Reopen **Generate object from photo → Recent tasks** to resume a pending task without paying for a new one.
 
-Each result is a separate object. Select it in **Objects** to move, rotate, scale or stretch it. **Material** lets you tint the existing texture and override roughness and metalness. **Pivot & motion** sets the local rotation center and a six-second rotation loop for each part. A moving part needs its own mesh file. Use **Recenter model** after changing the dimensions or pivot.
+Each result is a separate object. Select it in **Objects** to move, rotate, scale or stretch it. **Material** lets you tint the existing texture and override roughness and metalness. **Pivot & motion** sets the local rotation center and a six-second rotation loop for each part. A moving part needs its own mesh file. Changing the scale or stretch fits the visible assembly at your current viewing angle and resets zoom to 100%. Use **Recenter model** after moving a part or changing its pivot.
 
 Use the download icon next to the filename for the original model. **Export → Save Blender copy** includes edits and rotation loops on visible objects. PNG renders show the starting pose. The workflow ZIP includes settings, original assets, hidden objects and reference photos.
 
@@ -60,7 +62,8 @@ Review the previews and provider before confirming. Forma3D sends the selected p
 ## Create an environment
 
 1. Choose **New project → Environment mode** and pick **Room** or **Terrain**. These environments are generated locally from editable measurements and colors. They work offline without API keys.
-2. Pick a preset, then adjust the dimensions in metres. For a room, leave **Doorway** on to keep the opening, then enable **Hinged door** to add a door. **Opening angle** goes from 0° closed to 90° open. Existing rooms keep their original openings. For terrain, adjust hill height, trees, rocks and colors. **New seed** gives a different layout with the same settings. The center stays clear for characters.
+2. Pick a preset, then adjust the dimensions in metres. A different preset or a reset asks before replacing the layout. Cancel or press Escape to keep your work. Undo restores the previous layout after you apply a preset.
+   For a room, leave **Doorway** on to keep the opening, then enable **Hinged door** to add a door. **Opening angle** goes from 0° closed to 90° open. Existing rooms keep their original openings. For terrain, adjust hill height, trees, rocks and colors. **New seed** gives a different layout with the same settings. The center stays clear for characters.
 3. Use **Add to scene** to place the environment with your assets. The first environment and first character both start at the origin. Additional environments start beside the existing ones. Drag props onto terrain or use **Snap to ground** after moving them. This places the bottom of the model at the surface height below its origin.
 4. **Download GLB** saves the geometry and materials in one file. **Export** also supports an editable Blender file, a PNG render and a workflow ZIP. The workspace stores the settings, so changing a slider does not create new mesh files.
 

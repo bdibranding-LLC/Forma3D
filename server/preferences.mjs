@@ -194,7 +194,8 @@ export function createPreferences(base,jobs,{exports:defaultExports=join(root,'e
    if(reload)requireSetting(![...jobs.values()].some(j=>['queued','running'].includes(j.status)),'Wait for active Blender jobs before switching folders.',409)
    if(p.projectPath!==old.projectPath||current.blocked){
     if(p.projectPath)await checkProject(next.data)
-    p.startup='last'
+    // A pinned ID belongs to the old workspace. Keep global startup modes.
+    if(!['choose','last'].includes(p.startup))p.startup=defaults.startup
    }
    if(p.exportPath)await writable(next.exports)
    if(p.handoffPath!==old.handoffPath||p.projectPath!==old.projectPath||p.libraryPath!==old.libraryPath||p.exportPath!==old.exportPath)

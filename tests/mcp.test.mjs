@@ -561,6 +561,8 @@ test('MCP exports an edited prop, hinged room, individual walk and selected take
   assert.equal(result.sha256,createHash('sha256').update(bytes).digest('hex'))
   assert.deepEqual(meta.asset,{bytes:bytes.length,sha256:result.sha256,file:basename(result.path)})
   assert.deepEqual(meta.source,{projectId:project.id,revision,...options})
+  assert.equal(meta.schema,'forma3d/handoff/1')
+  assert.equal(meta.name,project.name)
   assert.equal(meta.kind,kind)
   return {meta,bytes,doc:checkAsset('glb',bytes)}
  }

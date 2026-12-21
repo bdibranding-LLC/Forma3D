@@ -28,8 +28,8 @@ async function setup(t){
   return fetch(origin+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{origin,...server.access.editorHeaders(),...headers},
    body:Buffer.isBuffer(body)?body:JSON.stringify(body)})
  }
- async function api(path,body){
-  const res=await request(path,body),result=await res.json()
+ async function api(path,body,headers){
+  const res=await request(path,body,headers),result=await res.json()
   assert.ok(res.ok,result.error);return result
  }
  const settings=await api('settings')
@@ -83,10 +83,10 @@ test('only an acknowledged workspace revision can label a game export',async()=>
 
 test('handoffs stay local, reject stale windows and write a matching GLB and metadata pair without private data',async t=>{
  const {request,api,configure,out,start,root,bridgeHeaders}=await setup(t)
- const {revision:settings}=await configure({handoffPath:out,gameProfile:'aio'})
+ const {revision:settings}=await configure({handoffPath:out,gameProfile:'aio',naming:'custom',prefix:'Stage'})
  const {scope}=await api('health')
  const id=randomUUID(),revision=randomUUID()
- const p={id,mode:'environment',name:'Test room',brief:'PRIVATE_NOTE',files:[],environment:{kind:'room'}}
+ const p={id,mode:'environment',name:'Café -2026-12-21 · West room',brief:'PRIVATE_NOTE',files:[],environment:{kind:'room'}}
  await api('workspace',{version:1,current:id,projects:[p],revision:null,writeId:revision})
  const glb=await readFile('examples/Scout.glb')
  const headers={'X-Forma-Scope':scope}
@@ -117,6 +117,9 @@ test('handoffs stay local, reject stale windows and write a matching GLB and met
  assert.equal(meta.asset.sha256,createHash('sha256').update(glb).digest('hex'))
  assert.equal(meta.asset.bytes,glb.length)
  assert.equal(meta.asset.file,basename(result.path))
+ assert.match(meta.asset.file,/^Stage-/)
+ assert.equal(meta.schema,'forma3d/handoff/1')
+ assert.equal(meta.name,p.name)
  assert.equal(meta.kind,'environment')
  assert.equal(meta.profile,'aio')
  assert.equal(meta.source.revision,revision)
@@ -128,6 +131,22 @@ test('handoffs stay local, reject stale windows and write a matching GLB and met
  assert.equal((await api('workspace')).current,id)
  assert.equal((await request(route,glb,headers)).status,400)
  assert.equal((await readdir(root)).includes('Game exports'),false)
+})
+
+test('a malformed project title cannot copy a private path or an object into the display name',async t=>{
+ const {api,configure}=await setup(t)
+ const {revision:settings}=await configure({naming:'custom',prefix:'Scene'})
+ const {scope}=await api('health')
+ const id=randomUUID(),glb=await readFile('examples/Scout.glb')
+ let revision=null
+ for(const name of ['Draft C:\\Private\\Scene.glb','../hidden/prop.glb','file:///private/prop.glb',{key:'private'}]){
+  const writeId=randomUUID()
+  const p={id,mode:'environment',name,files:[],environment:{kind:'room'}}
+  await api('workspace',{version:1,current:id,projects:[p],revision,writeId})
+  revision=writeId
+  const result=await api('handoff?'+new URLSearchParams({project:id,revision,settings}),glb,{'X-Forma-Scope':scope})
+  assert.equal(JSON.parse(await readFile(result.sidecar,'utf8')).name,'environment')
+ }
 })
 
 test('a workspace change mid-export leaves no stale pair or pending files',async t=>{

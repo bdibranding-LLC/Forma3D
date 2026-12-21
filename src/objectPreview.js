@@ -4,12 +4,30 @@ const axes = ['x','y','z']
 const zero = [0,0,0]
 const unit = [1,1,1]
 
+export function objectResized(before, after) {
+  const a = before.objectEdits?.size ?? unit, b = after.objectEdits?.size ?? unit
+  return (before.scale ?? 1) !== (after.scale ?? 1) || a.some((n, i) => n !== b[i])
+}
+
 // Fit an elevated view of the entire box, including the edge nearest the camera.
 export function objectDistance(size, direction, aspect, tangent) {
   const right = new Vector3(direction.z, 0, -direction.x).normalize()
+  if (!right.lengthSq()) right.set(1, 0, 0)
   const up = new Vector3().crossVectors(direction, right)
   const extent = v => Math.abs(v.x)*size.x + Math.abs(v.y)*size.y + Math.abs(v.z)*size.z
   return .615 * Math.max(extent(up), extent(right)/aspect, .0001)/tangent + extent(direction)/2
+}
+
+// A scale edit can move the center as well as the edges (e.g. a floor
+// pivot). Keep the user's orbit, fitting the new bounds from that angle.
+export function refitObjectCamera(camera, target, bounds) {
+  const direction = camera.getWorldDirection(new Vector3()).negate()
+  const tangent = Math.tan(MathUtils.degToRad(camera.fov / 2))
+  const distance = objectDistance(bounds.getSize(new Vector3()), direction, camera.aspect, tangent)
+  bounds.getCenter(target)
+  camera.position.copy(target).addScaledVector(direction, distance)
+  camera.zoom = 1
+  return distance
 }
 
 // Keep the original maps reachable for Reset and disposal. A packed GLB

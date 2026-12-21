@@ -7,6 +7,8 @@ import {translator} from './locale.js'
 import {download} from './storage.js'
 import {exportStem} from './exportName.js'
 import {lightingFor} from './renderSettings.js'
+import {separateEdit} from './versions.js'
+import {Modal} from './Panels.jsx'
 import {AssetThumb} from './SceneWorkspace.jsx'
 import RenderTools from './RenderTools.jsx'
 import './environment.css'
@@ -17,8 +19,9 @@ const ranges={width:'Width',depth:'Depth',height:'Height',relief:'Hill height',t
 const finishes={wallColor:'Walls',floorColor:'Floor',trimColor:'Trim',groundColor:'Ground',treeColor:'Foliage'}
 const views=['Overview','Front','Profile','Back','Top']
 const label=view=>view==='Top'?'Top view':view
+const matches=(settings,preset)=>Object.entries(preset).every(([key,value])=>settings[key]===value)
 
-function Presets({t,drawer,open,settings,apply}){
+function Presets({t,drawer,open,settings,request}){
  return <aside className={'rail environmentRail'+(drawer?' drawer':'')}>
   <div className="workflowTitle"><h2><Mountain/>{t('Environments')}</h2>
    {drawer&&<button className="icon" onClick={()=>open(null)} aria-label={t('Close')}><X/></button>}
@@ -27,9 +30,9 @@ function Presets({t,drawer,open,settings,apply}){
    {['room','terrain'].map(kind=><section key={kind}>
     <h3>{t(kind==='room'?'Interiors':'Landscapes')}</h3>
     {presets.filter(p=>p.environment.kind===kind).map(p=>{
-     const e=p.environment,selected=Object.entries(e).every(([k,v])=>v===settings[k])
+     const e=p.environment,selected=matches(settings,e)
      return <button key={p.name} aria-pressed={selected} aria-label={t(p.name)}
-       onClick={()=>{if(!selected)apply(e);open(null)}}>
+       onClick={()=>selected?open(null):request(p)}>
       <AssetThumb p={p} large/>
       <span><strong>{t(p.name)}</strong><small>{e.width} × {e.depth} m</small></span>
       {selected&&<Check/>}
@@ -65,9 +68,10 @@ function Dimension({t,settings,field,change}){
  </div>
 }
 
-function EnvironmentInspector({t,p,settings,update,open,apply,notify,preferences}){
+function EnvironmentInspector({t,p,settings,update,open,request,notify,preferences}){
  const [packing,pack]=useState(false)
  const room=settings.kind==='room',Icon=room?House:Mountain
+ const defaults=environmentDefaults[settings.kind]
  function change(patch){
   update(old=>{
    const environment=normalizeEnvironment({...old.environment,...patch})
@@ -86,7 +90,7 @@ function EnvironmentInspector({t,p,settings,update,open,apply,notify,preferences
   <div className="scroll" key={settings.kind}>
    <div className="row">
     <h1><Icon/>{t(room?'Room':'Terrain')}</h1>
-    <button className="textButton" onClick={()=>apply(environmentDefaults[settings.kind])}><RotateCcw/>{t('Reset')}</button>
+    <button className="textButton" disabled={matches(settings,defaults)} onClick={()=>request({environment:defaults})}><RotateCcw/>{t('Reset')}</button>
    </div>
    <section>
     <h2>{t('Dimensions')}</h2>
@@ -128,11 +132,13 @@ export default function EnvironmentWorkspace({p,drawer,open,update,notify,render
  const preferences=usePreferences(),t=translator(preferences.language)
  const [expanded,expand]=useState(false),[wire,setWire]=useState(false),[grid,setGrid]=useState(false)
  const [view,setView]=useState('Overview'),[resetKey,reset]=useState(0),[problem,report]=useState('')
+ const [pending,request]=useState(null)
  const cameraReader=useRef(null),bindCamera=useCallback(read=>{cameraReader.current=read},[])
  const preview=useMemo(()=>environmentPreview(p),[p])
  const settings=normalizeEnvironment(p.environment),lighting=lightingFor(p)
- function apply(environment){
-  update({environment:{...environment}})
+ function apply(){
+  update({environment:{...pending.environment},[separateEdit]:true})
+  request(null);open(null)
   setView('Overview');reset(v=>v+1)
  }
  useEffect(()=>{
@@ -143,7 +149,7 @@ export default function EnvironmentWorkspace({p,drawer,open,update,notify,render
  },[expanded])
  return <main className="environmentWorkspace">
   {drawer&&<button className="shade" aria-label={t('Dismiss')} onClick={()=>open(null)}/>}
-  <Presets {...{t,drawer,open,settings,apply}}/>
+  <Presets {...{t,drawer,open,settings,request}}/>
   <section className={'viewport modelStage sceneView envView lit-'+lighting.preset+(expanded?' expanded':'')} aria-label={t('Environment preview')}>
    <Suspense fallback={<div className="empty">{t('Loading preview…')}</div>}>
     <SceneCanvas project={preview} {...{lighting,wire,grid,view,resetKey}} tool="orbit" onIssue={report} onCameraReady={bindCamera}/>
@@ -166,6 +172,14 @@ export default function EnvironmentWorkspace({p,drawer,open,update,notify,render
     <button className="float icon expand" aria-label={t(expanded?'Exit full screen':'Full screen')} onClick={()=>expand(!expanded)}>{expanded?<Minimize2/>:<Maximize2/>}</button>
    </div>
   </section>
-  <EnvironmentInspector {...{t,p,settings,update,open,apply,notify,preferences}}/>
+  <EnvironmentInspector {...{t,p,settings,update,open,request,notify,preferences}}/>
+  {pending&&<Modal title={settings.kind==='room'?'Replace this room?':'Replace this terrain?'} open={request}>
+   <strong>{t(pending.name||'Default settings')} · {pending.environment.width} × {pending.environment.depth} m</strong>
+   <p>{t('This will replace the current layout, dimensions and colors. You can undo this change.')}</p>
+   <div className="actions">
+    <button onClick={()=>request(null)}>{t('Cancel')}</button>
+    <button className="primary" onClick={apply}>{t(pending.name?'Apply preset':'Reset')}</button>
+   </div>
+  </Modal>}
  </main>
 }

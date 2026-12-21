@@ -66,7 +66,7 @@ let browser,app
 try{
  await mkdir(join(base,'assets'))
  await writeFile(join(base,'settings.json'),JSON.stringify({revision:crypto.randomUUID(),
-  preferences:{localOnly:true,libraryPath:base,quality:'high'}}))
+  preferences:{localOnly:true,libraryPath:base,quality:'high',startup:'last'}}))
  const actor=character('Performer'),prop=objectProject('Scout'),scene=sceneProject('Video test')
  const settings={height:1.78,build:1,shoulders:1}
  const bytes=await new GLTFExporter().parseAsync(bodyModel(settings),{binary:true})

@@ -3,6 +3,8 @@ import {sculptFor} from './sculpt.js'
 
 // Symbol keys stay out of workspace JSON, version snapshots and ZIPs.
 const stacks=Symbol('Session history')
+// A deliberate action such as applying a preset must not merge with a slider drag.
+export const separateEdit=Symbol('Separate undo step')
 const empty={past:[],future:[]}
 export const timeline=(db,id=db.current)=>db[stacks]?.[id]??empty
 export const versionsFor=(db,id=db.current)=>db.versions?.[id]??[]
@@ -74,6 +76,7 @@ export function editProject(db,id,change,time){
         field='outfit.'+current.key+'.'+changed[0]
     }
   }
+  if(patch[separateEdit])field=null
   const merge=field&&stack.field===field&&time-stack.time<600
   return replace(db,next,{past:merge?stack.past:[...stack.past.slice(-49),p],future:[],field,time})
 }

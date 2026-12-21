@@ -110,7 +110,12 @@ export async function saveHandoff({query,bytes,settings,state,checkAsset}){
  const id=randomUUID(),stem=exportStem(item.name,preferences)+'-'+id.slice(0,8)
  const asset={file:stem+'.glb',bytes:bytes.length,sha256:hash(bytes)}
  const source={projectId:safeId(project.id),revision:db.revision,...(item.instance?{instanceId:safeId(item.instance)}:{})}
- const meta={schema:'forma3d/handoff/1',...details,source,asset}
+ // A custom prefix or date in the project title makes the filename ambiguous.
+ // Only carry a display label across, never an arbitrary saved object or path.
+ const labelText=typeof project.name==='string'?project.name.trim():''
+ const pathLike=/[\\\x00-\x1f]|(?:^|[\s.:/])\/\S|\bfile:/i.test(labelText)
+ const name=labelText&&labelText.length<=128&&!pathLike?labelText:item.kind
+ const meta={schema:'forma3d/handoff/1',name,...details,source,asset}
  const options=preferences.cleanupProfiles?.[preferences.gameProfile]
  let extras
  if(item.kind==='prop'&&(options?.lods||options?.collision)){

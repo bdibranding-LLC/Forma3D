@@ -131,7 +131,7 @@ export default function Viewport({p,preview=p,update,add,mode,modeTo,loading,mov
     portrait?<img className={'heroPhoto'+(image?' refPhoto':'')} src={image?asset(image):'/portraits/'+p.hair+'-'+angle+'.png'} alt={image?image.name:t(angle==='37'?'Brandon studio render, three-quarter view':'Brandon studio render, profile view')} style={{transform:'scale('+zoom/100+')'}}/>:
     <Suspense fallback={<div className="empty">{t('Loading preview…')}</div>}>
 
-     {model?<Scene project={preview} spinPreview={spinPreview} view={view} zoom={zoom} resetKey={resetKey} wire={wire} onIssue={report} lighting={lighting} onCameraReady={bindCamera} piercingControl={piercingControl} wristControl={wristControl} ringControl={ringControl} pendantControl={view==='Chest'?pendantControl:null}/>:showClip?<video className="video" controls playsInline src={video?asset(video):'/studio-reel.mp4'}/>:<MotionView key={source} p={p} moves={moves} update={update} walk={walk} skeleton={!!walk&&skeleton}/>}
+     {model?<Scene project={preview} spinPreview={spinPreview} view={view} zoom={zoom} onZoomChange={setZoom} resetKey={resetKey} wire={wire} onIssue={report} lighting={lighting} onCameraReady={bindCamera} piercingControl={piercingControl} wristControl={wristControl} ringControl={ringControl} pendantControl={view==='Chest'?pendantControl:null}/>:showClip?<video className="video" controls playsInline src={video?asset(video):'/studio-reel.mp4'}/>:<MotionView key={source} p={p} moves={moves} update={update} walk={walk} skeleton={!!walk&&skeleton}/>}
     </Suspense>}
   {model&&brandon&&view==='Alignment'&&<div className="alignmentGuide" aria-hidden="true"/>}
   {model&&problem&&<div className="problem">{problem}</div>}

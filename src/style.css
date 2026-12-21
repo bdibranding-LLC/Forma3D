@@ -192,6 +192,7 @@ dialog::backdrop,.shade{background:#09090eae;backdrop-filter:blur(5px)}
 .exportBlock{border-top:1px solid var(--border);padding-top:1.12rem;gap:.75rem}
 .exportBlock h2{font-size:1.08rem}
 .gameExport .row{justify-content:space-between;flex-wrap:wrap}
+.gameExport .stageHint{margin:0;padding-left:.8rem;border-left:2px solid var(--accent);line-height:1.55}
 .gameDestination code{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:.84rem;margin-top:.35rem}
 .gameExport .result code{overflow-wrap:anywhere}
 .warning{color:#ffaea2}
