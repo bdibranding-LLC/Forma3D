@@ -10,7 +10,7 @@ The repository is **`bdibranding-LLC/Forma3D`**, with **private** visibility. Th
 - [x] Standardize author and committer addresses on `main` to `brandon@bdibranding.com`. Restored a local backup and verified identical file trees for all five original commits. New commits use the same address. Use this branch for publication. Older local bundles retain the original identities.
 - [x] Ran the authorized online `npm audit --package-lock-only --ignore-scripts` against the public npm registry from an isolated checkout on 20 December 2026. The report listed 69 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `e60a3b0696f99b97`. Repeat if dependencies change.
 - [x] Repeated the npm audit for 1.2.0 on 25 December 2026 from a clean clone of `701243c`, after TensorFlow.js 4.11.0 and the UpscalerJS default model were added. The report listed 136 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `ef31ca239ff0b43b`. Repeat if dependencies change.
-- [x] Repeated the build, release check and portable suite in a clean clone of the published commit `4cd023b`. Walked through the app at `7ecb4a9`, one stylesheet change earlier, and checked the fixed backup list at `4cd023b`. Scanned the 1.2.0 commits for common credential patterns and developer paths with no matches. The Blender synthetic checks and the optional motion test were not repeated.
+- [x] Repeated the build, release check and portable suite in a clean clone of the published commit `4cd023b`. Walked through the app at `7ecb4a9`, one stylesheet change earlier, and checked the fixed backup list at `4cd023b`. Scanned the 1.2.0 commits for common credential patterns and developer paths with no matches. The Blender synthetic checks and the optional motion test were not repeated. Later commits are recorded under [local checks for 1.2.0](#local-checks-for-120).
 - [x] The owner approved and made the first push on 25 December 2026.
 
 ### Recommended before wider distribution
@@ -70,7 +70,22 @@ The second PC confirmed the installed build `e5c61c5`, matching installer and sa
 
 ### Local checks for 1.2.0
 
-On 25 December 2026 a clean clone of the 1.2.0 code, without the scanned people, studio library or tracking models, passed the portable build, `node tools/check_release.mjs --build` and the portable suite with 766 passed, 0 failed and 1 platform-specific skip. The full studio suite, the Blender checks and the browser workflow were not repeated for 1.2.0.
+All results are from 25 December 2026. Clean clones had no scanned people, studio library or tracking models.
+
+| Check | Result |
+| --- | --- |
+| Portable build and release check | Passed in a clean clone of `4cd023b` with 829 indexed paths. |
+| Portable suite | 767 passed, 0 failed, 1 platform-specific skip at `5ab084c`. The same result with the temporary folder given in its 8.3 short form. |
+| Full studio suite | 896 passed, 0 failed, 1 platform-specific skip at `5ab084c` on the studio PC with the local library. The two suites overlap. |
+| GitHub Actions | Run 1 on `4cd023b` failed 17 tests. Runs 2 and 3, on `18a2f83` and `5ab084c`, passed every step. |
+| Browser workflow | Clean clone of `7ecb4a9`. Unauthenticated `/api/health` returned 401. Scout kept an 18° Y rotation after restart. **Scanned people** reported the missing files. A local body, object, room and four-item scene, a Blender copy, a Cycles preview and a workflow ZIP all worked. A damaged workspace opened from a backup as a copy. |
+| Blender synthetic checks and motion test | Not repeated for 1.2.0. |
+
+Fixes made after the walkthrough:
+
+- `4cd023b` shows backup names in **Open a backup**. The list was blank because a global input style stretched the radio buttons.
+- `18a2f83` runs the CI tests from the runner's full-length temporary folder. Sixteen tests had failed because GitHub's Windows runners give that folder an 8.3 short name. The Windows remembered-keys test timed out in PowerShell on the hosted runner and is skipped there only. The cause is unknown, and the test still runs locally.
+- `5ab084c` accepts folders typed with 8.3 short names in Settings. Links and junctions are still refused. Checked in a copy launched from a short-name path.
 
 ## Recheck the exact commit before sharing
 
@@ -97,7 +112,8 @@ Record the tested commit ID and results locally. The original studio build copie
 ## GitHub steps after explicit approval
 
 - [x] Published the reviewed `main` branch at `4cd023b` to `bdibranding-LLC/Forma3D` as the only remote. Unauthenticated requests to the repository return 404. No scanned-people files are in the pushed tree. Backup bundles and internal refs stayed local.
-- [ ] Verify GitHub Actions, rendered documentation, notices, sample downloads and relative links.
+- [x] Verified GitHub Actions. Run 3 on `5ab084c` passed the install, build, release check, portable suite and clean-checkout steps.
+- [ ] Verify rendered documentation, notices, sample downloads and relative links on GitHub.
 - [ ] Clone from GitHub and repeat the quick start before tagging a release.
 
 ## Windows updater plan for the next release
