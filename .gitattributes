@@ -6,6 +6,7 @@ examples/Arm-raise.mp4 binary
 examples/Expressions-and-fingers.mp4 binary
 examples/Speech-and-expressions.mp4 binary
 *.png binary
+src/scans/*.jpg binary
 src/bdibranding-symbol-offwhite.svg binary
 
 # Preserve upstream notice bytes, including mixed line endings and spaces.

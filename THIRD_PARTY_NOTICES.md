@@ -2,6 +2,27 @@
 
 These licenses apply to the respective dependencies. The bdibranding symbol is © bdibranding LLC. All Rights Reserved.
 
+## Poly Haven artwork
+
+These [CC0 assets](https://polyhaven.com/license) are bundled for offline use. The material sets include 2K color, OpenGL normal, roughness and ambient occlusion maps. Rock 07 is repacked as a single GLB with embedded images.
+
+- [Forest Floor](https://polyhaven.com/a/forest_floor) by eye-candy.xyz
+- [Fabric Leather 02](https://polyhaven.com/a/fabric_leather_02), [Fabric Pattern 07](https://polyhaven.com/a/fabric_pattern_07) and [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02) by Rob Tuytel
+- [Wood Table 001](https://polyhaven.com/a/wood_table_001) by Dimitrios Savva and Rico Cilliers
+- [Rock 07](https://polyhaven.com/a/rock_07) by Jenelle van Heerden
+
+## Scanned people
+
+Juniper and Slate are optional local files. This repository and its builds do not include them, and **Scanned people** is unavailable without them. When installed, the Juniper and Slate meshes and portraits use [HSRD-100](https://huggingface.co/datasets/digitalrealitylab/HSRD-100) by Digital Reality Lab (2025), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source poses are HSR0015-Body-023 and HSR0042-Body-018 at LOD0. The titles describe the projects. Neither title identifies a performer.
+
+Forma3D reoriented and grounded the scans, repaired surface artifacts, repacked the original textures, added hair geometry and local skin and eye shading, converted the results to GLB, and lit and rendered the portraits. The animated editions also add skeletons, skin weights, facial shapes, moving eyelids and lashes, reconstructed shoe soles, and original motion. Both characters have separated lips, moving jaws, teeth and tongues. Forma3D separated Juniper’s arm contacts, rebuilt her cuffs and reconstructed Slate’s sleeves and sweater front. Both characters use newly sculpted, independently articulated hands and nails. The newly visible fabric and eyelids use small texture projections from the scans. Keep this attribution, the source link, the license link and an indication of changes when sharing adaptations.
+
+## Local neural upscaling
+
+[TensorFlow.js 4.11.0](https://github.com/tensorflow/tfjs) is distributed under the [Apache License 2.0](docs/mediapipe/LICENSE.txt). The [UpscalerJS default model 1.0.0](https://upscalerjs.com/models/available/upscaling/default-model/) is distributed under the MIT license, copyright 2022 Kevin Scott. The build places the model weights in `dist/assets/` and its license in `dist/licenses/upscalerjs/LICENSE.txt`. Keep the license files with redistributed builds.
+
+The optional Wan export uses an original Python runner for the [Diffusers Wan video-to-video pipeline](https://huggingface.co/docs/diffusers/api/pipelines/wan#diffusers.WanVideoToVideoPipeline). The user supplies the runtime and model weights separately.
+
 ## @fontsource-variable/inter 5.3.2
 
 ~~~text
