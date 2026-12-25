@@ -18,15 +18,21 @@ After verifying the new installation, Setup checks obsolete files in `dist/asset
 - **Export folder** defaults to `exports/` and receives Blender scenes and PNGs. Your browser handles ZIP downloads.
 - **Clear cache** removes finished Blender job records from the active workspace immediately after confirmation. Projects, media, backups and exports stay on disk.
 
+The Blender and PNG export dialogs show free space on the work and export drives. Scenes can also require temporary storage for studio characters and generated environments. Forma3D combines allowances for folders on the same drive. Its estimate includes about 770 MB for a full studio character and a margin for imported geometry. Compression, packing and temporary files can change the final requirement. If the estimate exceeds available space, use **Change folders** or free up space and choose **Check again**. A drive marked **Space unknown** could not be measured.
+
 ## Auto-save
 
 Choose how long to wait after the last edit. Press **Ctrl+S** to save immediately and wait for **Saved locally** before closing. **Backups to keep** applies to the whole workspace. Lowering it removes older backups on the next project save.
+
+The indicator beside **Settings** shows save progress even on small screens. If a save fails, keep the tab open. Follow the guidance and choose **Retry save**. For an oversized workspace, undo a large edit or remove unwanted versions first. For connection failures, reconnect to the local server. Pending edits stay in memory until you close or reload the tab.
+
+If another window has saved a different revision, review the list of locally changed projects. Keeping local copies preserves each listed project and its version history alongside the saved originals. A project missing library assets can also be recovered from **Version history** by choosing **Open as a copy** on a compatible version.
 
 To recover a project, open **Review autosaves**, choose a timestamp, then select **Restore → Restore version**. Forma3D keeps the previous version in **History**.
 
 ## Assets
 
-For **Video tracking**, put `pose_landmarker_lite.task`, `face_landmarker.task` and `hand_landmarker.task` together in an ordinary local folder. See [model sources and checksums](../THIRD_PARTY_NOTICES.md#optional-local-tracking-models). Select **Tracking model folder → Check tracking models**. When all three verify, save changes. If any file is missing or has the wrong SHA-256, replace that file with the specified version. The app reads these files in place and checks them again on use. It never downloads or copies them.
+For **Video tracking**, place one or more approved models in a local folder. Use `pose_landmarker_lite.task` for body motion, `face_landmarker.task` for expressions and lip sync, and `hand_landmarker.task` for fingers. See [model sources and checksums](../THIRD_PARTY_NOTICES.md#optional-local-tracking-models). Select **Tracking model folder → Check tracking models**. When at least one file verifies, save changes. Each model is checked again before capture. Replace missing or invalid files and select **Check again** in the capture dialog.
 
 Use **Video to animation** on a compatible character in Scene mode. In a character project, **Add motion video** is for reference playback. If a drive disconnects, reconnect it or reset the tracking path. Saved takes still play. Resetting uses verified models bundled in a local source build when available.
 
@@ -42,15 +48,39 @@ Choose English or Spanish, a light or dark theme, or the system theme. **Startup
 
 ## Graphics
 
-Adjust viewport quality, frame rate, shadows and anti-aliasing. For smoother interaction, try **Performance** and disable shadows. Blender renders use separate settings.
+**Automatic** temporarily lowers the viewport resolution as you orbit, transform objects or play animation. Stopping restores the original detail. Choose **High detail** for a consistently sharp view or **Performance** for a lower pixel count. You can also adjust frame rate, shadows and anti-aliasing. These settings leave saved camera dimensions, Blender renders and exported models unchanged.
+
+For portrait work, select **Lighting → Photo** in the editor and adjust exposure for the current project. The lights follow the camera. The preview generates softbox reflections locally on supported GPUs and uses directional lights on other hardware. **Create body locally → Portrait** uses Photo for its preview automatically. Pick **Game** for a lighter mesh or **Detailed** to return to the original body style.
 
 ## Export
 
 Choose a default format and filename pattern. Timestamped filenames use the local clock on the computer creating the file, in `YYYY-MM-DDTHHMMSS` format. PNGs use the current camera, with a longest edge of 960 or 2400 pixels. You can change the format and resolution in **Export**.
 
-Choose **Export → Workflow package (.zip) → Download ZIP** for the brief, project settings, notes, prompts and attached files. **Review the ZIP before sharing.** It includes hidden parts. Studio templates and libraries stay local.
+Choose **Export → Workflow package (.zip) → Download ZIP** for the brief, project settings, notes, prompts and attached files. Forma3D packs the files in the background. Keep the export window open to finish or use **Cancel** to stop. **Review the ZIP before sharing.** It includes hidden parts. Studio templates and libraries stay local.
 
 ## Game Development
+
+### Local PBR materials
+
+Choose **Settings → Game Development → Local PBR materials**. Import a Forma3D `.tile` or select **Create from images**. Give the surface a name and choose its type. Set the real width of one repeat in metres. Supply a square PNG or JPEG base color, then optional tangent normal, roughness and ambient occlusion maps. Use separate grayscale images for the last two. Select DirectX for a normal map with a downward green axis. Forma3D stores the converted maps at up to 1024 × 1024 in the current workspace, one tile per surface type. Changes take effect immediately. The original files are untouched.
+
+Use **Save game asset** with the Unreal Engine or AIO profile, or export a scene package. For eligible static triangles, Forma3D creates UVs and bakes vertex colors once. Slot names like `Oak planks`, `Plaster`, `Door hardware` and `Denim` select a surface automatically. Local tiles take precedence. Missing materials use procedural detail. A metallic surface uses the material's metalness factor if supplied. Rounded wear and local crevice shading follow the angles between connected faces. The packed map stores occlusion in red, roughness in green and metalness in blue. A uniform unrecognized color may use a material factor alone.
+
+The exported copy can use maps up to 2048 × 2048 per slot with a combined budget of 16 megapixels of atlas area. Existing texture sets, rigged or morphing faces, varying transparency and unsupported or oversized geometry stay unchanged. The standard GLB profile keeps the source appearance. The workspace library stays local. Anyone receiving an exported model can see its embedded textures.
+
+The cinematic head workflow preserves existing UVs and separate eye and mouth shaders. Its specialized skin shader uses the red channel of the packed skin texture for scattering coverage. When the head supplies a separate glTF occlusion map, the Unreal importer reads that map as a linear mask and respects its strength.
+
+### Portraits
+
+Choose **Portrait → Head → Expression preview** in the body generator to inspect a smile, blink or other expression. Use **Intensity** to check the motion partway through. Drag to inspect the eyelids or hairline in profile. The preview resets when you switch sections. Your character always starts neutral.
+
+The selected head shape sets subtle left and right differences across the brows, cheeks, nose, lips and jaw. These features and the hair distribution stay consistent when recoloring the character. The editor approximates skin scattering automatically on new Portraits. Blender uses the stored mask to vary the effect over the surface. For the same mask in Unreal, import vertex colors and follow the **Skin scattering** section of the exported `Import.txt`.
+
+New Portraits generate skin tone variation, fine grain and pores on the neutral 3D face. The eyelids share the surrounding skin texture and move with each blink. The forehead, nose, cheeks and chin reflect light differently. The generator uses your selected complexion and works without a private skin library.
+
+Create a new Portrait to try the updated eyes, cheek contours and lips. Opening an existing project preserves its saved mesh and maps. Use **Photo** lighting and compare the neutral face with **Blink** for lid closure and **Smile** for cheek lift, lip corners and teeth. Rotate to a three-quarter view to check how the lower lid meets the cheek.
+
+**Export → Unreal character (.zip)** is available on a visible offline Portrait body in its original A-pose. This format uses the browser download location and local Blender 5.2. It contains a skeletal FBX with facial morph targets, head maps, material values and a strand groom for characters with hair. New Portraits include 4K maps and shader code for corneal refraction and the tear film. Enable **Import Morph Targets** in Unreal and follow the [Unreal import steps](../worker/portrait_import.txt) to wire the materials. Prop scale, rotation and the Studio handoff folder apply to the separate **Game asset** workflow.
 
 Pick **Unreal Engine 5**, **AIO Studio / Stage**, **Blender** or **Standard GLB**. Each profile remembers a prop scale multiplier, front axis, rotation sampling rate and loop switch. GLB uses metres and +Y up. A scale of 1 keeps the model’s size. Changing the front rotates the exported prop around its vertical axis. Start with +Z and check facing in the target importer before changing it. Spin rates are 24, 30 or 60 frames per second. They do not change viewport playback or resample a character.
 
@@ -73,7 +103,7 @@ For a walk or take, `animation.resampled` is false. The handoff preserves the or
 
 The `.forma.json` file uses schema `forma3d/handoff/1`. Its top-level `name` records the saved project title, including when you choose a custom filename prefix. For a motion selected from a scene, this is the scene title. Use `source.instanceId` to identify the selected motion. Check the title before sharing. Older exports may omit `name`.
 
-The file also records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The 22-bone local skeleton is `forma-humanoid/1`. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
+The file also records the profile and version, asset kind, size and SHA-256, units and axes, project ID and saved workspace revision. Props include named parts, local pivots and spin axes. Motion exports include available timing, loop, root motion, rig, bone, face-set and tracking information. Unknown values use `null`. The local `forma-humanoid/1` rig has 22 core joints. Current local walks and performances add 30 finger joints. Check the exported bone list for the joints present in a specific asset. An imported skeleton is never relabeled as that rig solely because its bone names look similar. The profile preserves existing character data and performs no retargeting.
 
 ### Model cleanup
 
@@ -82,6 +112,20 @@ Select a profile under **Game Development**. Blender 5.2 prepares a local copy f
 - **Clean imported GLBs** runs on self-contained, single-scene GLBs in object, character and scene imports. Review multiple files one at a time. You can also select an original GLB in its source project and choose **Clean up model** with automatic cleanup off. This works offline without a provider account or credits.
 - **Clean generated models on import** runs when adding a completed Meshy or Tripo3D task, including existing downloads in local-only mode. Both switches start on for new profiles. When upgrading, the imported GLB switch starts with your previous cleanup preference.
 - Rigs, animations and shape keys stay on the original. OBJ files skip cleanup. Clothing and accessory parts keep their size, pivot, orientation and triangle budget. For a lighter offline character, select **Game** under **Mesh detail** when creating the body.
+
+**Replacing eyes on an imported head**
+
+In the Head stage, import a static GLB or select the original GLB and choose **Clean up model**. After the first cleanup report, choose **Replace eyes and lashes**. The model should face the camera with both eyes open and unobstructed. Adjust **Source rotation** first if needed.
+
+1. Zoom in and draw one box per eye. Include the white and iris from corner to corner, ending at the lash line. Keep brows and surrounding skin outside the guides.
+2. Move or resize the guides, choose the iris tint and select **Review with new eyes**. Forma3D cuts the front surface in each marked region and fits the Portrait eye layers, new lid margins and individual upper and lower lash hairs. The added geometry can put the result above the base triangle target.
+3. Choose **Add cleaned copy** and inspect the front and side views. The original stays available. If a cut includes skin or misses old lash geometry, return to the original and adjust the guides.
+
+Guide height controls the opening between the lids. The iris and pupil stay round on the curved eye surface, so the lids can cover their edges. Check that the lower moisture line follows the lid and that the lashes emerge at the rim. If the eyes look too wide open, reduce guide height while keeping both corners in place.
+
+This tool produces a static mesh. It works best on a dense, textured face with the eyes sculpted into the surface. An angled head, closed lids, glasses, a sparse mesh or separate eyeballs can give a poor fit. A rejected fit leaves the original alone. The tool doesn't create a face rig, blinking animation or an Unreal Groom asset.
+
+**General cleanup controls**
 
 1. Open **Size, geometry and textures**. Objects, characters and heads have separate heights, triangle targets and pivot switches. A zero target preserves the source value. The default centers objects and characters at the base and preserves a head’s origin. Use **Source rotation** to correct a model to face +Z. The game export scale and front apply once to the assembly.
 2. By default Forma3D removes loose geometry, recalculates normals, names generic materials and limits the longest texture side to 4096 pixels. Recalculating normals replaces custom shading. Merging duplicates and removing tiny disconnected pieces are optional. Compare details such as buttons, eyelashes and jewelry. Triangle targets are approximate.

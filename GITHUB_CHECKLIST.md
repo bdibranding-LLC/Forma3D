@@ -1,6 +1,6 @@
 # Forma3D GitHub readiness checklist
 
-**21 December 2026 · Forma3D 1.1.0 · Local release candidate · Publication on hold**
+**25 December 2026 · Forma3D 1.2.0 · Local release candidate · Publication on hold**
 
 The approved destination is **`bdibranding/Forma3D`**, with **private** visibility. The portable editor builds without the private studio library or tracking models. Repository creation, attaching a remote and pushing remain on hold.
 
@@ -9,6 +9,7 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 - [x] Confirm the owner, repository name and private visibility. Account access and name availability remain unverified until GitHub setup.
 - [x] Standardize author and committer addresses on `main` to `brandon@bdibranding.com`. Restored a local backup and verified identical file trees for all five original commits. New commits use the same address. Use this branch for publication. Older local bundles retain the original identities.
 - [x] Ran the authorized online `npm audit --package-lock-only --ignore-scripts` against the public npm registry from an isolated checkout on 20 December 2026. The report listed 69 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `e60a3b0696f99b97`. Repeat if dependencies change.
+- [ ] Repeat the npm audit for 1.2.0. TensorFlow.js 4.11.0 and the UpscalerJS default model were added after the 20 December report.
 - [ ] Repeat the checks below on the exact commit selected for publication. Recheck the staged diff, all commits on `main` and the final source archive for private paths and credentials.
 - [ ] Give explicit approval for the first push once the local checks below are green.
 
@@ -35,7 +36,7 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 
 - [x] Added the [MIT license](LICENSE) for original Forma3D code, documentation and [Scout](examples/README.md#scout), copyright 2026 bdibranding LLC. Updated package metadata, the README and **Settings → About**.
 - [x] Verified that the approved [off-white symbol](src/bdibranding-symbol-offwhite.svg) matches the v1 master byte-for-byte and credits bdibranding LLC. The symbol retains its separate terms. The rest of the brand package stays local.
-- [x] Excluded the three tracking models, three video fixtures, all studio and public media folders, calibration files, credentials, local saves, backups, generated builds and exports. The only indexed artwork and example media are the two SVGs, Scout GLB and Scout preview.
+- [x] Excluded the three tracking models, three video fixtures, all studio and public media folders, calibration files, credentials, local saves, backups, generated builds and exports. The only indexed artwork and example media are the two SVGs, Scout GLB, Scout preview and the [CC0 Poly Haven materials](THIRD_PARTY_NOTICES.md#poly-haven-artwork) added in 1.2.0. The Juniper and Slate scans and portraits are optional local files. Git ignores them, the release check has no exception for them, and **Scanned people** reports that they are not installed.
 - [x] Kept video capture optional. The portable build includes the tracking runtime and reads the three verified models from **Settings → Assets**. No model files are redistributed. Existing takes remain playable without them. See [model sources and hashes](THIRD_PARTY_NOTICES.md#optional-local-tracking-models).
 - [x] Kept the three MP4 fixtures local, including the speech clip. Any later distribution of models or clips requires a separate review of the model terms, rendered material and synthesized voice.
 - [x] Included the upstream [MediaPipe license](docs/mediapipe/LICENSE.txt) and [notice](docs/mediapipe/NOTICE.txt) verbatim. Documented the Blender checks and optional three-clip test in [native tests](docs/native-tests.md).
@@ -66,6 +67,10 @@ The second PC confirmed the installed build `e5c61c5`, matching installer and sa
 | Video to animation | Reproduced the original automated range-input timeout. Replaced both programmatic fills with pointer drags. Two offline runs reached 1.40 s and 1.20 s and passed the arm, finger, face, speech, audio synchronization, restoration and reload checks. |
 | Blender 5.2.0 LTS | Synthetic import and reopen, object edits and still rendering, and multi-project scene export passed without the private library. |
 | Windows junction isolation | The sandbox used the missing-path fallback. A separate test with a real temporary directory junction passed. |
+
+### Local checks for 1.2.0
+
+On 25 December 2026 a clean clone of the 1.2.0 code, without the scanned people, studio library or tracking models, passed the portable build, `node tools/check_release.mjs --build` and the portable suite with 766 passed, 0 failed and 1 platform-specific skip. The full studio suite, the Blender checks and the browser workflow were not repeated for 1.2.0.
 
 ## Recheck the exact commit before sharing
 
