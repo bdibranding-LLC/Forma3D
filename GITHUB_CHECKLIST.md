@@ -113,6 +113,27 @@ Findings to keep in mind:
 - `ImportForma.py` crashed the editor with a divide-by-zero when Unreal ran with `-nullrhi`. It completed with rendering enabled.
 - Collision on the scene package's meshes was not inspected.
 
+### Windows installer checks for 1.2.0
+
+Built on 25 December 2026 from a fresh clone of `82d5193` with Node 24.14.1 and NSIS. The installer is `Forma3D-Setup-1.2.0-82d5193-x64.exe`, 73,414,396 bytes, SHA-256 starting `bb2462beca4a269b`. It is unsigned and stays local. Nothing is published.
+
+Both runs used Windows Sandbox with networking off. A script pressed the wizard's buttons and saved screenshots.
+
+| Check | Result |
+| --- | --- |
+| Silent install | Exit 0 with 1,346 files. The bundled runtime reported Node 24.14.1. The launcher self-check passed. Unauthenticated `/api/health` returned 401. Silent uninstall exited 0. |
+| Setup wizard | The welcome and finish pages appeared and setup exited 0. |
+| Shortcuts and Apps entry | Setup created the desktop shortcut and the Start menu folder with Forma3D, Quick start and Scout sample. The Apps entry read Forma3D, 1.2.0 (82d5193), bdibranding LLC. |
+| Editor | The desktop shortcut opened the editor in Edge on a new project. Projects went to the separate `Forma3D User Data` folder. |
+| Uninstall wizard | It removed the files, shortcuts, Start menu folder and Apps entry. The user data folder and the install marker remained, as designed. |
+
+Fixes needed before 1.2.0 could be packaged:
+
+- `2258141` bundles `fflate`, which the server's material bake imports.
+- `82d5193` lets setup accept the texture, sample model and upscaler weight bundles added in 1.2.0.
+
+Not checked: an upgrade over an older install, work inside the installed editor beyond opening it, and the SmartScreen warning for an unsigned download. The wizard's side panel shows the stock NSIS picture.
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
