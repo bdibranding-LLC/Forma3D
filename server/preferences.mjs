@@ -4,12 +4,12 @@ import {join,resolve,isAbsolute,dirname,relative,sep} from 'node:path'
 import {randomUUID,createHash} from 'node:crypto'
 import {preferenceDefaults as defaults} from '../src/preferenceDefaults.js'
 import {createWorkspaceStore} from './workspace.mjs'
-import {studioLibrary,defaultBlenderPath,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume} from './studio.mjs'
+import {studioLibrary,defaultBlenderPath,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume,longPath} from './studio.mjs'
 import {profileNames,validProfiles} from '../src/gameProfiles.js'
 import {validCleanupProfiles} from '../src/cleanupProfiles.js'
 import {requireTrackingFolder} from './tracking.mjs'
 
-const root=resolve(import.meta.dirname,'..')
+const root=longPath(resolve(import.meta.dirname,'..'))
 const options={
  theme:['dark','light','system'], language:['en','es'], saveDelay:[160,1000,5000,15000,30000],
  retention:[5,10,30,60,100], quality:['auto','low','high'], fps:[0,30,60],
@@ -47,6 +47,7 @@ function inside(folder,file){
 }
 function folder(value){
  requireSetting(localVolume(value)&&existsSync(value)&&statSync(value).isDirectory(),'Choose an existing local folder.')
+ value=longPath(value)
  const dir=realpathSync.native(value)
  requireSetting(localPath(dir)&&dirname(dir)!==dir&&!relative(dir,value),'Choose a local subfolder without links or junctions.')
  requireSetting(!dir.split(sep).some(part=>part.toLowerCase()==='.git'),'Choose a folder outside Git metadata.')

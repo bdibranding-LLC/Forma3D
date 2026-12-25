@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtemp,readFile,writeFile,mkdir,readdir,rm} from 'node:fs/promises'
+import {mkdtemp,readFile,writeFile,mkdir,readdir,realpath,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
@@ -80,7 +80,7 @@ test('a full destination blocks Blender before launch, switching folders permits
  assert.equal((await api('build/space',scene)).low,false)
  const job=await api('build',scene,202)
  await api('build/'+job.id+'/cancel',{},404)
- assert.ok((await until(job.id,j=>j.status==='done')).path.startsWith(preferences.exportPath))
+ assert.ok((await until(job.id,j=>j.status==='done')).path.startsWith(await realpath(preferences.exportPath)))
  assert.equal(started,1)
 })
 

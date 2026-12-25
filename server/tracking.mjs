@@ -1,6 +1,6 @@
 import {lstatSync,realpathSync} from 'node:fs'
 import {join,parse,relative,resolve,sep} from 'node:path'
-import {isLocalPath,localVolume} from './studio.mjs'
+import {isLocalPath,localVolume,longPath} from './studio.mjs'
 import {checkModels,modelDigests} from '../tools/tracking_models.mjs'
 
 function fail(message,status=400){throw Object.assign(Error(message),{status})}
@@ -10,7 +10,7 @@ function fail(message,status=400){throw Object.assign(Error(message),{status})}
 function trackingDirectory(path){
  const issue='Choose an existing local tracking folder without links or junctions.'
  if(!isLocalPath(path)||path.length>1024||!localVolume(path))fail(issue)
- const dir=resolve(path),root=parse(dir).root
+ const dir=longPath(resolve(path)),root=parse(dir).root
  if(dir===root)fail(issue)
  let current=root
  try{

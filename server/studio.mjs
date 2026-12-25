@@ -1,10 +1,25 @@
 import {lstatSync, readFileSync, realpathSync, statSync} from 'node:fs'
-import {join, resolve, dirname, basename, sep, isAbsolute, relative} from 'node:path'
+import {join, resolve, dirname, basename, sep, isAbsolute, relative, parse} from 'node:path'
 import {execFile,execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
 
-const app=resolve(import.meta.dirname,'..')
 const windows=process.platform==='win32'
+// Windows can hand out 8.3 short names such as RUNNER~1. Replace each one with
+// its full name so the link checks compare like with like. A link or junction
+// is left exactly as written, so those checks still reject it.
+export function longPath(path,platform=windows){
+ if(!platform||typeof path!=='string'||!path.includes('~'))return path
+ try{
+  const {root}=parse(path)
+  let out=root
+  for(const part of path.slice(root.length).split(/[\\/]+/).filter(Boolean)){
+   const next=join(out,part)
+   out=part.includes('~')&&!lstatSync(next).isSymbolicLink()?join(out,basename(realpathSync.native(next))):next
+  }
+  return out
+ }catch{return path}
+}
+const app=longPath(resolve(import.meta.dirname,'..'))
 const programFiles=process.env.ProgramFiles||'C:\\Program Files'
 const standard=join(programFiles,'Blender Foundation','Blender 5.2','blender.exe')
 const override=process.env.FORMA_BLENDER
@@ -177,7 +192,7 @@ function readStyles(base,name){
 
 export function studioLibrary(path=''){
  if(path!==''&&!localVolume(path))fail('Choose an absolute folder on this computer.')
- const root=resolve(path||app)
+ const root=longPath(resolve(path||app))
  if(path&&(dirname(root)===root||!entry(root,'.',true)))fail('Choose an existing local library subfolder without links or junctions.')
  const browser=relative(app,root)&&entry(root,'public',true)?'public':'dist'
  const base=join(root,browser)
