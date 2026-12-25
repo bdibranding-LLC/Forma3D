@@ -53,7 +53,7 @@ function trace(name){
   if(ref.startsWith('.'))trace(slash(relative(source,resolve(dirname(name),ref))))
   else if(ref==='three') trace(three+'build/three.module.js')
   else if(ref.startsWith('three/addons/'))trace(three+'examples/jsm/'+ref.slice('three/addons/'.length))
-  else assert(/^(node:|@modelcontextprotocol\/|zod$|react$)/.test(ref),ref)
+  else assert(/^(node:|@modelcontextprotocol\/|zod$|react$|fflate$)/.test(ref),ref)
  }
 }
 const bridges=['build_necklace','build_piercings','build_rings','build_wrist','fit_garment','import_piercing']
@@ -66,7 +66,7 @@ for(const path of tracked){
 }
 for(const name of bridges)trace('tools/'+name+'.mjs')
 for(const path of walk('dist'))take(path)
-for(const name of ['@hono/node-server','@modelcontextprotocol/core','@modelcontextprotocol/server','@modelcontextprotocol/node','@opentelemetry/api','hono','zod','react','scheduler','three']){
+for(const name of ['@hono/node-server','@modelcontextprotocol/core','@modelcontextprotocol/server','@modelcontextprotocol/node','@opentelemetry/api','fflate','hono','zod','react','scheduler','three']){
  const base='node_modules/'+name
  const pkg=JSON.parse(readFileSync(base+'/package.json'))
  assert.equal(pkg.version,lock.packages[base].version)
