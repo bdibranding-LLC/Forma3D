@@ -125,3 +125,11 @@ test('a junction cannot redirect setup or cleanup into another folder',t=>{
  assert.throws(()=>finishInstall(root,manifest(next),'b123456'),/link or file/)
  assert.equal(read('../test assets/mark-DeDfAlcr.svg'),readFileSync('src/mark.svg','utf8'))
 })
+
+test('the 1.2.0 texture, sample model and upscaler weight bundles are accepted',t=>{
+ const {root,install}=fixture(t)
+ install(old,'a123456')
+ const added={'dist/assets/fabric_leather_02_ao_2k-Bt4j4Kr_.jpg':'texture','dist/assets/Rock-07-BTmhvyVR.glb':'model','dist/assets/group1-shard1of1-Ab3dEf_9.bin':'weights'}
+ checkInstall(root,manifest({...next,...added}))
+ assert.throws(()=>checkInstall(root,manifest({...next,'dist/assets/clip-12345678.mp4':'video'})),/Unexpected bundle name/)
+})
