@@ -1,8 +1,8 @@
 # Forma3D GitHub readiness checklist
 
-**25 December 2026 · Forma3D 1.2.0 · Local release candidate · Publication on hold**
+**25 December 2026 · Forma3D 1.2.0 · Published privately to GitHub**
 
-The approved destination is **`bdibranding/Forma3D`**, with **private** visibility. The portable editor builds without the private studio library or tracking models. Repository creation, attaching a remote and pushing remain on hold.
+The repository is **`bdibranding-LLC/Forma3D`**, with **private** visibility. The owner published `main` there from GitHub Desktop on 25 December 2026. The portable editor builds without the private studio library or tracking models. Tagging a release and wider distribution remain on hold.
 
 ## Before publication
 
@@ -10,8 +10,8 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 - [x] Standardize author and committer addresses on `main` to `brandon@bdibranding.com`. Restored a local backup and verified identical file trees for all five original commits. New commits use the same address. Use this branch for publication. Older local bundles retain the original identities.
 - [x] Ran the authorized online `npm audit --package-lock-only --ignore-scripts` against the public npm registry from an isolated checkout on 20 December 2026. The report listed 69 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `e60a3b0696f99b97`. Repeat if dependencies change.
 - [x] Repeated the npm audit for 1.2.0 on 25 December 2026 from a clean clone of `701243c`, after TensorFlow.js 4.11.0 and the UpscalerJS default model were added. The report listed 136 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `ef31ca239ff0b43b`. Repeat if dependencies change.
-- [ ] Repeat the checks below on the exact commit selected for publication. Recheck the staged diff, all commits on `main` and the final source archive for private paths and credentials.
-- [ ] Give explicit approval for the first push once the local checks below are green.
+- [x] Repeated the build, release check and portable suite in a clean clone of the published commit `4cd023b`. Walked through the app at `7ecb4a9`, one stylesheet change earlier, and checked the fixed backup list at `4cd023b`. Scanned the 1.2.0 commits for common credential patterns and developer paths with no matches. The Blender synthetic checks and the optional motion test were not repeated.
+- [x] The owner approved and made the first push on 25 December 2026.
 
 ### Recommended before wider distribution
 
@@ -96,7 +96,7 @@ Record the tested commit ID and results locally. The original studio build copie
 
 ## GitHub steps after explicit approval
 
-- [ ] Verify the owner and private visibility of `bdibranding/Forma3D`. Connect only that repository and push the reviewed `main` branch. Leave backup bundles and internal refs local.
+- [x] Published the reviewed `main` branch at `4cd023b` to `bdibranding-LLC/Forma3D` as the only remote. Unauthenticated requests to the repository return 404. No scanned-people files are in the pushed tree. Backup bundles and internal refs stayed local.
 - [ ] Verify GitHub Actions, rendered documentation, notices, sample downloads and relative links.
 - [ ] Clone from GitHub and repeat the quick start before tagging a release.
 
