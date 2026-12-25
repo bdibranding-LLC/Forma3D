@@ -1,10 +1,13 @@
+import {portraitHair} from './portraitHair.js'
+
 const {sin,cos,PI,max}=Math
 const tau=PI*2
 
-// Every cut shares the sculpt's scalp in millimetres. The hair is solid
-// geometry for GLB export, with no external groom, texture or random seed.
-export function styleBodyHair(cut,hair,{sheet,loft,skull,ease,mix,bump}){
+// Every cut shares the sculpt's scalp in millimetres. Geometry and color
+// travel in the GLB without an external groom or texture.
+export function styleBodyHair(cut,hair,{sheet,loft,skull,ease,mix,bump,portrait,mesh,film}){
  if(cut==='bald')return
+ if(portrait)return portraitHair(cut,hair,{mesh,skull,ease,mix,bump,film})
  if(cut==='bob'){
   // Turn the ends under, then continue up the inside. An open-ended skirt
   // or a flat cap across the entire rim would cut across the face.

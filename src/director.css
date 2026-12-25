@@ -1,0 +1,31 @@
+.director{margin-bottom:1rem}
+.director .hdrLink{display:grid;gap:.35rem;grid-template-columns:minmax(0,1fr)}
+.hdrLink input{width:100%;font-size:.9rem}
+.director .coords{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.director .sceneCameras[open]{display:flex;flex-direction:column;gap:.73rem}
+.director .sceneCameras[open] summary{margin-bottom:.14rem}
+.director .filmLine,.director label,.movieRender fieldset>label{display:flex;align-items:center;gap:.52rem;min-width:0}
+.director .filmLine>*:first-child,.director label select{flex:1;min-width:0}
+.director .filmLine button:first-child{justify-content:flex-start;font-variant-numeric:tabular-nums}
+.director .filmLine button.icon{width:1.65rem;height:1.8rem;font-size:.88rem;flex-shrink:0}
+.director .filmLine button.outline{padding:.5rem;font-size:.89rem}
+.director .filmShot{padding:.63rem .7rem;background:var(--bg);border:1px solid var(--border);border-radius:9px;display:grid;gap:.55rem;grid-template-columns:minmax(0,1fr)}
+.director small,.movieRender small{display:block;color:var(--muted);line-height:1.45}
+.filmFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.72rem;align-items:end}
+.director label,.movieRender label{font-size:.9rem}
+.filmFields label,.director .filmFields label{display:grid;grid-template-columns:minmax(0,1fr);gap:.32rem;font-size:.86rem;color:var(--muted)}
+.director select,.movieRender select,.filmFields input{width:100%;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:inherit;padding:.45rem;height:2.45rem;font:inherit;font-variant-numeric:tabular-nums}
+.filmFields button.outline{font-size:.88rem;height:2.45rem;padding:.35rem}
+.movieRender,.movieRender fieldset{display:grid;gap:.85rem;padding:0;margin:0;min-width:0;border:0}
+.movieRender fieldset .textButton{justify-self:start;font-size:.9rem}
+.movieRender progress{width:100%;accent-color:var(--accent)}
+.movieRender .movieStatus small,.movieRender p{margin:.22rem 0;overflow-wrap:anywhere}
+.director input[type=checkbox],.movieRender input[type=checkbox]{accent-color:var(--accent)}
+.movieRender .aiGuide,.aiGuide>label{display:grid;gap:.58rem}
+.movieRender .aiGuide{border:1px solid var(--border);border-radius:10px;padding:.86rem}
+.movieRender .aiGuide textarea{display:block;min-width:0;width:100%;resize:vertical;background:var(--bg);color:inherit;font:inherit;line-height:1.45;padding:.6rem;border:1px solid var(--border);border-radius:6px}
+.movieRender .aiGuide textarea:focus-visible{outline:2px solid var(--accent)}
+.director .filmOptics summary{justify-content:space-between}
+.aiFinish{margin:.4rem 0}
+.aiFinish summary{cursor:pointer}
+.aiFinish[open]{display:grid;gap:.6rem}

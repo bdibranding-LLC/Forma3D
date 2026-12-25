@@ -1,12 +1,14 @@
 import {useLayoutEffect} from 'react'
 import multiPhotoLocale from './multiPhotoLocale.js'
 import videoMotionLocale from './videoMotionLocale.js'
+import directorLocale from './directorLocale.js'
 
 // Only translate interface text. Project names, file names, notes, and
 // internal control values never pass through the message dictionary.
 const spanish={
  ...multiPhotoLocale,
  ...videoMotionLocale,
+ ...directorLocale,
  'Replace animation':'Reemplazar animación',
  'Remove animation':'Quitar animación',
  'Animated GLB':'GLB animado',
@@ -126,6 +128,15 @@ const spanish={
  'Asset library':'Biblioteca de recursos',
  'Close library':'Cerrar biblioteca',
  'Search assets':'Buscar recursos',
+ 'Project or filename':'Proyecto o archivo',
+ 'Matching parts · {count}':'Piezas coincidentes · {count}',
+ 'Shift-click items here or in the scene to move them together.':'Usa Mayús + clic aquí o en la escena para mover varios elementos juntos.',
+ '{count} selected':'{count} seleccionados',
+ 'Select one':'Seleccionar uno',
+ 'Move together':'Mover juntos',
+ 'The handle and grid follow {name}.':'El control y la cuadrícula siguen a {name}.',
+ 'This move exceeds the scene limits. No items moved.':'El movimiento supera los límites de la escena. Ningún elemento se ha movido.',
+ 'Select one item to rotate or scale.':'Selecciona un solo elemento para girar o cambiar el tamaño.',
  'All':'Todo',
  'No matching assets.':'No hay recursos que coincidan.',
  'Characters and objects with visible meshes appear here automatically.':'Los personajes y objetos con mallas visibles aparecen aquí automáticamente.',
@@ -171,6 +182,8 @@ const spanish={
  'Choose a GLB, OBJ, PNG, JPEG or WebP file.':'Elige un archivo GLB, OBJ, PNG, JPEG o WebP.',
  'Object preview':'Vista previa del objeto',
  'Fit scene':'Ajustar escena',
+ 'Follow body':'Seguir cuerpo',
+ 'Face close-up':'Primer plano del rostro',
  'Drop a photo or model here':'Suelta una foto o modelo aquí',
  'Add a reference photo':'Añadir foto de referencia',
  'Objects':'Objetos',
@@ -468,6 +481,13 @@ const spanish={
  'Play motion':'Reproducir movimiento',
  'Motion preview':'Vista previa del movimiento',
  'Model view':'Vista del modelo',
+ 'Saved cameras':'Cámaras guardadas',
+ 'Camera name':'Nombre de cámara',
+ 'Save view':'Guardar vista',
+ 'Choose a different camera name.':'Elige otro nombre de cámara.',
+ 'Remove a camera to save another view.':'Elimina una cámara para guardar otra vista.',
+ 'Recall {name}':'Recuperar {name}',
+ 'Remove camera {name}':'Eliminar cámara {name}',
  'Portrait view':'Vista del retrato',
  'Motion source':'Origen del movimiento',
  'Add concept art':'Añadir arte conceptual',
@@ -515,6 +535,7 @@ const spanish={
  'Studio':'Estudio',
  'Daylight':'Luz natural',
  'Dramatic':'Dramática',
+ 'Photo':'Foto',
  'Fit image':'Ajustar imagen',
  'Actual size':'Tamaño real',
  'Path copied':'Ruta copiada',

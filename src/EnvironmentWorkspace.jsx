@@ -12,6 +12,7 @@ import {Modal} from './Panels.jsx'
 import {AssetThumb} from './SceneWorkspace.jsx'
 import RenderTools from './RenderTools.jsx'
 import './environment.css'
+import BuildMap from './BuildMap.jsx'
 
 const SceneCanvas=lazy(()=>import('./SceneCanvas.jsx'))
 const presets=environmentPresets.map(({name,settings})=>({name,mode:'environment',files:[],environment:settings}))
@@ -19,7 +20,7 @@ const ranges={width:'Width',depth:'Depth',height:'Height',relief:'Hill height',t
 const finishes={wallColor:'Walls',floorColor:'Floor',trimColor:'Trim',groundColor:'Ground',treeColor:'Foliage'}
 const views=['Overview','Front','Profile','Back','Top']
 const label=view=>view==='Top'?'Top view':view
-const matches=(settings,preset)=>Object.entries(preset).every(([key,value])=>settings[key]===value)
+const matches=(settings,preset)=>Object.keys(settings).length===Object.keys(preset).length&&Object.entries(preset).every(([key,value])=>settings[key]===value)
 
 function Presets({t,drawer,open,settings,request}){
  return <aside className={'rail environmentRail'+(drawer?' drawer':'')}>
@@ -97,14 +98,22 @@ function EnvironmentInspector({t,p,settings,update,open,request,notify,preferenc
     {['width','depth',room?'height':'relief'].map(k=>
      <Dimension key={k} field={k} {...{t,settings,change}}/>)}
    </section>
+   <BuildMap {...{settings,change}}/>
+   <section>
+    <label className="row envToggle">{preferences.language==='es'?'Detalle cinematográfico':'Film set detail'}
+     <input type="checkbox" checked={!!settings.filmSet} onChange={e=>change({filmSet:e.target.checked})}/>
+    </label>
+    <small>{room?(preferences.language==='es'?'Roble escaneado, vigas y herrajes':'Scanned wood, beams and ironwork'):
+     (preferences.language==='es'?'Suelo escaneado, ramas, hierba y helechos':'Scanned forest floor, branches, grasses and ferns')}</small>
+   </section>
    <section>
     <h2>{t(room?'Openings':'Landscape')}</h2>
     {!room&&['seed','trees'].map(k=><Dimension key={k} field={k} {...{t,settings,change}}/>)}
-    {(room?[['window','Window'],['door','Doorway']]:[['rocks','Rocks']]).map(([field,title])=>
+    {(room?settings.walls?[]:[['window','Window'],['door','Doorway']]:[['rocks','Rocks']]).map(([field,title])=>
      <label className="row envToggle" key={field}>{t(title)}
       <input type="checkbox" checked={settings[field]} onChange={e=>change({[field]:e.target.checked})}/>
      </label>)}
-    {room&&settings.door&&<>
+    {room&&(settings.walls?settings.walls.some(w=>w[4]===1):settings.door)&&<>
      <label className="row envToggle">{t('Hinged door')}
       <input type="checkbox" checked={settings.doorLeaf} onChange={e=>change({doorLeaf:e.target.checked})}/>
      </label>

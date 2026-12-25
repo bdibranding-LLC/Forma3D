@@ -4,25 +4,36 @@ import {ArrowDownToLine,Box,Camera,Check,ChevronDown,Copy,Eye,EyeOff,Focus,Folde
  Download,Film,Pause,Square,Scaling,Trash2,Upload,UserRound,Volume2,VolumeX,X} from 'lucide-react'
 import {included,missingAsset} from './model.js'
 import {addInstance,duplicateInstance,libraryProjects,refreshInstance,removeInstance,sceneLimit,
- sceneProject,snapValue,updateInstance,visibleInstances} from './sceneModel.js'
-import SceneArrange,{SurfaceGuide} from './SceneArrange.jsx'
+ sceneProject,snapValue,updateInstance,visibleInstances,sceneAssetMatches,selectSceneItems,translateSceneItems} from './sceneModel.js'
+import SceneArrange,{Snapping,SurfaceGuide} from './SceneArrange.jsx'
+import Choreography from './Choreography.jsx'
+import DirectorPanel from './DirectorPanel.jsx'
+import WeatherPanel from './WeatherPanel.jsx'
+import {directorDuration,directorFPS} from './director.js'
 import {Modal} from './Panels.jsx'
+import TransformInput from './TransformInput.jsx'
 import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import {lightingFor} from './renderSettings.js'
+import {scenePlayback} from './sceneBuild.js'
 import {clearMotion,generateMotion,motionTarget} from './sceneMotion.js'
-import {takeAudio} from './takeAudio.js'
+import TakeSound,{useSceneAudio} from './TakeSound.jsx'
+import {takeStart} from './takeTiming.js'
 import {asset} from './storage.js'
 import VideoMotion from './VideoMotion.jsx'
-import {folderModels} from './trackingWorker.js'
 import bundledModels from './trackingAssets.js'
 import RenderTools from './RenderTools.jsx'
 import './sceneWorkspace.css'
+import {cameraLimit,cameraRatio,cameraRecord,validCameras} from './sceneCameras.js'
+import {isScanPortrait} from './scanPortrait.js'
+import {followsPortrait} from './scanPeople.js'
+import ScanMotion from './ScanMotion.jsx'
+import ArmEditor from './ArmEditor.jsx'
+import {scanFile,scanLoop} from './scanPerformance.js'
 
 const SceneCanvas=lazy(()=>import('./SceneCanvas.jsx'))
 const dragType='application/x-forma-project'
 const useText=()=>translator(usePreferences().language)
-const useTrackingModels=()=>usePreferences().trackingPath?folderModels:bundledModels
 const tools=[['translate',Move3D,'Move'],['rotate',Rotate3D,'Rotate'],['scale',Scaling,'Scale'],['orbit',Orbit,'Orbit']]
 
 export function PlaceDialog({p,projects,open,create,place}){
@@ -76,9 +87,8 @@ export function AssetThumb({p,assets,large=false}){
  return <span ref={node} className="assetThumb">{src?<img src={src} alt="" draggable={false}/>:<Icon/>}</span>
 }
 
-function AssetRow({source,assets,place,disabled}){
- const t=useText(),[expanded,expand]=useState(false)
- const object=source.mode==='object',parts=object?included(source):[]
+function AssetRow({source,parts,matched,expanded,toggle,assets,place,disabled}){
+ const t=useText(),object=source.mode==='object'
  const missing=missingAsset(source,assets)
  const blocked=disabled||!!missing
  function drag(e,fileKey){
@@ -91,9 +101,11 @@ function AssetRow({source,assets,place,disabled}){
    <AssetThumb p={source} assets={assets}/>
    <span><b>{source.name}</b><small>{missing?t('Missing {asset}',{asset:t(missing)}):t(source.mode==='environment'?'Environment':object?'Object':'Character')}</small></span><Plus/>
   </button>
-  {parts.length>1&&<><button className="partExpand" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
-   <ChevronDown/>{t('{count} parts',{count:parts.length})}</button>
-   {expanded&&parts.map(f=><button key={f.key} disabled={blocked} className="assetButton partButton"
+  {(matched||parts.length>1)&&<>
+   {matched?<small className="partExpand">{t('Matching parts · {count}',{count:parts.length})}</small>:
+    <button className="partExpand" aria-expanded={expanded} onClick={toggle}>
+     <ChevronDown/>{t('{count} parts',{count:parts.length})}</button>}
+   {(matched||expanded)&&parts.map(f=><button key={f.key} disabled={blocked} className="assetButton partButton"
     aria-label={t('Place {name}',{name:f.name})} draggable={!blocked} onDragStart={e=>drag(e,f.key)}
     title={f.name} onClick={()=>place(source,undefined,f.key)}><Box/><span><b>{f.name}</b></span><Plus/></button>)}
   </>}
@@ -102,18 +114,26 @@ function AssetRow({source,assets,place,disabled}){
 
 function AssetRail({projects,assets,drawer,open,place,disabled,askImport}){
  const t=useText(),[query,search]=useState(''),[filter,choose]=useState('all')
+ const [expanded,setExpanded]=useState(()=>new Set())
  const library=libraryProjects(projects)
- const results=library.filter(p=>(filter==='all'||(p.mode||'character')===filter)&&
-  p.name.toLowerCase().includes(query.trim().toLowerCase()))
+ const results=sceneAssetMatches(library,query,filter)
+ function toggle(id){
+  setExpanded(previous=>{
+   const next=new Set(previous)
+   if(!next.delete(id))next.add(id)
+   return next
+  })
+ }
  return <aside className={'rail assetRail'+(drawer?' drawer':'')}>
   <div className="workflowTitle"><h2><Library/>{t('Asset library')}</h2>
    {drawer&&<button className="icon" aria-label={t('Close library')} onClick={()=>open(null)}><X/></button>}
   </div>
-  <label className="assetSearch"><Search/><input type="search" aria-label={t('Search assets')} placeholder={t('Search assets')} value={query} onChange={e=>search(e.target.value)}/></label>
+  <label className="assetSearch"><Search/><input type="search" aria-label={t('Search assets')} placeholder={t('Project or filename')} value={query} onChange={e=>search(e.target.value)}/></label>
   <div className="assetFilters">{[['all','All'],['character','Characters'],['object','Objects'],['environment','Environments']].map(([key,label])=>
    <button key={key} aria-pressed={filter===key} onClick={()=>choose(key)}>{t(label)}</button>)}</div>
   <div className="assetResults">
-   {results.map(source=><AssetRow key={source.id} source={source} assets={assets} place={place} disabled={disabled}/>)}
+   {results.map(row=><AssetRow key={row.source.id} {...row} expanded={expanded.has(row.source.id)}
+    toggle={()=>toggle(row.source.id)} {...{assets,place,disabled}}/>)}
    {!results.length&&<p>{t(library.length?'No matching assets.':'Create a room, terrain, character or object to use it here.')}</p>}
   </div>
   <div className="libraryActions">
@@ -141,15 +161,7 @@ function ImportAsset({initial,close,submit}){
 }
 
 function NumberField({label,value,min=-10000,max=10000,step=.01,change}){
- const [draft,set]=useState(null)
- function commit(){
-  const n=Number(draft)
-  if(draft!=null&&draft!==''&&Number.isFinite(n)&&n!==value)change(Math.min(max,Math.max(min,n)))
-  set(null)
- }
- return <input type="number" aria-label={label} value={draft??Number(value.toFixed(5))} min={min} max={max} step={step}
-  onChange={e=>set(e.target.value)} onBlur={commit}
-  onKeyDown={e=>{if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.preventDefault();set(null)}}}/>
+ return <TransformInput aria-label={label} display={Number(value.toFixed(5))} {...{value,min,max,step,change}}/>
 }
 
 const trackingLabels={body:'Body',face:'Face',lips:'Lip sync',Left:'Left hand',Right:'Right hand'}
@@ -158,29 +170,51 @@ function hasFaceCamera(take){
  return !!(take?.channels?.face||take?.channels?.lips)&&
   (source?.source==='brandon'||source?.files?.some(f=>f.generatedBy==='local'||f.rigSource==='brandon'))
 }
-function MotionTools({item,begin,clear}){
+function MotionTools({item,begin,clear,edit,audio,seek}){
  const t=useText(),target=motionTarget(item.motion?.original??item.project)
- const models=useTrackingModels()
+ const configured=usePreferences().trackingPath||bundledModels
  if(!target)return null
  const take=item.motion,file=item.project.files[0]
- const issue=models?target.error:'Choose a tracking model folder in Settings → Assets to capture video.'
+ const issue=configured?target.error:'Choose a tracking model folder in Settings → Assets to capture video.'
  return <div className="sceneMotion">
-  <button className="outline full" disabled={!!issue||!item.enabled} onClick={begin}>
+  <button className="outline full" disabled={!!issue||!item.enabled} onClick={()=>begin('video')}>
    <Film/>{t(take?'Replace animation':'Video to animation')}
   </button>
+  <div className="captureModes">
+   <button className="outline" disabled={!!issue||!item.enabled} onClick={()=>begin('webcam')}>{t('Live webcam')}</button>
+   <button className="outline" disabled={!!target.error||!item.enabled} onClick={()=>begin('dialogue')}>{t(take?.dialogue?'Edit dialogue':'Dialogue to animation')}</button>
+  </div>
   {issue&&<small>{t(issue)}</small>}
   {take&&<>
    <small>{t('{seconds} s · {fps} fps',{seconds:take.duration.toFixed(2),fps:take.fps})}</small>
-   <div className="takeChannels" role="group" aria-label={t('Tracking coverage')}>
+   <label className="row">{t('Take start (s)')}
+    <NumberField label={t('Take start (s)')} value={takeStart(take)} min={0} max={Number.MAX_SAFE_INTEGER/1000}
+     change={startSeconds=>edit({motion:{...take,startSeconds}})}/>
+   </label>
+   <div className="takeChannels" role="group" aria-label={t(take.dialogue?'Animated channels':'Tracking coverage')}>
     {Object.entries(take.channels??{body:take.tracked}).map(([key,n])=>
      <small key={key} className={!n?'warning':''}>{t(trackingLabels[key])}
-      <b>{n===null?t('No rig'):n?Math.round(n*100/take.samples)+'%':t('Not seen')}</b>
+      <b>{n===null?t('No rig'):n?take.dialogue?t('Animated'):Math.round(n*100/take.samples)+'%':t('Not seen')}</b>
      </small>)}
    </div>
+   {!take.dialogue&&take.channels?.body>0&&take.channels.body<take.samples&&
+    <small>{t('Filled {count} missed body frames.',{count:take.samples-take.channels.body})}</small>}
+   {!!take.filledGaps?.length&&<details className="filledGaps">
+    <summary>{t('Jump to gap')} · {t('Source clip')}</summary>
+    {take.filledGaps.map(({first,count})=>{
+     const source=take.trim?.start??0,offset=first/take.fps
+     const end=Math.min(take.duration,(first+count)/take.fps)
+     return <button key={first} className="textButton" disabled={!item.enabled}
+      onClick={()=>seek(takeStart(take)+offset)}>
+      {(source+offset).toFixed(2)} – {(source+end).toFixed(2)} s · {t('{count} frames',{count})}
+     </button>
+    })}
+   </details>}
    {take.sync&&<small className="syncSummary">
-    {take.channels?.lips>0&&t(take.sync.audio?'Audio + video timing':'Video timing')}
+    {take.channels?.lips>0&&t(take.dialogue?'Dialogue timing':take.sync.audio?'Audio + video timing':'Video timing')}
     {take.sync.tongue!=null&&<span>{t(take.sync.tongue?'Tongue motion estimated':'No tongue controls')}</span>}
    </small>}
+   {take.sync?.audio&&<TakeSound key={file.key} {...{item,audio,t}}/>}
    <div className="row">
     <a href={asset(file)} download={file.name} className="textButton"><Download/>{t('Animated GLB')}</a>
     <button className="textButton" onClick={clear}>{t('Remove animation')}</button>
@@ -189,7 +223,7 @@ function MotionTools({item,begin,clear}){
  </div>
 }
 
-function SceneTimeline({ref,playing,duration,seek,toggle,fps,sound,toggleSound}){
+function SceneTimeline({ref,playing,duration,seek,toggle,fps,sound,toggleSound,solo,restoreMix}){
  const t=useText()
  const [time,show]=useState(0)
  useImperativeHandle(ref,()=>show,[])
@@ -200,6 +234,9 @@ function SceneTimeline({ref,playing,duration,seek,toggle,fps,sound,toggleSound})
    aria-label={t(sound?'Mute source audio':'Play source audio')} onClick={toggleSound}>
    {sound?<Volume2/>:<VolumeX/>}
   </button>}
+  {solo&&<button className="soloMix" title={t('Solo · {name}',{name:solo.name})}
+   aria-label={t('Restore mix')+' · '+solo.name}
+   onClick={restoreMix}>{t('Restore mix')}</button>}
   <input aria-label={t('Scene time')} type="range" min={0} max={duration} step="0.001" value={time}
    onKeyDown={e=>{
     if(!['ArrowRight','ArrowLeft'].includes(e.key))return
@@ -211,7 +248,7 @@ function SceneTimeline({ref,playing,duration,seek,toggle,fps,sound,toggleSound})
  </div>
 }
 
-function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,disabled,assets,hasGround,beginMotion,removeMotion,snapping,children}){
+function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,disabled,assets,hasGround,beginMotion,removeMotion,audio,seek,snapping,children}){
  const t=useText(),[naming,rename]=useState(false)
  const canRefresh=!item.motion&&source&&!missingAsset(source,assets)&&libraryProjects([source]).length&&(!item.fileKey||included(source).some(f=>f.key===item.fileKey))
  return <div className="placement">
@@ -219,7 +256,7 @@ function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,di
    <input name="label" aria-label={t('Item name')} autoFocus defaultValue={item.name} maxLength={72} required onKeyDown={e=>{if(e.key==='Escape')rename(false)}}/>
    <button className="icon" aria-label={t('Rename')}><Check/></button>
   </form>:<div className="row"><h2 title={item.name}>{item.name}</h2><button className="icon" aria-label={t('Rename')} onClick={()=>rename(true)}><Pencil/></button></div>}
-  <MotionTools item={item} begin={()=>beginMotion(item)} clear={()=>removeMotion(item)}/>
+  <MotionTools {...{item,edit,audio,seek}} begin={kind=>beginMotion(item,kind)} clear={()=>removeMotion(item)}/>
   <div className="transform">
    <div className="row"><strong>{t('Transform')}</strong><button className="textButton" onClick={()=>edit({position:[0,0,0],rotation:[0,0,0],scale:1})}>{t('Reset')}</button></div>
    {['position','rotation'].map(k=>{
@@ -250,13 +287,71 @@ function Placement({item,edit,controls,source,choose,refresh,duplicate,remove,di
  </div>
 }
 
-function SceneInspector({p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion,arrange}){
+function SceneCameras({cameras,shot,modified,chooseView,cameraReader,update,notify,available,project}){
+ const t=useText()
+ const [name,setName]=useState('')
+ function save(e){
+  e.preventDefault()
+  const record=cameraRecord(cameraReader.current?.(),name)
+  if(!record)return notify(t('Wait for the model to finish loading.'))
+  if(cameras.some(c=>c.name.toLowerCase()===record.name.toLowerCase()))return notify(t('Choose a different camera name.'))
+  update({cameraViews:[...cameras,record]})
+  setName('')
+  chooseView('saved:'+record.id)
+ }
+ return <details className="sceneCameras">
+  <summary><Camera/>{t('Saved cameras')} · {cameras.length}<ChevronDown/></summary>
+  {cameras.length<cameraLimit?<form onSubmit={save}>
+   <input aria-label={t('Camera name')} placeholder={t('Camera name')} maxLength={64} value={name} onChange={e=>setName(e.target.value)}/>
+   <button type="submit" className="outline" disabled={!available||!name.trim()}>{t('Save view')}</button>
+  </form>:<small>{t('Remove a camera to save another view.')}</small>}
+  {cameras.map(c=><div className="instanceRow" key={c.id}>
+   <button type="button" title={c.name} aria-label={t('Recall {name}',{name:c.name})}
+    aria-pressed={shot===c&&!modified} onClick={()=>chooseView('saved:'+c.id)}>
+    <span>{c.name}</span><small>{cameraRatio(c)} · {+c.fov.toFixed(1)}°</small>
+   </button>
+   <button type="button" className="icon" aria-label={t('Remove camera {name}',{name:c.name})}
+    onClick={()=>{
+     const patch={cameraViews:cameras.filter(v=>v!==c)}
+     const d=project.director
+     if(d?.shots.some(s=>s.cameraId===c.id))patch.director={...d,shots:d.shots.filter(s=>s.cameraId!==c.id)}
+     update(patch)
+     if(shot===c)chooseView('Fit')
+    }}><Trash2/></button>
+  </div>)}
+ </details>
+}
+
+function GroupPlacement({item,selection,moveGroup,arrange,select}){
+ const t=useText()
+ return <div className="placement">
+  <div className="row">
+   <h2 aria-live="polite">{t('{count} selected',{count:selection.length})}</h2>
+   <button className="textButton" onClick={()=>select(item.id)}>{t('Select one')}</button>
+  </div>
+  <div className="transform">
+   <strong>{t('Move together')}</strong>
+   <small>{t('The handle and grid follow {name}.',{name:item.name})}</small>
+   <div><small>{t('Position (m)')}</small>
+    <div className="vector">{item.position.map((value,index)=>
+     <label key={index}>{'XYZ'[index]}<TransformInput value={value} display={Number(value.toFixed(5))}
+      aria-label={t('Position (m)')+' '+'XYZ'[index]} step={arrange.snapping.position||.01}
+      change={number=>moveGroup(item.position.map((x,i)=>i===index?number:x))}/></label>)}
+    </div>
+   </div>
+  </div>
+  <div className="sceneArrange"><Snapping {...arrange} group/></div>
+ </div>
+}
+
+function SceneInspector({p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion,arrange,views,audio,seek,selection,moveGroup}){
  const t=useText()
  const item=p.instances.find(i=>i.id===p.active)
+ const scan=item?.enabled&&!item.motion&&selection.length===1&&scanFile(item.project)
  const source=item&&projects.find(project=>project.id===item.sourceId)
  const list=useRef(null)
  useEffect(()=>{
-  const box=list.current,selected=box.querySelector('.selected')
+  const box=list.current,selected=box.querySelector('[aria-current=true]')
   if(!selected)return
   const outer=box.getBoundingClientRect(),inner=selected.getBoundingClientRect()
   if(inner.top<outer.top)box.scrollTop+=inner.top-outer.top
@@ -269,11 +364,14 @@ function SceneInspector({p,update,open,select,controls,projects,choose,disabled,
  return <aside className="inspector sceneInspector">
   <div className="scroll">
    <div className="row"><h1><Layers3/>{t('Scene')}</h1><span className="muted">{p.instances.length} / {sceneLimit}</span></div>
+   {p.instances.length>1&&<small className="selectHint">{t('Shift-click items here or in the scene to move them together.')}</small>}
    <div className="instanceList" ref={list}>
     {p.instances.map(i=>{
      const Icon=i.project.mode==='environment'?Mountain:i.project.mode==='object'?Box:i.motion?Film:UserRound,Visibility=i.enabled?Eye:EyeOff
-     return <div className={'instanceRow'+(p.active===i.id?' selected':'')} key={i.id}>
-      <button title={i.name} aria-pressed={p.active===i.id} onClick={()=>select(i.id)} onDoubleClick={()=>controls.current?.focus(i.id)}>
+     const selected=selection.includes(i.id)
+     return <div className={'instanceRow'+(selected?' selected':'')} key={i.id}>
+      <button title={i.name} aria-pressed={selected} aria-current={p.active===i.id}
+       onClick={e=>select(i.id,e.shiftKey)} onDoubleClick={()=>controls.current?.focus(i.id)}>
        <Icon/><span>{i.name}</span></button>
       <button className="icon" aria-label={t(i.enabled?'Hide {name}':'Show {name}',{name:i.name})}
        onClick={()=>update(updateInstance(p,i.id,{enabled:!i.enabled}))}><Visibility/></button>
@@ -281,11 +379,28 @@ function SceneInspector({p,update,open,select,controls,projects,choose,disabled,
     })}
     {!p.instances.length&&<p>{t('Use the library to add a character, object or environment.')}</p>}
    </div>
-   {item?<Placement key={item.id} item={item} edit={patch=>update(old=>updateInstance(old,item.id,patch))}
-    refresh={refresh} source={source} choose={choose} controls={controls} disabled={disabled} assets={assets} {...{beginMotion,removeMotion}}
+   <SceneCameras {...views} project={p} update={update} notify={notify}/>
+   {scan&&<ScanMotion key={item.id+scan.key} file={scan} itemId={item.id} update={update} loading={disabled}
+    clock={{time:()=>controls.current?.time()??0,seek}}
+    trail={followsPortrait(p,item,scan)} path={item.performance?.path?.length>0}
+    recorded={item.performance?.drive?.length>0}/>}
+   {!scan&&item?.enabled&&!item.motion&&selection.length===1&&<ArmEditor p={item.project} itemId={item.id}
+    update={update} loading={disabled} clock={{time:()=>controls.current?.time()??0,seek}}
+    getModels={()=>controls.current?.getModels(item.id)} recorded={!!item.performance?.drive?.length}/>}
+   <div className="director"><WeatherPanel {...{p,update,controls,notify}}/></div>
+   <DirectorPanel {...views} {...{p,update,controls,seek,audio}}/>
+   {item?.enabled&&selection.length===1&&!['environment','object'].includes(item.project.mode)&&<div className="playable">
+    <button className="outline full" disabled={!views.available} onClick={views.drive}>{t('Play as character')}</button>
+    {!!item.performance?.drive?.length&&<div className="row"><small>{t('Recorded movement')} · {item.performance.drive.at(-1).time.toFixed(1)} s</small>
+     <button className="textButton" onClick={()=>update(updateInstance(p,item.id,{performance:{...item.performance,drive:undefined}}))}>{t('Clear movement')}</button></div>}
+   </div>}
+   {item&&selection.length>1?<GroupPlacement key={item.id} {...{item,selection,moveGroup,arrange,select}}/>:
+    item?<Placement key={item.id} item={item} edit={patch=>update(old=>updateInstance(old,item.id,patch))}
+    refresh={refresh} source={source} choose={choose} controls={controls} disabled={disabled} assets={assets} {...{beginMotion,removeMotion,audio,seek}}
     snapping={arrange.snapping}
     hasGround={visibleInstances(p).some(i=>i.project.mode==='environment')}
     duplicate={()=>update(duplicateInstance(p,item.id))} remove={()=>update(removeInstance(p,item.id))}>
+    <Choreography {...{item,projects,controls,seek}} instances={p.instances} edit={patch=>update(old=>updateInstance(old,item.id,patch))}/>
     <SceneArrange {...{p,item,controls,update,disabled,notify,arrange}}/>
    </Placement>:
     !!p.instances.length&&<p>{t('Select an item to adjust its placement.')}</p>}
@@ -296,60 +411,56 @@ function SceneInspector({p,update,open,select,controls,projects,choose,disabled,
 
 export default function SceneWorkspace({p,projects,assets,update,choose,drawer,open,notify,loading,renderRequest,importAsset}){
  const t=useText()
- const models=useTrackingModels()
  const [tool,setTool]=useState('translate'),[grid,setGrid]=useState(true),[wire,setWire]=useState(false)
  const [snapping,setSnapping]=useState({position:0,rotation:0}),[surfaceFor,setSurfaceFor]=useState(null)
  const [playing,play]=useState(false),[ready,setReady]=useState(false),[problem,report]=useState('')
  const [cursor,setCursor]=useState(0),[actor,capture]=useState(null)
+ const [captureKind,setCaptureKind]=useState('video')
+ const [driving,driveAs]=useState(false),driveTime=useRef(null)
  const timeline=useRef(null)
  const [expanded,expand]=useState(false),[dragging,drag]=useState(false),[importing,askImport]=useState(null)
- const [view,setView]=useState(()=>p.instances.some(i=>i.enabled&&i.project.mode==='environment')?'Overview':'Fit'),[resetKey,reset]=useState(0)
+ const [view,setView]=useState(()=>isScanPortrait(p)?'Director':
+  p.instances.some(i=>i.enabled&&i.project.mode==='environment')?'Overview':'Fit'),[resetKey,reset]=useState(0)
  const controls=useRef(null),cameraReader=useRef(null)
  const bindCamera=useCallback(reader=>{cameraReader.current=reader},[])
  const visible=visibleInstances(p),disabled=loading||p.instances.length>=sceneLimit
  const subject=visible.find(i=>i.id===p.active)
- const surface=!!(surfaceFor&&surfaceFor===subject&&ready&&!playing&&!actor&&visible.some(i=>i!==subject&&i.project.mode==='object'))
+ const [picked,setPicked]=useState([])
+ const selection=React.useMemo(()=>{
+  if(!p.active)return []
+  if(picked[0]!==p.active)return [p.active]
+  const shown=new Set(visibleInstances(p).map(i=>i.id))
+  return shown.has(p.active)?picked.filter(id=>shown.has(id)):[p.active]
+ },[p.active,p.instances,picked])
+ const grouped=selection.length>1
+ useEffect(()=>{
+  if(picked.length&&selection.length!==picked.length)setPicked(grouped?selection:[])
+ },[picked,selection,grouped])
+ const surface=!!(!grouped&&surfaceFor&&surfaceFor===subject&&ready&&!playing&&!actor&&visible.some(i=>i!==subject&&i.project.mode==='object'))
  if(surfaceFor&&!surface)setSurfaceFor(null)
  function toggleSurface(){
   if(!surface)seek(controls.current?.time()??0)
   setSurfaceFor(surface?null:subject)
  }
  const arrange={snapping,setSnapping,surface,toggleSurface,ready}
- const duration=Math.max(0,...visible.map(i=>i.motion?.duration??0))
- const fps=Math.max(12,...visible.map(i=>i.motion?.fps??0))
- const sources=useRef(new Map())
- const [sound,setSound]=useState(false)
- const audible=new Set(visible.filter(i=>i.motion?.sync?.audio).map(i=>i.project.files[0].key))
- const hasAudio=[...audible].some(key=>sources.current.has(key))
+ const playback=scenePlayback(p),sequence=directorDuration(p),simulating=p.director?.dynamics?.enabled
+ const climate=p.atmosphere?.enabled?p.atmosphere.seconds:0
+ const duration=Math.max(playback.duration,sequence,climate,simulating&&!sequence&&!playback.duration?5:0)
+ const fps=sequence?directorFPS(p):playback.fps
+ const canRenderFrame=playback.supported&&!sequence&&!simulating&&!climate
  useEffect(()=>{
-  const players=sources.current
-  return ()=>{for(const player of players.values())player.dispose();players.clear()}
- },[])
- useEffect(()=>{
-  const keys=new Set(p.instances.filter(i=>i.motion).map(i=>i.project.files[0].key))
-  for(const [key,player] of sources.current){
-   if(!keys.has(key)){player.dispose();sources.current.delete(key)}
-   else if(!sound||!playing||!audible.has(key))player.stop()
-  }
-  if(sound&&!hasAudio)setSound(false)
- },[p.instances,playing,sound])
- function syncClock(time,running){
-  // Use one voice as the reference for the whole scene, including other takes.
-  let reference
-  if(sound)for(const [key,player] of sources.current){
-   const sample=player.sync(reference??time,running&&audible.has(key))
-   reference??=sample
-  }
-  timeline.current?.(reference??time)
-  return reference
- }
- const motion=duration>0||visible.some(i=>included(i.project).some(f=>f.walkCycle||['x','y','z'].includes(f.objectEdits?.spin)))
+  if(!duration)play(false)
+  setCursor(time=>Math.min(time,duration))
+ },[duration])
+ const audio=useSceneAudio({instances:p.instances,playing,play,setCursor,timeline,t,notify})
+ const {sound,toggleSound,syncClock}=audio
  // Temporarily assemble the original Studio surfaces behind the dialog.
  // This lets a replacement add details missing from the previous take.
  const preview=actor?.motion&&actor.project.source==='brandon'?
   {...p,instances:p.instances.map(i=>i.id===actor.id?actor:i)}:p
  function seek(time){play(false);setCursor(time)}
- function beginMotion(item){
+ function beginMotion(item,kind='video'){
+  setCaptureKind(kind)
   seek(controls.current?.time()??0)
   const original=item.motion?.original
   capture(original?.source==='brandon'&&!missingAsset(original,assets)?{...item,project:original}:item)
@@ -359,25 +470,30 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
   update(updateInstance(p,item.id,clearMotion(item)))
  }
  async function applyMotion(options){
-  const patch=await generateMotion(actor,{...options,models},()=>controls.current?.getModels(actor.id))
+  const patch=await generateMotion(actor,options,()=>controls.current?.getModels(actor.id))
   options.signal.throwIfAborted()
-  if(patch.motion.sync?.audio){
-   const {file,start,end}=options
-   sources.current.set(patch.project.files[0].key,takeAudio(file,start,end,()=>{
-    setSound(false)
-    notify(t('Could not play the source audio.'))
-   }))
-  }
+  if(patch.motion.sync?.audio)audio.register(patch,options.file,patch.motion.trim)
   update(scene=>updateInstance(scene,actor.id,patch))
   if(!options.body&&!options.fingers&&hasFaceCamera(patch.motion)&&view==='Fit')setView('Face close-up')
   capture(null)
-  setCursor(0)
+  setCursor(takeStart(patch.motion))
   play(true)
  }
  const lighting=lightingFor(p)
- function select(id){
+ function select(id,shift=false){
   if(duration&&playing&&id)seek(controls.current?.time()??0)
-  if(p.active!==id)update({active:id})
+  const next=selectSceneItems(p,selection,id,shift)
+  setPicked(next.length>1?next:[])
+  if(next.length>1){
+   setTool('translate')
+   if(view==='Face close-up'||view==='Follow body')setView('Fit')
+  }
+  if(p.active!==(next[0]??null))update({active:next[0]??null})
+ }
+ function moveGroup(position){
+  const patch=translateSceneItems(p,selection,position,snapping.position)
+  if(!patch)return notify(t('This move exceeds the scene limits. No items moved.'))
+  if(patch.instances!==p.instances)update(patch)
  }
  function place(source,point,fileKey){
   if(disabled)return
@@ -411,11 +527,21 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
  }
  useEffect(()=>{
   function shortcut(e){
+   if(driving){
+    if(e.key==='Escape'){e.preventDefault();driveAs(false)}
+    else if(e.key==='Delete'||((e.ctrlKey||e.metaKey)&&['z','y','d'].includes(e.key.toLowerCase())))e.preventDefault()
+    return
+   }
    if(e.defaultPrevented||e.repeat||e.altKey||drawer||document.querySelector('dialog[open]')||
      e.target.closest?.('input,textarea,select,[contenteditable]'))return
    if(e.key==='Escape'){
     if(surface)setSurfaceFor(null)
+    else if(grouped)setPicked([])
     else expand(false)
+   }
+   if(grouped){
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d')e.preventDefault()
+    return
    }
    if(!p.active||loading)return
    if(e.key==='Delete'){e.preventDefault();update(removeInstance(p,p.active))}
@@ -427,27 +553,59 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
   window.addEventListener('keydown',shortcut)
   return ()=>window.removeEventListener('keydown',shortcut)
  })
- const hasFace=hasFaceCamera(subject?.motion)
- const cameraOptions=['Fit',...(hasFace?['Face close-up']:[]),'Overview','Front','Three-quarter','Profile','Back','Top']
- const cameraView=view==='Face close-up'&&!hasFace?'Fit':view
+ const animatedScan=!!scanLoop(scanFile(subject?.project))
+ const hasFace=animatedScan||hasFaceCamera(subject?.motion)
+ const cameraOptions=['Fit',...(sequence?['Director']:[]),...(animatedScan?['Follow body']:[]),
+  ...(hasFace?['Face close-up']:[]),'Overview','Front','Three-quarter','Profile','Back','Top']
+ const cameras=React.useMemo(()=>validCameras(p.cameraViews)?p.cameraViews:[],[p.cameraViews])
+ const directed=view==='Director'&&sequence>0
+ const shot=cameras.find(c=>directed?c.id===p.director.shots[0].cameraId:'saved:'+c.id===view)
+ const [modified,setModified]=useState(false)
+ const cameraView=shot||cameraOptions.includes(view)?view:'Fit'
+ const chooseView=value=>{setView(value);setModified(false);reset(v=>v+1)}
+ function drive(){
+  seek(0);setSurfaceFor(null);chooseView('Fit');driveAs(true)
+ }
+ function keepDrive(){
+  const recorded=controls.current?.recording()
+  if(!recorded?.length||!subject)return
+  const performance={...subject.performance,drive:recorded,path:[],ground:false}
+  update(old=>updateInstance(old,subject.id,{performance}))
+  if(animatedScan)chooseView('Follow body')
+  driveAs(false);seek(0)
+ }
+ const views={cameras,shot:directed?null:shot,modified,chooseView,cameraReader,available:!!visible.length&&ready&&!loading,directed,duration,sequence,drive}
  const cameraLabel=k=>t(k==='Fit'?'Fit scene':k==='Top'?'Top view':k)
  return <>
   <main className="sceneWorkspace">
    {drawer&&<button className="shade" aria-label={t('Dismiss')} onClick={()=>open(null)}/>}
    <AssetRail {...{projects,assets,drawer,open,place,disabled}} askImport={()=>{open(null);askImport({})}}/>
-   <section className={'viewport modelStage sceneView lit-'+lighting.preset+(expanded?' expanded':'')}
+   <section className={'viewport modelStage sceneView lit-'+lighting.preset+(expanded||driving?' expanded':'')+(driving?' driving':'')}
     aria-label={t('Scene preview')} onDragOver={allowDrop} onDrop={drop}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}}>
     <Suspense fallback={null}>
-     <SceneCanvas project={preview} {...{lighting,grid,tool,resetKey,cursor,duration,snapping,surface}} view={cameraView} playing={motion&&playing}
+     <SceneCanvas project={preview} {...{lighting,grid,tool,resetKey,cursor,duration,snapping,surface,canRenderFrame,selection}} view={cameraView} playing={duration>0&&playing}
+      driving={driving} onDriveTime={n=>{if(driveTime.current)driveTime.current.textContent=n.toFixed(1)+' / 180 s'}}
+      onGroupMove={moveGroup}
       wire={wire&&actor?.project.source!=='brandon'}
+      shot={shot} onCameraMove={()=>setModified(true)}
       onTime={syncClock}
       controlsRef={controls} onIssue={report} onReady={setReady} onCameraReady={bindCamera}
       onSelect={select} onTransform={(id,patch)=>{setSurfaceFor(null);update(old=>updateInstance(old,id,patch))}}/>
     </Suspense>
-    {!!visible.length&&<>
+    {driving&&<div className="driveHUD">
+     <strong>● {t('Recording')} <output ref={driveTime}/></strong>
+     <small>{t('WASD move · ← → turn · Shift run · Space jump · C crouch')}</small>
+     <small>{t('Gamepad · Left stick move · Right stick turn · RB run · A jump · B crouch')}</small>
+     <small>{t('Keeping this take replaces the movement path. Undo restores it.')}</small>
+     <div><button className="outline" onClick={()=>driveAs(false)}>{t('Discard')}</button>
+      <button className="primary" onClick={keepDrive}>{t('Keep movement')}</button></div>
+    </div>}
+    {!driving&&!!visible.length&&<>
      <div className="float sceneTools" role="group" aria-label={t('Scene tools')}>
-      {tools.map(([key,Icon,label])=><button key={key} aria-label={t(label)} title={t(label)}
+      {tools.map(([key,Icon,label])=><button key={key} aria-label={t(label)}
+       disabled={grouped&&(key==='rotate'||key==='scale')}
+       title={t(grouped&&(key==='rotate'||key==='scale')?'Select one item to rotate or scale.':label)}
        aria-pressed={!surface&&tool===key} onClick={()=>{
         if(duration&&playing&&key!=='orbit')seek(controls.current?.time()??0)
         setSurfaceFor(null)
@@ -465,30 +623,34 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
     </div>}
     {problem&&<div className="problem" role="alert">{problem}</div>}
     {!problem&&(loading||(!ready&&!!visible.length))&&<span className="sceneLoading float" role="status">{t(loading?'Adding…':'Loading preview…')}</span>}
-    {duration>0&&<SceneTimeline ref={timeline} {...{duration,playing,seek,fps,sound}}
-     toggleSound={hasAudio?()=>setSound(!sound):null}
+    {!driving&&duration>0&&<SceneTimeline ref={timeline} {...{duration,playing,seek,fps,sound,toggleSound}}
+     solo={audio.solo} restoreMix={audio.restoreMix}
      toggle={()=>playing?seek(controls.current?.time()??0):play(true)}/>}
     <div className="viewControls">
-     <label className="float camera"><Camera/><span>{cameraLabel(cameraView)}</span><ChevronDown/>
-      <select aria-label={t('Model view')} value={cameraView} onChange={e=>{setView(e.target.value);reset(v=>v+1)}}>
+     <label className="float camera"><Camera/><span>{shot&&!directed?shot.name+(modified?' *':''):cameraLabel(cameraView)}</span><ChevronDown/>
+      <select aria-label={t('Model view')} value={cameraView} onChange={e=>chooseView(e.target.value)}>
        {cameraOptions.map(k=><option key={k} value={k}>{cameraLabel(k)}</option>)}
+       {!!cameras.length&&<optgroup label={t('Saved cameras')}>
+        {cameras.map(c=><option key={c.id} value={'saved:'+c.id}>{c.name} · {cameraRatio(c)}</option>)}
+       </optgroup>}
       </select>
      </label>
      <div className="float tools">
       <button className="icon" aria-pressed={grid} title={t('Floor grid')} aria-label={t('Floor grid')} onClick={()=>setGrid(!grid)}><Grid3X3/></button>
       <button className="icon" aria-pressed={wire} title={t('Wireframe')} aria-label={t('Wireframe')} onClick={()=>setWire(!wire)}><Grid2X2/></button>
-      <button className="icon" aria-label={t('Recenter scene')} title={t('Recenter scene')} onClick={()=>reset(v=>v+1)}><Scan/></button>
-      {motion&&!duration&&<button className="icon" aria-label={t(playing?'Stop':'Play')} title={t(playing?'Stop':'Play')} onClick={()=>play(!playing)}>{playing?<Square/>:<Play/>}</button>}
+      <button className="icon" aria-label={t('Recenter scene')} title={shot?t('Recall {name}',{name:shot.name}):t('Recenter scene')} onClick={()=>chooseView(cameraView)}><Scan/></button>
      </div>
      <div className="spacer"/>
      <button className="float icon expand" aria-label={t(expanded?'Exit full screen':'Full screen')} onClick={()=>expand(!expanded)}>{expanded?<Minimize2/>:<Maximize2/>}</button>
     </div>
     {dragging&&<div className="sceneDrop"><Move3D/>{t('Drop to place')}</div>}
    </section>
-   <SceneInspector {...{p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion,arrange}}/>
+   <SceneInspector {...{p,update,open,select,controls,projects,choose,disabled,notify,assets,beginMotion,removeMotion,arrange,views,audio,seek,selection,moveGroup}}/>
   </main>
   {importing&&<ImportAsset initial={importing} close={()=>askImport(null)} submit={importAsset}/>}
   {actor&&<VideoMotion item={actor} close={()=>capture(null)} onGenerate={applyMotion}
+   initialMode={captureKind} getModels={()=>controls.current?.getModels(actor.id)}
+   linkedAudio={actor.motion?.dialogue?audio.file(actor.project.files[0].key):undefined}
    hint={t(motionTarget(actor.motion?.original??actor.project).hint||'')}/>}
  </>
 }

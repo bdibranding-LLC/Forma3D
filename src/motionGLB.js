@@ -62,19 +62,27 @@ export function readSkeleton(json){
 // Unknown extensions may refer to accessors or buffer views of their own.
 function withoutPreviousTake(json,bin){
  const [clip]=json.animations??[]
- if(json.animations?.length!==1||clip?.extras?.formaMotionTail!==1||!clip.samplers?.length)return bin
+ const version=clip?.extras?.formaMotionTail
+ if(json.animations?.length!==1||![1,2].includes(version)||!Array.isArray(clip.samplers)||!clip.samplers.length)return bin
  const extensions=[...(json.extensionsUsed??[]),...(json.extensionsRequired??[])]
  if(extensions.some(e=>!materialExtensions.has(e)))return bin
- const count=clip.samplers.length+1
+ // Version 1 has one shared time array. Version 2 has multiple schedules,
+ // still contiguous and entirely before the private per-channel outputs.
+ const inputs=new Set(clip.samplers.map(s=>s?.input)).size
+ if(version===1?inputs!==1:inputs<2)return bin
+ const count=clip.samplers.length+inputs
  const a=json.accessors.length-count,v=json.bufferViews.length-count
  if(a<1||v<1)return bin
+ for(const [i,sampler] of clip.samplers.entries()){
+  if(!Number.isInteger(sampler?.input)||sampler.input<a||sampler.input>=a+inputs||
+     sampler.output!==a+inputs+i)return bin
+ }
  const start=json.bufferViews[v].byteOffset
  if(!Number.isSafeInteger(start)||start<=0||start%4)return bin
  let offset=start
  for(let i=0;i<count;i++){
   const view=json.bufferViews[v+i],accessor=json.accessors[a+i]
-  const sampler=clip.samplers[i-1]
-  if((i>0&&(sampler?.input!==a||sampler?.output!==a+i))||accessor.bufferView!==v+i||
+  if(accessor.bufferView!==v+i||
      view.buffer!==0||view.byteOffset!==offset||!(view.byteLength>0))return bin
   offset+=view.byteLength
  }
@@ -101,10 +109,13 @@ export function animateRiggedGLB({json,bin,skeleton:{byName}},clip,replace){
   length+=array.byteLength
   return json.accessors.push({bufferView,componentType:5126,type,count,...bounds})-1
  }
- const {times}=clip.tracks[0]
- const input=store(times,'SCALAR',times.length,{min:[times[0]],max:[times.at(-1)]})
- const animation={name:clip.name,channels:[],samplers:[],extras:{formaMotionTail:1}}
- for(const {name,values} of clip.tracks){
+ const inputs=new Map()
+ for(const {times} of clip.tracks){
+  if(!inputs.has(times))inputs.set(times,store(times,'SCALAR',times.length,{min:[times[0]],max:[times.at(-1)]}))
+ }
+ const animation={name:clip.name,channels:[],samplers:[],extras:{formaMotionTail:inputs.size===1?1:2}}
+ for(const {name,times,values} of clip.tracks){
+  const input=inputs.get(times)
   if(name.endsWith('.morphTargetInfluences')){
    const index=Number(name.split('.')[0])
    const output=store(values,'SCALAR',values.length)
@@ -124,7 +135,7 @@ export function animateRiggedGLB({json,bin,skeleton:{byName}},clip,replace){
   const rotate=name.endsWith('.quaternion')
   const output=store(values,rotate?'VEC4':'VEC3',times.length)
   const sampler=animation.samplers.push({input,output})-1
-  animation.channels.push({sampler,target:{node:index,path:rotate?'rotation':'translation'}})
+  animation.channels.push({sampler,target:{node:index,path:rotate?'rotation':name.endsWith('.scale')?'scale':'translation'}})
  }
  json.animations=[animation]
  return writeMotionGLB(json,arrays,length)

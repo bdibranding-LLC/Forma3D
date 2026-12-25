@@ -1,13 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { usePreferences } from './preferences.jsx'
 import { assetURL } from './workspaceSession.js'
-import { frameGate, viewportRatio } from './graphicsSettings.js'
+import { previewDiffusion } from './portraitDiffusion.js'
+import { previewOptics } from './portraitOptics.js'
+import { frameGate, viewportResolution } from './graphicsSettings.js'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { included, isFittedShoe, shoeOffset, garmentSlot, garmentOffset, isFittedGarment } from './model.js'
 import { bindGarment, displayGarment } from './garmentPreview.js'
+import {applyGarmentDesign,checkGarmentClipping} from './garmentDesign.js'
 import { setFootwear } from './footwear.js'
 import { bindOutfitMaterials, applyOutfitColors, applyOutfitVisibility, collectTopSurfaces } from './outfitMaterials.js'
 import { buildNecklace, fitPendant, applyNecklaceFinish } from './necklaceMesh.js'
@@ -41,8 +44,14 @@ import { fitCornerFibers } from './mouthCorners.js'
 import { prepareMeshyReference } from './meshyReferenceMaterial.js'
 import { frameHeight, faceFrame } from './compareMath.js'
 import { walkPlayback } from './walkPlayback.js'
+import { paintScan,scanDraft,watchScanDraft } from './scanPreview.js'
+import { detailFocus,trackDetail } from './scanDetail.js'
 import { rigOverlay } from './walkSkeleton.js'
 import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
+import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
+
+export {disposeModel}
+export const sceneObjectPool = () => createSceneObjectPool(loadModel, assetURL)
 
 const STUDIO = 'brandon'
 const ORIGINAL = 'meshy-original'
@@ -216,23 +225,6 @@ function scalpShading(head, dye, headToGroom) {
   }
 }
 
-export function disposeModel(root) {
-  const resources = new Set()
-  root.traverse(node => {
-    if (node.geometry) resources.add(node.geometry)
-    if (node.isInstancedMesh) resources.add(node)
-    if (node.skeleton) resources.add(node.skeleton)
-    for (const material of [node.material].flat().filter(Boolean)) {
-      resources.add(material)
-      for (const value of Object.values(material)) if (value?.isTexture) resources.add(value)
-    }
-  })
-  for (const resource of resources) {
-    if (resource.isTexture) resource.image?.close?.()
-    resource.dispose()
-  }
-}
-
 export async function loadModel(key, signal, pose, lip='previous', onParser) {
   const relaxedLips=lip!=='previous',matched=lip==='matched'
   if (isHair(key)) {
@@ -267,6 +259,8 @@ export async function loadModel(key, signal, pose, lip='previous', onParser) {
     bindMaterialIndices(model.parser)
     onParser?.(model.parser)
     root = model.scene
+    previewDiffusion(root)
+    previewOptics(root)
     root.animations = model.animations
     if (key === STUDIO) {
       const bare = model.scenes.find(scene => scene.name === 'BareLip')
@@ -322,6 +316,15 @@ function applySettings(group, part, { project, wire }, object) {
     group.rotation.set(...(placement.rotation ?? defaultFit.rotation).map(radians), 'XYZ')
     group.scale.setScalar(placement.scale ?? 1)
   }
+  if (part&&['Top','Trousers'].includes(part.kind)){
+    applyGarmentDesign(group,part)
+    group.traverse(node=>{
+      if(node.isMesh){
+        node.userData.clothPart=part.kind
+        node.userData.clothFabric=part.design?.fabric
+      }
+    })
+  }
   group.traverse(node => {
     if (!part && /^Hair_\d+$/.test(node.name))
       node.visible = group.userData.fallback === project.hair && node.name === 'Hair_' + project.hair
@@ -346,7 +349,8 @@ export function createSceneAssembly(assembly) {
 
 function createViewer(container, report, setLoading, onHairlineReady, setFitting, necklaceNotice, handle, piercingNotice, {quality,antialias,shadows,fps,assembly}) {
   const renderer = assembly ? null : new THREE.WebGLRenderer({ alpha: true, antialias })
-  renderer?.setPixelRatio(viewportRatio(quality,window.devicePixelRatio))
+  const resolution = renderer && viewportResolution(renderer,quality,draw)
+  resolution?.apply()
   const ready = frameGate(fps)
   // Each instance needs independent loading flags. Its jewelry controls are
   // never bound to the editor's shared canvas.
@@ -372,6 +376,16 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   const rings=createRingPreview({canvas,models,studio,disposeModel})
 
   const entries = new Map()
+  if(!assembly)canvas.garmentForExport=key=>loaded()?entries.get(key)?.group??null:null
+  if(!assembly)canvas.checkGarmentClipping=key=>{
+    const selected=entries.get(key)?.group
+    if(!selected||!loaded())return null
+    const others=[]
+    for(const [id,entry] of entries){
+      if(id!==key&&entry.group&&(id===STUDIO||['Body','Top','Trousers'].includes(entry.part?.kind)))others.push(entry.group)
+    }
+    return checkGarmentClipping(selected,others)
+  }
   const dye = createHairDye()
   const beardDye = createHairDye()
   let state, lastFit, frame, scalp, disposed = false, dragTimer
@@ -474,6 +488,10 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     return {entry, groom}
   }
   let dirty = true
+  const stopDraft = !assembly && watchScanDraft(() => {
+    renderer.shadowMap.needsUpdate = shadows
+    draw()
+  })
   function draw() {
     if (frame || disposed) return
     if (assembly) {
@@ -498,10 +516,16 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
           draw()
         } else spinStart = null
       }
+      resolution.apply(spinStart != null)
       const {entry, groom} = prepareAppearance()
       const closeUp = state?.project.source === STUDIO && ['Portrait','Hairline','Chest','Piercing','Wrist','Ring'].includes(state.view)
       studio.track(camera, models, closeUp || state?.comparison ? controls.target : null)
-      inspectPiercing(state.piercingControl,entry,entries,groom,()=>renderer.render(scene,camera))
+      const draft = scanDraft(false)
+      const preview = draft && entries.get(draft.key)
+      paintScan(draft,preview?.group,preview?.walk?.time,() => {
+        if (state.onWalkReady) trackDetail(state.view,models,camera,controls)
+        inspectPiercing(state.piercingControl,entry,entries,groom,()=>renderer.render(scene,camera))
+      })
       for (const model of entries.values()) {
         if (model.walk && state.rigMode) {
           model.overlay ??= rigOverlay(model.group, container)
@@ -544,6 +568,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     draw()
   }
   controls?.addEventListener('change', () => {
+    if (canvas.style.cursor==='grabbing') resolution.interact()
     if (canvas.style.cursor==='grabbing' && currentHair()?.userData.drag) {
       currentHair().userData.drag(true)
       clearTimeout(dragTimer)
@@ -618,6 +643,13 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     const center = portrait ? new THREE.Vector3(0,(top+bottom)/2,.028) : bounds.getCenter(new THREE.Vector3())
     if (project.source === STUDIO && (view === 'Front' || view === 'Alignment')) center.x = 0
     const size = portrait ? new THREE.Vector3(span,top-bottom,.12) : bounds.getSize(new THREE.Vector3())
+    if (view === 'Face' && state.onWalkReady) {
+      // Use the scanned head band and keep room for both glances. The
+      // motion mixer is still live while switching camera distances.
+      center.y = bounds.max.y - .108 * size.y
+      center.z += .047 * size.y
+      size.set(.355,.355,.19).multiplyScalar((bounds.max.y - bounds.min.y) / 1.75)
+    }
     if (state.rigMode === 'upper') {
       center.y = bounds.min.y + size.y * .72
       size.y *= .55
@@ -641,7 +673,8 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       size.set(.54,.34,.35)
     }
     const angle = radians(({ Portrait: 23, Feet: 23, Profile: 90, Back: 180, 'Three-quarter': 37, Walk: -55, Fit: 15 })[view] || 0)
-    const focus=view==='Ring'?ringFrame(state.ringControl?.piece,state.project,camera.aspect):
+    const focus=state.onWalkReady?detailFocus(view,models,camera.aspect):
+      view==='Ring'?ringFrame(state.ringControl?.piece,state.project,camera.aspect):
       view==='Wrist'?wristFrame(state.wristControl?.piece,state.project,camera.aspect):
       view==='Piercing'&&piercingFrame(state.piercingControl?.piece,entries.get(STUDIO),camera.aspect)
     if(focus)center.copy(focus.target)
@@ -666,7 +699,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     lastFit = distance
     controls.minDistance = distance * .006
     controls.maxDistance = distance * 25
-    camera.near = distance * (view==='Wrist'||view==='Ring'?.004:.00045)
+    camera.near = distance * (['Face','Mouth','LeftHand','RightHand'].includes(view)?.014:view==='Wrist'||view==='Ring'?.004:.00045)
     camera.far = distance * 60
     camera.updateProjectionMatrix()
     controls.update()
@@ -923,7 +956,11 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
 
   function add(key, part) {
     const controller = new AbortController()
-    const entry = { part, controller, slot:fittedSlot(part) }
+    // Only object props keep their geometry immutable. Garment fitting,
+    // sculpting and groom tools need their own writable source attributes.
+    const pooled = state.project.mode === 'object' && state.project.source === 'import' && part?.kind === 'Prop'
+      ? assembly?.objects?.(key,controller.signal) : null
+    const entry = { part, controller, slot:fittedSlot(part), release:pooled?.release ?? disposeModel }
     entries.set(key, entry)
     if (isHair(key)) entry.delay = setTimeout(() => setLoading(true), 130)
     const pose=displayPose(state.project),lip=lipMode(state.project)
@@ -944,19 +981,19 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
         return null
       }
       return loadModel(key,controller.signal)
-    }) : loadModel(key,controller.signal,pose,lip).then(async group=>{
+    }) : (pooled?.ready ?? loadModel(key,controller.signal,pose,lip)).then(async group=>{
       try {
         bindOutfitMaterials(group,entry.part)
         if (!entry.slot) return group
         return await bindGarment(group,entry.slot,controller.signal)
       } catch(error) {
-        disposeModel(group)
+        entry.release(group)
         throw error
       }
     })
     pending.then(group => {
       if (!group) return
-      if (controller.signal.aborted) return disposeModel(group)
+      if (controller.signal.aborted) return entry.release(group)
       entry.group = group
       if (key === STUDIO) {
         const p=state.project
@@ -981,8 +1018,8 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
         state.onWalkReady({
           duration: walk.duration,
           seek(time) {
-            if (controller.signal.aborted) return
-            walk.seek(time)
+            if (controller.signal.aborted || !walk.seek(time)) return
+            resolution.interact()
             renderer.shadowMap.needsUpdate = shadows
             draw()
           },
@@ -1037,7 +1074,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       if (isHair(entry.group.name)) scalp?.apply(null)
       models.remove(entry.group)
       studio.invalidate()
-      disposeModel(entry.group)
+      entry.release(entry.group)
     }
   }
 
@@ -1160,9 +1197,11 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     return snapshotCamera(camera, controls.target, container.clientWidth, container.clientHeight)
   }
   function dispose() {
+    if (stopDraft) stopDraft()
     disposed = true
     canvas.removeEventListener('pointerdown', beginPick)
     canvas.removeEventListener('pointerup', endPick)
+    resolution?.dispose()
     clearTimeout(dragTimer)
     observer?.disconnect()
     cancelAnimationFrame(frame)
@@ -1174,6 +1213,8 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     clearPendant()
     for (const entry of entries.values()) remove(entry)
     entries.clear()
+    delete canvas.checkGarmentClipping
+    delete canvas.garmentForExport
     if (!assembly) studio.dispose()
     renderer?.dispose()
     renderer?.forceContextLoss()
@@ -1195,27 +1236,25 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       }
     }
     function animate(elapsed) {
-      let active = false
+      let changed = false
       for (const entry of entries.values()) {
-        if (entry.object?.animate(elapsed ?? 0)) active = true
+        if (entry.object?.animate(elapsed ?? 0)) changed = true
         if (!entry.group || !(entry.part?.walkCycle || entry.part?.videoMotion) || entry.walkError) continue
         if (elapsed == null) {
+          if (entry.walk) changed = true
           entry.walk?.dispose()
           entry.walk = null
           continue
         }
         try {
           entry.walk ??= walkPlayback(entry.group.children[0], null)
-          // Hold shorter performances on the last pose until the scene loops.
-          const seconds=elapsed / 1000
-          entry.walk.seek(entry.part.videoMotion ? Math.min(seconds,entry.walk.duration-1e-6) : seconds % entry.walk.duration)
-          active = true
+          if (entry.walk.sample(elapsed / 1000, entry.part.videoMotion)) changed = true
         } catch (error) {
           entry.walkError = true
           report(error.message)
         }
       }
-      return active
+      return changed
     }
     function inspect(render) {
       return inspectPiercing(null, entries.get(STUDIO), entries, currentHair(), render)
@@ -1228,10 +1267,10 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     }
     return {models, update, prepare, animate, inspect, loaded, expandMotionBounds, dispose}
   }
-  return { update, dispose, readCamera }
+  return { update, dispose, readCamera, getModels:()=>loaded()?models:null }
 }
 
-export default function Scene({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
+export default function Scene({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
   const {quality, antialias, shadows, fps} = usePreferences()
   const handle = useRef(null)
   const host = useRef(null)
@@ -1263,6 +1302,11 @@ export default function Scene({ project, view, zoom, onZoomChange, wire, resetKe
     onCameraReady(viewer.current.readCamera)
     return () => onCameraReady(null)
   }, [onCameraReady, quality, antialias, shadows, fps])
+  useLayoutEffect(() => {
+    if (!modelRef || !viewer.current) return
+    modelRef.current = viewer.current.getModels
+    return () => { modelRef.current = null }
+  }, [modelRef, quality, antialias, shadows, fps])
   useLayoutEffect(() => {
     viewer.current?.update({ project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl })
   }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, quality, antialias, shadows, fps])

@@ -29,14 +29,14 @@ export function inspectTrackingFolder(path){
 
 export function requireTrackingFolder(path){
  const {enabled,missing,invalid}=inspectTrackingFolder(path)
- if(!enabled)fail(['Check the three local tracking models.',
+ if(!enabled)fail(['Choose a folder with at least one verified tracking model.',
   missing.length?'Missing files: '+missing.join(', ')+'.':'',
   invalid.length?'Unverified files: '+invalid.join(', ')+'.':''].filter(Boolean).join(' '))
 }
 
 export function serveTrackingModel(res,path,name){
  if(!path||!Object.hasOwn(modelDigests,name))fail('Tracking model unavailable.',404)
- const {content}=checkModels(trackingDirectory(path),modelDigests,name)
+ const {content}=checkModels(trackingDirectory(path),{[name]:modelDigests[name]},name)
  if(!content)fail('Check the local tracking models in Settings → Assets.',409)
  res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store','Content-Length':content.length})
  res.end(content)

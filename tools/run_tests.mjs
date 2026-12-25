@@ -8,7 +8,8 @@ const library = new Set([
   'cheek-shading', 'earring-report', 'eye-corner', 'face-strands', 'garment-fit',
   'garment-poses', 'groom-detail', 'groom-proportions', 'hair', 'hairline-gpu',
   'head-quality', 'lower-lip', 'mouth-corners', 'nape-clearance', 'neck-balance',
-  'outfit-materials', 'piercing-mesh', 'piercingGroom', 'ring-mesh', 'wardrobe-viewport'
+  'outfit-materials', 'piercing-mesh', 'piercingGroom', 'ring-mesh', 'scan-people',
+  'scan-performance', 'wardrobe-viewport'
 ].map(name => name + '.test.mjs'))
 const tests = readdirSync('tests').filter(name => name.endsWith('.test.mjs'))
 const portable = tests.filter(name => !library.has(name)).map(name => 'tests/' + name)

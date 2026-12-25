@@ -3,7 +3,8 @@ import {speechAudio} from './speechAudio.js'
 import {createTrackingWorker} from './trackingWorker.js'
 export const captureFps=12
 export const facialFps=24
-const noPose='Could not track a body consistently. Trim to one well-lit person with shoulders, hips and feet in view.'
+const lowCoverage='Body tracking needs at least 65% coverage. Trim to a clearer section.'
+const longGap='Body tracking was lost for more than 0.75 seconds. Trim around the gap.'
 const seekError='Could not read this frame. Try a shorter clip or another video format.'
 
 // Image points are for the overlay only. Retarget in metres, with the hips
@@ -22,27 +23,58 @@ export function poseFrame(result){
  return points
 }
 
-export function finishCapture(raw,duration,fps=captureFps){
- const tracked=raw.filter(Boolean).length
- if(!tracked||tracked<raw.length*.65)throw Error(noPose)
+// A progress event needs only the newest sample. Published snapshots may
+// still be in React when another frame extends the final gap.
+export function trackingProgress(duration,fps=captureFps,start=0){
+ const end=start+duration,gaps=[]
+ let tracked=0,total=0,published=[]
+ function add(frame){
+  const index=total++
+  if(frame){tracked++;return}
+  const last=gaps.at(-1)
+  const first=last&&last.first+last.count===index?last.first:index
+  const count=total-first
+  // A trim can end between two frame boundaries.
+  gaps[count===1?gaps.length:gaps.length-1]={
+   first,count,from:start+first/fps,to:Math.min(end,start+total/fps),long:count>fps*.75
+  }
+  published=null
+ }
+ function report(){
+  published??=gaps.slice()
+  return {start,end,fps,gaps:published,tracked,total,low:!tracked||tracked<total*.65}
+ }
+ return {add,report}
+}
+
+export function trackingReport(raw,duration,fps=captureFps,start=0){
+ const progress=trackingProgress(duration,fps,start)
+ for(const frame of raw)progress.add(frame)
+ return progress.report()
+}
+
+export function finishCapture(raw,duration,fps=captureFps,start=0){
+ return fillCapture(raw,duration,fps,trackingReport(raw,duration,fps,start))
+}
+
+function fillCapture(raw,duration,fps,report){
+ const {tracked,gaps,low}=report
+ if(low||gaps.some(g=>g.long))
+  throw Object.assign(Error(low?lowCoverage:longGap),{tracking:report})
  // Fill brief dropouts without shortening the performance. Don't bridge a
  // long cut between unrelated poses or fabricate an extended missing take.
  const filled=raw.slice()
- for(let i=0;i<raw.length;){
-  if(raw[i]){i++;continue}
-  const start=i
-  while(i<raw.length&&!raw[i])i++
-  if(i-start>fps*.75)throw Error(noPose)
-  const a=raw[start-1]??raw[i],b=raw[i]??a
-  for(let j=start;j<i;j++){
-   const f=(j-start+1)/(i-start+1)
+ for(const {first,count} of gaps){
+  const a=raw[first-1]??raw[first+count],b=raw[first+count]??a
+  for(let j=first;j<first+count;j++){
+   const f=(j-first+1)/(count+1)
    filled[j]=a.map((p,n)=>p.map((v,k)=>v+(b[n][k]-v)*f))
   }
  }
  // A light, symmetric filter avoids adding a one-frame delay to fast gestures.
  const frames=filled.map((points,i)=>!i||i===filled.length-1?points:
   points.map((p,n)=>p.map((v,k)=>k===3?v:(filled[i-1][n][k]+4*v+filled[i+1][n][k])/6)))
- return {duration,fps,tracked,frames}
+ return {duration,fps,tracked,frames,filledGaps:gaps.map(({first,count})=>({first,count}))}
 }
 
 function seekFrame(video,time,signal){
@@ -66,8 +98,27 @@ function seekFrame(video,time,signal){
  })
 }
 
-// One request at a time limits memory even when decoding a long 4K source.
-function track(worker,signal,frame,time,options){
+// Snapshot the current frame before seeking. Decode just one frame ahead
+// while the worker reads the snapshot, keeping inference in timestamp order.
+export async function sampleVideoFrames({video,signal,start,count,fps,read,receive}){
+ const stop=new AbortController()
+ const active=AbortSignal.any([signal,stop.signal])
+ try{
+  await seekFrame(video,start,active)
+  for(let i=0;i<count;i++){
+   active.throwIfAborted()
+   const [result]=await Promise.all([
+    read(i,active),
+    i+1<count?seekFrame(video,start+(i+1)/fps,active):undefined
+   ])
+   active.throwIfAborted()
+   receive(result,i,start+i/fps)
+  }
+ }finally{stop.abort()}
+}
+
+// Only one inference request and one transferred bitmap at a time.
+export function track(worker,signal,frame,time,options){
  return new Promise((resolve,reject)=>{
   const finish=(error,value)=>{
    clearTimeout(timeout)
@@ -87,7 +138,7 @@ function track(worker,signal,frame,time,options){
 }
 
 export async function captureVideo({video,file,start,end,signal,onProgress,models,body=true,face=true,fingers=true,
- lipSync=face,tongue=lipSync,useAudio=true}){
+ lipSync=face,tongue=lipSync,useAudio=true,handSides}){
  const duration=end-start
  if(!(start>=0&&end<=video.duration+.001&&duration>=.49999&&duration<=30.00001&&video.videoWidth&&video.videoHeight))
   throw Error('Choose a clip between 0.5 and 30 seconds.')
@@ -112,32 +163,35 @@ export async function captureVideo({video,file,start,end,signal,onProgress,model
  let worker
  try{
   worker=createTrackingWorker()
-  await track(worker,signal,null,0,{body,face:trackFace,fingers,lipSync,tongue,models})
+  await track(worker,signal,null,0,{body,face:trackFace,fingers,handSides,lipSync,tongue,models})
  }catch(e){
   worker?.terminate()
   signal.throwIfAborted()
   throw Error('Could not start local tracking. Check the models in Settings → Assets and enable WebGL 2 and WebAssembly in your browser.',{cause:e})
  }
  try{
-  for(let i=0;i<count;i++){
-   const time=start+i/fps
-   await seekFrame(video,time,signal)
-   signal.throwIfAborted()
+  const coverage=body?trackingProgress(duration,fps,start):null
+  async function read(i,active){
    ctx.drawImage(video,0,0,canvas.width,canvas.height)
-   const result=await track(worker,signal,await createImageBitmap(canvas),Math.round(i*1000/fps))
+   return track(worker,active,await createImageBitmap(canvas),Math.round(i*1000/fps))
+  }
+  function receive(result,i,time){
    const frame=body?poseFrame(result):null
    raw.push(frame)
-   const hands=Object.entries(result.hands??{})
+   coverage?.add(frame)
+   const hands=Object.entries(result.hands??{}).filter(([side])=>!handSides||handSides.includes(side))
    details.push({face:result.face,mouth:result.mouth,hands:Object.fromEntries(hands.map(([side,{world}])=>[side,{world}]))})
    onProgress({progress:.84*(i+1)/count,time,landmarks:result.landmarks?.[0],
+    tracking:coverage?.report(),
     facePoints:result.facePoints,handPoints:hands.map(([,hand])=>hand.points),
-    status:body&&!frame?'Looking for a body…':lipSync?(audio?'Syncing speech and movement…':'Syncing visible movement…'):'Tracking movement…'})
+    status:body&&!frame?'Looking for a body…':lipSync?(audio?'Syncing speech and movement…':'Syncing visible movement…'):'Tracking movement…'},canvas)
   }
+  await sampleVideoFrames({video,signal,start,count,fps,read,receive})
   signal.throwIfAborted()
-  const base=body?finishCapture(raw,duration,fps):{duration,fps,frames:raw,tracked:0}
-  const extra=finishDetails(details,{face,fingers,lipSync,tongue,audio})
+  const base=body?fillCapture(raw,duration,fps,coverage.report()):{duration,fps,frames:raw,tracked:0}
+  const extra=finishDetails(details,{face,fingers,lipSync,tongue,audio,handSides})
   if(!body&&!Object.values(extra.coverage).some(Boolean))
    throw Error('No selected details were detected. Try a clearer view of the face or hands.')
-  return {...base,...extra,body}
+  return {...base,...extra,body,trim:{start,end}}
  }finally{worker.terminate()}
 }

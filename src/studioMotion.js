@@ -2,6 +2,7 @@ import {BufferAttribute,BufferGeometry,Group,Matrix4,SkinnedMesh,Vector3,Color} 
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {performanceClip} from './retargetMotion.js'
 import {compactFaceTargets} from './motionGLB.js'
+import {prepareFingers} from './fingerMotion.js'
 import {brandonRig} from './brandonWalkRig.js'
 import {studioFibers} from './studioFibers.js'
 import {displayPose} from './poses.js'
@@ -37,7 +38,14 @@ function region(node){
   if(/^(Bare)?Head$/.test(name))return 'neck'
   if(/^(Arms|Nails)$/.test(name))return 'arm'
   if(/^(Bracelet|(left|right) (watch|bracelet))$/.test(name))return 'wrist'
-  if(/^(left|right) (thumb|index|middle|ring|pinky|little) /.test(name))return 'hand'
+  const ring=name.match(/^(left|right) (thumb|index|middle|ring|pinky|little) /)
+  if(ring){
+   const title=s=>s[0].toUpperCase()+s.slice(1)
+   const digit=title(ring[2].replace('little','pinky'))
+   // Rings sit on the proximal phalanx. The thumb chain starts one
+   // joint earlier, at the metacarpal.
+   return {ring:title(ring[1])+'Hand'+digit+(digit==='Thumb'?2:1)}
+  }
   if(/^(Shoe_[LR]|Left shoe|Right shoe)$/.test(name))return 'shoe'
   if(/^(Trousers|Waistband)$/.test(name))return 'pants'
   if(/^(Shirt|Torso)/.test(name))return 'shirt'
@@ -66,7 +74,7 @@ function weightField(rig,pose){
    const s=sides[x>0?1:0],ax=Math.abs(x)
    if(part==='head'){pair(ids.Head);continue}
    if(part==='wrist'){pair(s.LowerArm);continue}
-   if(part==='hand'){pair(s.Hand);continue}
+   if(part.ring){pair(s.Hand);continue}
    if(part==='shoe'){
     pair(s.Foot,s.LowerLeg,smooth(.116,.245,y))
     continue
@@ -164,7 +172,7 @@ export function bindStudio(project,models){
   if(name.endsWith('.R'))p.x=-p.x
   return p
  })
- const skin=weightField(rig,pose),settings=sculptFor(project)
+ const skin=weightField(rig,pose),settings=sculptFor(project),rings=new Map()
  models.updateWorldMatrix(true,true)
  const invert=models.matrixWorld.clone().invert()
  const add=(node,source,part)=>{
@@ -186,6 +194,7 @@ export function bindStudio(project,models){
   }
   skin(geometry,part)
   const mesh=new SkinnedMesh(geometry,material)
+  if(part.ring)rings.set(mesh,part.ring)
   mesh.name='Studio_'+(node.name||root.children.length)
   root.add(mesh)
   mesh.bind(rig,new Matrix4())
@@ -200,6 +209,7 @@ export function bindStudio(project,models){
   }else add(node,surface(node,project),region(node))
  })
  root.updateMatrixWorld(true)
+ prepareFingers(root,'studio',undefined,rings)
  return root
 }
 

@@ -30,6 +30,7 @@
 }
 .viewport.lit-daylight{background:radial-gradient(ellipse at 48% 34%,#8eacbf,#506c81 85%)}
 .viewport.lit-dramatic{background:radial-gradient(ellipse at 42% 43%,#313950,#101524 83%)}
+.viewport.lit-photo,.bodySample:has(canvas.lit-photo){background:radial-gradient(ellipse at 48% 41%,#76716e,#343943 86%)}
 .modelStage .tabs{left:1.4rem}
 .renderTools{position:absolute;z-index:4;top:clamp(14px,1.9vh,22px);right:1.4rem}
 .renderActions{padding:4px;gap:.12rem}
@@ -46,6 +47,7 @@
 .lightLevel{display:grid;grid-template-columns:1fr auto;align-items:center}
 .lightLevel input{grid-column:1/-1}
 .lightChoices,.renderChoices{display:flex;gap:.41rem;margin:.92rem 0}
+.lightChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .lightChoices button,.renderChoices button{flex:1;flex-direction:column;min-width:0;gap:.45rem;padding:.59rem .08rem;color:#c8c8d3;background:#2a2a34;border:1px solid #42424f;font-size:.81rem}
 .lightChoices button:hover,.renderChoices button:hover{background:#383842;border-color:#787585}
 .lightChoices button[aria-pressed=true],.renderChoices button[aria-pressed=true]{color:#e5d8ff;background:#383047;border-color:var(--accent)}
@@ -53,6 +55,7 @@
 .lightSample.studio{background:radial-gradient(circle at 32% 27%,#fffcf6,#d1c6be 24%,#656171 56%,#343541 71%,#ccd2ea 80%)}
 .lightSample.daylight{background:radial-gradient(circle at 40% 16%,#fff,#e4f2fe 31%,#8aaac6 63%,#778393 83%,#cdc1b4)}
 .lightSample.dramatic{background:radial-gradient(circle at 9% 39%,#ffdcab,#bc775b 23%,#382530 42%,#10121e 62%,#243966 74%,#9dc6ff 81%,#4b639d)}
+.lightSample.photo{background:radial-gradient(circle at 29% 20%,#fffaf2,#e4c8ab 23%,#84685a 49%,#433d40 64%,#737d91 75%,#cde1f1 80%,#58687b 86%)}
 .renderPopover output{font-size:.84rem;font-variant-numeric:tabular-nums;color:#d0bdff}
 .renderPopover input[type=range]{width:100%;margin:.33rem 0 .08rem;padding:0;vertical-align:middle;height:1.35rem;cursor:ew-resize;accent-color:var(--accent)}
 .renderEngine{color:#b4b4c5;font-size:.84rem}

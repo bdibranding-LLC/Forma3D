@@ -1,10 +1,12 @@
 // Workspace media persists on disk. Render jobs live only in one server
 // process and are cleared whenever that server switches workspaces.
 export let activeScope
+export let hasGlbMetadata=false
 let jobSession
 
 export function bindWorkspace(health){
  activeScope=health.scope
+ hasGlbMetadata=!!(activeScope&&health.glbMetadata)
  jobSession=health.jobSession
 }
 export const renderKey=id=>'forma-image-'+jobSession+'-'+id

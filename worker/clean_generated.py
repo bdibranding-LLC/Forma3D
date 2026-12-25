@@ -355,7 +355,22 @@ def clean(source, output, options, report):
                 skipped.add('triangles')
         place(objects, settings, applied, skipped)
         surfaces(objects, settings, applied)
+        if 'eyes' in settings:
+            # Only load the extra geometry for a reviewed static import.
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from head_eyes import FitError, replace_eyes
+            try:
+                if settings['kind'] != 'head':
+                    raise FitError('Eye fitting requires a head.')
+                parts = json.loads(options.with_name('eyes.json').read_text(encoding='utf-8'))
+                replace_eyes(objects, bounds(objects), settings['eyes']['boxes'], parts)
+            except FitError:
+                report.write_text(json.dumps({'error': 'eyes'}), encoding='utf-8')
+                return
+            applied.add('eyes')
         after = stats(objects)
+        if target and after['triangles'] > target:
+            skipped.add('triangles')
         if not after['triangles']:
             raise ValueError('Empty result.')
         if applied:

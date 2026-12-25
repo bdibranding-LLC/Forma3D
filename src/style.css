@@ -191,6 +191,10 @@ dialog::backdrop,.shade{background:#09090eae;backdrop-filter:blur(5px)}
 .exportIntro strong{font-size:1.07rem;color:white}
 .exportBlock{border-top:1px solid var(--border);padding-top:1.12rem;gap:.75rem}
 .exportBlock h2{font-size:1.08rem}
+.exportSpace{border:1px solid var(--border);border-radius:.7rem;padding:.8rem;display:grid;gap:.45rem;font-size:.88rem;font-variant-numeric:tabular-nums}
+.exportSpace>div{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+.exportSpace .textButton{font-size:.85rem;padding:.3rem 0}
+.renderPending .outline{margin-top:.8rem}
 .gameExport .row{justify-content:space-between;flex-wrap:wrap}
 .gameExport .stageHint{margin:0;padding-left:.8rem;border-left:2px solid var(--accent);line-height:1.55}
 .gameDestination code{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:.84rem;margin-top:.35rem}

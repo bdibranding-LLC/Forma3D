@@ -7,8 +7,8 @@ Forma3D @VERSION@ for Windows x64  |  bdibranding LLC  |  Build @BUILD@
    bundles. Edited or unrecognized old bundles stay in place.
 2. Open Forma3D from your desktop or Start menu. Keep the console open.
    The shortcut opens a private link on this PC. To open another tab,
-   press Enter in the running console. Each link works once within two
-   minutes. Keep these links private. The default port is 47831.
+   use the same shortcut again or press Enter in the running console.
+   Each private link works once within two minutes. The default port is 47831.
    You can set FORMA_PORT before launching to choose another local port.
    In Settings > About, check for Version @VERSION@ and Build @BUILD@.
 3. New installs store projects, settings and exports in
@@ -26,8 +26,8 @@ Move a project between PCs
    files contain their original data. Review them before sharing.
 2. Click Save .forma3d. In the other installation, select Open .forma3d
    in the picker or project menu. Review and choose Import as new copy.
-3. For a complete game layout, use Unreal scene package in a Scene.
-   Extract the ZIP and see README.txt. Placement requires an importer.
+3. For a layout and animation, use Blender + Unreal scene package in a Scene.
+   Extract the ZIP and see README.txt for the two included import scripts.
 
 Try a game export
 

@@ -204,7 +204,7 @@ function createView(canvas, {antialias, quality, shadows}) {
   scene.add(shade)
   const setPose = createMannequin(scene)
   const pose = {}
-  let meta, current = 2, seconds = 0, extent, closed = false
+  let meta, current = 2, seconds = 0, extent, closed = false, playing = false
   function draw() {
     if (!meta || !extent || !meta.frames[current - 1]) return
     readPose(meta,current,seconds,pose)
@@ -213,12 +213,12 @@ function createView(canvas, {antialias, quality, shadows}) {
     if (renderer) renderer.render(scene,camera)
     else drawFallback(ctx,camera,body,extent)
   }
-  const observer = new ResizeObserver(() => {
+  function resize() {
     const {clientWidth:w,clientHeight:h} = canvas
     if (!w || !h) return
-    const ratio = viewportRatio(quality,window.devicePixelRatio)
+    const ratio = viewportRatio(quality,window.devicePixelRatio,playing)
     if (renderer) {
-      renderer.setPixelRatio(ratio)
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
       renderer.setSize(w,h,false)
     } else {
       canvas.width = w * ratio
@@ -231,7 +231,8 @@ function createView(canvas, {antialias, quality, shadows}) {
     camera.bottom = -camera.top
     camera.updateProjectionMatrix()
     draw()
-  })
+  }
+  const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   return {
     load(data) {
@@ -240,7 +241,15 @@ function createView(canvas, {antialias, quality, shadows}) {
       for (const name of [...data.joints,'hips','jaw','heelL','heelR','fingersL','fingersR']) pose[name] = new T.Vector3()
       draw()
     },
-    update(move, time) { current = move; seconds = time; draw() },
+    update(move,time,play) {
+      current = move
+      seconds = time
+      if (play !== playing && quality === 'auto') {
+        playing = play
+        return resize()
+      }
+      draw()
+    },
     dispose() {
       closed = true
       observer.disconnect()
@@ -255,7 +264,7 @@ function createView(canvas, {antialias, quality, shadows}) {
   }
 }
 
-export default function Motion({move = 2, time = 0, onError}) {
+export default function Motion({move = 2, time = 0, playing = false, onError}) {
   const {antialias, quality, shadows} = usePreferences()
   const canvas = useRef(null), viewer = useRef(null), report = useRef(onError)
   useLayoutEffect(() => { report.current = onError }, [onError])
@@ -266,7 +275,7 @@ export default function Motion({move = 2, time = 0, onError}) {
     })
     return () => { view.dispose(); viewer.current = null }
   }, [antialias, quality, shadows])
-  useLayoutEffect(() => { viewer.current?.update(move,time) }, [move,time,antialias,quality,shadows])
+  useLayoutEffect(() => { viewer.current?.update(move,time,playing) }, [move,time,playing,antialias,quality,shadows])
   return <canvas key={String(antialias)} ref={canvas} aria-label="Brandon motion preview on a joint mannequin"
     style={{display:'block',width:'100%',height:'100%'}} />
 }

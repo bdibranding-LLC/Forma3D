@@ -9,6 +9,11 @@ import {describeAsset} from '../server/gameHandoff.mjs'
 import {objectProject} from '../src/objectModel.js'
 import {createObjectPreview} from '../src/objectPreview.js'
 import {exportObjectGLB,objectExportInfo} from '../src/objectExport.js'
+import {propClips,readPropClips} from '../src/propClips.js'
+import {inspectionClips} from '../src/inspectionClips.js'
+import {addInstance,sceneProject} from '../src/sceneModel.js'
+import {buildScenePackage} from '../src/scenePackage.js'
+import {unzipSync} from 'fflate'
 
 if(!globalThis.FileReader){
  globalThis.FileReader=class{
@@ -125,6 +130,117 @@ function glbModels(bytes){
   disposeModel(){}
  }
 }
+
+async function doorGLB({extra=false,morph=false,staticDoor=false}={}){
+ const geometry=new T.BoxGeometry(1,2,.1)
+ if(morph)geometry.morphAttributes.position=[geometry.attributes.position.clone().setX(0,.15)]
+ const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial())
+ mesh.name='Panel'
+ const pivot=new T.Group().add(mesh)
+ pivot.name='Hinge'
+ pivot.userData.secret='PRIVATE'
+ const tracks=[new T.VectorKeyframeTrack('Hinge.position',[0,1],[0,0,0,2,0,0])]
+ if(extra)tracks.push(
+  new T.QuaternionKeyframeTrack('Hinge.quaternion',[0,1],[0,0,0,1,0,1,0,0]),
+  new T.VectorKeyframeTrack('Panel.scale',[0,1],[1,1,1,1,2,1])
+ )
+ const animations=staticDoor?[]:[new T.AnimationClip('Slide open',1,tracks)]
+ if(morph)animations.push(new T.AnimationClip('Fold panel',1,[
+  tracks[0],new T.NumberKeyframeTrack('Panel.morphTargetInfluences',[0,1],[0,1])
+ ]))
+ return new GLTFExporter().parseAsync(pivot,{binary:true,animations})
+}
+
+test('an imported door slides two metres in both the game GLB and Unreal package, with a static opt-out',async()=>{
+ const bytes=await doorGLB(),models=glbModels(bytes),project=object(prop('Door.glb'))
+ const options={profile:'unreal',includeClips:true}
+ const glb=await exportObjectGLB(project,options,models)
+ const layout=sceneProject('Doors')
+ Object.assign(layout,addInstance(layout,project))
+ const pack=await buildScenePackage(layout,{revision:crypto.randomUUID(),models})
+ const file=pack.manifest.assets[0].file
+ const packaged=unzipSync(new Uint8Array(await pack.blob.arrayBuffer()))[file]
+ for(const buffer of [glb,packaged]){
+  const {scene,animations,json}=await open(buffer)
+  assert.deepEqual(animations.map(c=>c.name),['Slide open'])
+  assert.doesNotMatch(JSON.stringify(json),/PRIVATE/)
+  const {animation}=describeAsset(json,{kind:'prop'},project,{gameProfile:'unreal',gameProfiles:{unreal:{}}})
+  assert.equal(animation.fps,null)
+  assert.equal(animation.loop,null)
+  assert.equal(animation.duration,1)
+  scene.animations=animations
+  const player=inspectionClips(scene),panel=scene.getObjectByName('Panel')
+  player.select(0)
+  for(const t of [0,.5,1]){
+   player.seek(t)
+   near(panel.getWorldPosition(new T.Vector3()),new T.Vector3(2*t,0,0))
+  }
+  player.dispose()
+ }
+ assert.equal((await open(await exportObjectGLB(project,{includeClips:false},models))).animations.length,0)
+ const staticModels=glbModels(await doorGLB({staticDoor:true}))
+ assert.equal((await open(await exportObjectGLB(project,options,staticModels))).animations.length,0)
+})
+
+test('transforms bind to edited duplicate parts with independent pivots, profile facing, scale and a separate spin',async()=>{
+ const bytes=await doorGLB({extra:true})
+ const left={...prop('Door.glb',{size:[2,.5,.5],pivot:[.2,0,0],spin:'y'}),position:[1,2,3],rotation:[0,90,0],scale:2}
+ const right={...prop('Door.glb'),position:[-1,0,0]}
+ const {scene,animations}=await open(await exportObjectGLB(object(left,right),{front:'+X',scale:2},glbModels(bytes)))
+ assert.deepEqual(animations.map(c=>c.name),['Slide open','Slide open 2','Rotation loop'])
+ scene.animations=animations
+ const player=inspectionClips(scene)
+ const a=scene.children[0].getObjectByProperty('isMesh',true),b=scene.children[1].getObjectByProperty('isMesh',true)
+ player.select(0)
+ const [a0,b0]=[a,b].map(m=>m.getWorldPosition(new T.Vector3()))
+ player.seek(.5)
+ near(a.getWorldPosition(new T.Vector3()),a0.clone().add(new T.Vector3(-8,0,0)))
+ near(b.getWorldPosition(new T.Vector3()),b0)
+ near(a.scale,new T.Vector3(1,1.5,1))
+ assert.ok(Math.abs(a.parent.quaternion.y-Math.SQRT1_2)<1e-5)
+ player.select(1)
+ player.seek(1)
+ near(a.getWorldPosition(new T.Vector3()),a0)
+ near(b.getWorldPosition(new T.Vector3()),b0.clone().add(new T.Vector3(0,0,-4)))
+ player.dispose()
+})
+
+test('a baked scene holds both animated prop parts and their individual scale channels through the last shot',async()=>{
+ const models=glbModels(await doorGLB({extra:true}))
+ const layout=sceneProject('Doors')
+ Object.assign(layout,addInstance(layout,object(prop('Left.glb'),prop('Right.glb'))))
+ layout.instances[0].performance={path:[{time:2,position:[2,0,0],yaw:0}]}
+ const {manifest,blob}=await buildScenePackage(layout,{revision:crypto.randomUUID(),models})
+ const bytes=unzipSync(new Uint8Array(await blob.arrayBuffer()))[manifest.assets[0].file]
+ const {scene,animations}=await open(bytes)
+ assert.equal(animations.length,1)
+ const mixer=new T.AnimationMixer(scene)
+ mixer.clipAction(animations[0]).play()
+ for(const time of [.5,1,1.75]){
+  mixer.setTime(time)
+  for(const root of scene.children){
+   const panel=root.getObjectByProperty('isMesh',true)
+   near(panel.scale,new T.Vector3(1,1+Math.min(1,time),1))
+   near(panel.parent.position,new T.Vector3(2*Math.min(1,time),0,0))
+  }
+ }
+})
+
+test('prop clip preflight reads only GLB metadata, names unsupported mixed clips and excludes them as a whole',async t=>{
+ const bytes=await doorGLB({morph:true}),file=prop('Door.glb')
+ const ranges=[]
+ t.mock.method(globalThis,'fetch',async(url,{headers})=>{
+  const [,from,to]=/^bytes=(\d+)-(\d+)$/.exec(headers.Range)
+  ranges.push([+from,+to])
+  return new Response(bytes.slice(+from,+to+1),{status:206})
+ })
+ const clips=await readPropClips(file)
+ assert.deepEqual(ranges,[[0,19],[20,19+new DataView(bytes).getUint32(12,true)]])
+ assert.deepEqual(clips.map(c=>[c.name,c.supported]),[['Slide open',true],['Fold panel',false]])
+ const {json,animations}=await open(await exportObjectGLB(object(file),{},glbModels(bytes)))
+ assert.deepEqual(animations.map(c=>c.name),['Slide open'])
+ assert.equal(propClips(json)[0].supported,true)
+})
 
 test('Scout exports distinct named parts and its eight shared materials',async()=>{
  const bytes=Uint8Array.from(await readFile('examples/Scout.glb')).buffer

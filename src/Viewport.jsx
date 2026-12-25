@@ -10,10 +10,12 @@ import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import {frameGate} from './graphicsSettings.js'
 import {lightingFor} from './renderSettings'
+import {scanHasHands,scanLoop,scanName} from './scanPerformance.js'
+import {connectScanPlayer} from './scanPreview.js'
 const Scene=lazy(()=>import('./Scene'))
 const Motion=lazy(()=>import('./Motion'))
 const tabs=[['Portrait',Picture],['3D model',Box],['Motion',Play]]
-const walkTitle=file=>file.rigSource==='brandon'?'Brandon walk':'Forma Walk'
+const walkTitle=file=>scanLoop(file)?scanName(file):file.armMotion?'Forma Performance':file.rigSource==='brandon'?'Brandon walk':'Forma Walk'
 function Menu({options,value,choose,label,Icon=Camera}){
  return <label className="float camera"><Icon size={19}/><span>{options.find(([k])=>k===value)?.[1]}</span><ChevronDown size={16}/><select aria-label={label} value={value} onChange={e=>choose(e.target.value)}>{options.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
 }
@@ -24,7 +26,22 @@ function MotionView({p,moves,update,walk,skeleton}){
  const [time,tick]=useState(0),[playing,play]=useState(!!walk),[error,issue]=useState('')
  const [player,bind]=useState(null)
  const [upper,crop]=useState(false),[angle,turn]=useState('Front')
+ const [framing,setFraming]=useState('Front')
+ const scan=!!scanLoop(walk)&&!skeleton
+ const character=(scan||!!walk?.armMotion)&&!skeleton
+ const clock=useRef(0)
+ useEffect(()=>{clock.current=time},[time])
+ useEffect(()=>{
+  if(character&&player)return connectScanPlayer(walk.key,{
+   time:()=>clock.current,seek:t=>{play(false);tick(t)}
+  })
+ },[character,walk?.key,player])
+ const details=[]
+ if(scan&&walk.scanMotion.mouth)details.push(['Mouth',language==='es'?'Boca':'Mouth'])
+ if(character&&(walk.armMotion||scanHasHands(walk)))details.push(
+  ['RightHand',language==='es'?'Mano derecha':'Right hand'],['LeftHand',language==='es'?'Mano izquierda':'Left hand'])
  const [reset,recenter]=useState(0)
+ function focus(view){setFraming(view);recenter(n=>n+1)}
  // Only the generated GLB is skinned. Keep unattached project parts in the static editor.
  const subject=useMemo(()=>walk&&({id:p.id,source:'import',files:[walk],lighting:p.lighting}),[walk,p.id,p.lighting])
  const move=moves.find(m=>p.move===m.id),duration=walk?player?.duration||0:(move?.frames||100)/30
@@ -50,8 +67,19 @@ function MotionView({p,moves,update,walk,skeleton}){
     onClick={()=>{turn(view);recenter(n=>n+1)}}>{t(view)}</button>)}
    <button aria-pressed={upper} onClick={()=>crop(!upper)}>{language==='es'?'Torso':'Upper body'}</button>
   </div>}
-  <div className="motionCanvas" style={walk?{top:skeleton?'7.55rem':'3.6rem',bottom:'8.5rem'}:undefined}>
-   {walk?<Scene project={subject} view={skeleton?angle:'Walk'} zoom={108} resetKey={reset}
+  {character&&<div className="float walkAngles scanAngles">
+   {(scan?['Front','Profile','Back','Face']:['Front','Profile','Back']).map(view=><button key={view} aria-pressed={framing===view}
+    onClick={()=>focus(view)}>{view==='Face'?(language==='es'?'Rostro':'Face'):t(view)}</button>)}
+   {details.map(([view,label])=><button key={view} className="scanAngle" aria-pressed={framing===view}
+    onClick={()=>focus(view)}>{label}</button>)}
+   {details.length>0&&<select aria-label={language==='es'?'Primer plano':'Close-up'}
+    value={details.some(([v])=>v===framing)?framing:''} onChange={e=>focus(e.target.value)}>
+    <option value="" disabled>{language==='es'?'Detalle':'Detail'}</option>
+    {details.map(([view,label])=><option key={view} value={view}>{label}</option>)}
+   </select>}
+  </div>}
+  <div className="motionCanvas" style={walk?{top:skeleton||character?'7.55rem':'3.6rem',bottom:'8.5rem'}:undefined}>
+   {walk?<Scene project={subject} view={skeleton?angle:character?framing:'Walk'} zoom={108} resetKey={reset}
     rigMode={skeleton?(upper?'upper':'full'):null} onIssue={issue} onWalkReady={bind}/>:
     <Motion move={p.move} time={time} playing={playing} onError={issue}/>}
   </div>
@@ -64,7 +92,7 @@ function MotionView({p,moves,update,walk,skeleton}){
  </>
 }
 
-export default function Viewport({p,preview=p,update,add,mode,modeTo,loading,moves,assets,wardrobeFocus,pendantControl,piercingControl,wristControl,ringControl,renderRequest,spinPreview=false,materialControl}){
+export default function Viewport({p,preview=p,update,add,mode,modeTo,loading,moves,assets,wardrobeFocus,pendantControl,piercingControl,wristControl,ringControl,renderRequest,modelRef,spinPreview=false,materialControl}){
  const object=p.mode==='object'
  const {language}=usePreferences(),t=translator(language)
  const [skeleton,showSkeleton]=useState(false)
@@ -131,7 +159,7 @@ export default function Viewport({p,preview=p,update,add,mode,modeTo,loading,mov
     portrait?<img className={'heroPhoto'+(image?' refPhoto':'')} src={image?asset(image):'/portraits/'+p.hair+'-'+angle+'.png'} alt={image?image.name:t(angle==='37'?'Brandon studio render, three-quarter view':'Brandon studio render, profile view')} style={{transform:'scale('+zoom/100+')'}}/>:
     <Suspense fallback={<div className="empty">{t('Loading preview…')}</div>}>
 
-     {model?<Scene project={preview} spinPreview={spinPreview} materialControl={materialControl} view={view} zoom={zoom} onZoomChange={setZoom} resetKey={resetKey} wire={wire} onIssue={report} lighting={lighting} onCameraReady={bindCamera} piercingControl={piercingControl} wristControl={wristControl} ringControl={ringControl} pendantControl={view==='Chest'?pendantControl:null}/>:showClip?<video className="video" controls playsInline src={video?asset(video):'/studio-reel.mp4'}/>:<MotionView key={source} p={p} moves={moves} update={update} walk={walk} skeleton={!!walk&&skeleton}/>}
+     {model?<Scene project={preview} modelRef={modelRef} spinPreview={spinPreview} materialControl={materialControl} view={view} zoom={zoom} onZoomChange={setZoom} resetKey={resetKey} wire={wire} onIssue={report} lighting={lighting} onCameraReady={bindCamera} piercingControl={piercingControl} wristControl={wristControl} ringControl={ringControl} pendantControl={view==='Chest'?pendantControl:null}/>:showClip?<video className="video" controls playsInline src={video?asset(video):'/studio-reel.mp4'}/>:<MotionView key={source} p={p} moves={moves} update={update} walk={walk} skeleton={!!walk&&skeleton}/>}
     </Suspense>}
   {model&&brandon&&view==='Alignment'&&<div className="alignmentGuide" aria-hidden="true"/>}
   {model&&problem&&<div className="problem">{problem}</div>}

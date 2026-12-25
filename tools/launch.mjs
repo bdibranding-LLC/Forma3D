@@ -1,5 +1,4 @@
-import {spawn} from 'node:child_process'
-import {dirname,join,delimiter} from 'node:path'
+import {dirname,delimiter} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 // The installer places this file next to server/. Source checkouts call it
@@ -11,6 +10,7 @@ process.env.PATH=dirname(process.execPath)+delimiter+(process.env.PATH||'')
 const {formaPort}=await import(new URL('server/runtime.mjs',root))
 const {createApp}=await import(new URL('server/app.mjs',root))
 const check=process.argv.includes('--verify')
+const reopen=check?null:await import(new URL('server/reopen.mjs',root))
 const host='127.0.0.1'
 const url=port=>'http://'+host+':'+port+'/'
 
@@ -21,13 +21,6 @@ async function healthy(base,headers){
  if(!info.ok||info.app!=='Forma'||!info.sceneMode)throw Error('The local port belongs to another application.')
  return info
 }
-function open(app){
- const link=app.access.launchUrl()
- console.log('Opening Forma3D. If needed, use this private one-time link within two minutes.\n'+link)
- const child=spawn(join(process.env.SystemRoot,'explorer.exe'),[link],{detached:true,stdio:'ignore',windowsHide:true})
- child.on('error',()=>console.log('Open the private link above in your browser.'))
- child.unref()
-}
 function fail(err){
  console.error('Forma3D could not open. '+err.message)
  process.exitCode=1
@@ -36,8 +29,12 @@ function fail(err){
 function launch(){
  const port=check&&process.env.FORMA_PORT===undefined?0:formaPort()
  const app=createApp()
- app.once('error',err=>{
+ app.once('error',async err=>{
   if(check||err.code!=='EADDRINUSE')return fail(err)
+  if(await reopen.requestReopen(port)){
+   console.log('Opening a new tab in the running copy of Forma3D.')
+   return
+  }
   fail(new Error('Port '+port+' is in use. If Forma3D is running, press Enter in its terminal to open a new tab.'))
  })
  app.listen(port,host,async()=>{
@@ -53,8 +50,9 @@ function launch(){
    }
    process.title='Forma3D'
    console.log('Keep this window open while editing. Press Enter to reopen the editor. Close it to stop Forma3D.')
-   open(app)
-   if(process.stdin.isTTY)process.stdin.on('data',()=>open(app))
+   reopen.listenForReopen(app,reopen.openEditor)
+   reopen.openEditor(app)
+   if(process.stdin.isTTY)process.stdin.on('data',()=>reopen.openEditor(app))
   }catch(e){app.close();fail(e)}
  })
 }

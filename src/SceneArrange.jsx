@@ -16,12 +16,12 @@ export function SurfaceGuide({cancel}){
  </div>
 }
 
-function Snapping({canPlace,ready,snapping,setSnapping,surface,toggleSurface}){
+export function Snapping({canPlace,ready,snapping,setSnapping,surface,toggleSurface,group=false}){
  const s=useLabel()
  const steps=[
   ['position',s('Grid step','Paso de cuadrícula'),[.01,.05,.1,.25,.5,1],' m'],
   ['rotation',s('Rotation step','Paso de rotación'),[1,5,10,15,30,45,90],'°']
- ]
+ ].filter(([key])=>!group||key==='position')
  return <details>
   <summary><Magnet/>{s('Snapping','Ajuste')}
    <small>{steps.filter(([key])=>snapping[key]).map(([key,,,unit])=>snapping[key]+unit).join(' · ')}</small>
@@ -34,10 +34,10 @@ function Snapping({canPlace,ready,snapping,setSnapping,surface,toggleSurface}){
      {values.map(step=><option key={step} value={step}>{step}{unit}</option>)}
     </select>
    </label>)}
-   <button className="outline" disabled={!ready||!canPlace} aria-pressed={surface} onClick={toggleSurface}>
+   {!group&&<button className="outline" disabled={!ready||!canPlace} aria-pressed={surface} onClick={toggleSurface}>
     {s('Snap to surface','Ajustar a superficie')}
-   </button>
-   {!canPlace&&<small>{s('Show the selected item and another object to snap to it.','Muestra el elemento seleccionado y otro objeto para usar el ajuste.')}</small>}
+   </button>}
+   {!group&&!canPlace&&<small>{s('Show the selected item and another object to snap to it.','Muestra el elemento seleccionado y otro objeto para usar el ajuste.')}</small>}
   </div>
  </details>
 }

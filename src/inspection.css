@@ -8,9 +8,14 @@ dialog:has(.assetInspection){width:min(850px,calc(100% - 24px))}
 .inspectionActions select{width:auto}
 .inspectionActions button{padding:.48rem .65rem;font-size:.85rem}
 .inspectionActions [aria-pressed=true]{color:var(--accent);border-color:currentColor}
+.inspectionPlayback{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:center;margin-top:.75rem;border-top:1px solid var(--border);padding-top:.75rem}
+.inspectionPlayback :is(button,select){font-size:.85rem;padding:.5rem .65rem;min-width:0}
+.inspectionPlayback input{width:100%;min-width:0;margin:0}
+.inspectionPlayback output{font-size:.8rem;font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
 .assetInspection dl{display:grid;grid-template-columns:auto 1fr;gap:.48rem;font-size:.88rem}
 .assetInspection dt{color:var(--muted)}
 .assetInspection dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .assetInspection p{margin:.65rem 0}
+.assetInspection .inspectionWarning{display:block;text-align:left;padding:.35rem 0;text-decoration:underline;text-underline-offset:.2em}
 .inspectPass{font-weight:600;color:var(--green)}
 @media(max-width:700px){.inspectionBody{grid-template-columns:minmax(0,1fr)}}

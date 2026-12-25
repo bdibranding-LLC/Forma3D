@@ -3,6 +3,8 @@ import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import {Check,Copy,Download,Image as Picture,LoaderCircle,Maximize2,Minimize2,RotateCcw,Sun,X} from 'lucide-react'
 import {api,buildCharacter} from './storage'
+import {SpaceReport,preflight} from './ExportSpace.jsx'
+import {supported} from './headLock'
 import {buildScene} from './sceneBuild.js'
 import {renderKey} from './workspaceSession.js'
 import {displayPose} from './poses'
@@ -68,19 +70,55 @@ function Result({job,close}){
  </dialog>
 }
 
+function renderJob(p,render,request=api){
+ if(displayPose(p))render.pose=displayPose(p)
+ return p.mode==='scene'||p.mode==='environment'?buildScene(p,render,request):buildCharacter(p,{
+  name:p.name,source:p.source,hair:p.hair,hairFit:p.hairFit,shirt:p.shirt??null,move:p.move,
+  hairColor:hasGroom(p)?parseHairColor(p.hairColor):null,hairline:editedLine(p)?getHairline(p):null,
+  beard:exportBeard(p),...faceSettings(p),parts:exportParts(p),render
+ },request)
+}
+
 // Both surfaces use the live camera and the same per-character Blender job.
 // Opening Export from a portrait may mount the viewport after this panel.
-export function RenderOptions({request,lighting,disabled=false,close,activeJob}){
+export function RenderOptions({request,lighting,disabled=false,close,activeJob,project,open}){
  const {renderQuality,language}=usePreferences()
- const t=translator(language)
+ const t=translator(language),s=(en,es)=>language==='es'?es:en
  const [quality,setQuality]=useState(renderQuality)
+ const [stopping,setStopping]=useState(null)
+ const [currentFrame,selectCurrent]=useState(false)
  const [{frame,wire,job:latest},setSnapshot]=useState({})
+ const playback=frame?.playback
+ const paused=playback?.supported&&!playback.playing
  const job=activeJob??latest
+ const [space,setSpace]=useState(null),[check,recheck]=useState(0)
+ const checkSize=!!project&&!!frame&&!busy(job)&&supported(project)
+ useEffect(()=>{
+  let active=true
+  setSpace(null)
+  if(checkSize){
+   // Timing, camera angle and lighting don't affect PNG storage allowances.
+   Promise.resolve().then(()=>renderJob(project,renderSettings(frame,lighting,quality),preflight))
+    .then(report=>{if(active)setSpace(report)})
+    .catch(error=>{if(active)setSpace({error:error.message})})
+  }
+  return ()=>{active=false}
+ },[checkSize,project,frame?.width,frame?.height,quality,check,job?.status])
+ const cancelling=job?.cancelling||(job?.id&&stopping?.id===job.id&&!stopping.error)
+ async function cancel(){
+  const id=job.id
+  setStopping({id})
+  try{await api('build/'+id+'/cancel','POST',{})}
+  catch(error){setStopping({id,error:error.message})}
+ }
+ useEffect(()=>{if(!paused)selectCurrent(false)},[paused])
  useEffect(()=>{
   function refresh(){
    const camera=request.current
    const frame=camera?.read()
    setSnapshot(old=>old.frame?.width===frame?.width&&old.frame?.height===frame?.height&&
+    old.frame?.playback?.supported===frame?.playback?.supported&&old.frame?.playback?.playing===frame?.playback?.playing&&
+    old.frame?.playback?.seconds===frame?.playback?.seconds&&
     old.wire===camera?.wire&&old.job===camera?.job?old:{frame,wire:camera?.wire,job:camera?.job})
   }
   refresh()
@@ -90,7 +128,7 @@ export function RenderOptions({request,lighting,disabled=false,close,activeJob})
  function start(){
   const camera=request.current
   if(!camera||busy(camera.job)||!camera.read())return
-  camera.start(quality)
+  camera.start(quality,currentFrame)
   close?.()
  }
  function view(){
@@ -102,22 +140,35 @@ export function RenderOptions({request,lighting,disabled=false,close,activeJob})
   {busy(job)?<div role="status" className="renderPending">
    <strong><LoaderCircle className="spin"/>{t(job.status==='queued'?'Queued…':stages[job.stage]||'Starting Blender…')}</strong>
    <small>{t('You can close this panel while Blender works. The PNG will be saved in the exports folder.')}</small>
+   {job.id&&<button className="outline full" disabled={!!cancelling} onClick={cancel}>
+    {cancelling?s('Cancelling…','Cancelando…'):s('Cancel render','Cancelar renderizado')}
+   </button>}
+   {stopping?.id===job.id&&stopping?.error&&<small role="alert" className="warning">{stopping.error}</small>}
   </div>:<>
    <div className="renderChoices">
     {[['preview','Preview'],['final','Full']].map(([key,name])=><button key={key} aria-pressed={quality===key} onClick={()=>setQuality(key)}>
      {t(name)}<small>{frame?dimensions(outputSize(frame,key)):'…'}</small>
     </button>)}
    </div>
+   {playback&&(playback.supported?<div className="renderChoices" role="group" aria-label={s('Scene frame','Fotograma de escena')}>
+    <button aria-pressed={!currentFrame} onClick={()=>selectCurrent(false)}>{s('Start frame','Fotograma inicial')}<small>0.00 s</small></button>
+    <button aria-pressed={currentFrame} disabled={!paused} onClick={()=>selectCurrent(true)}>{s('Current frame','Fotograma actual')}
+     <small>{paused?playback.seconds.toFixed(2)+' s':s('Pause to select','Pausa para elegir')}</small>
+    </button>
+   </div>:<small>{s('Scenes with video takes or unsupported animation render at the start frame.',
+    'Las escenas con tomas de vídeo o animaciones no compatibles se renderizan en el fotograma inicial.')}</small>)}
    <small>{frame?t(lightPresets[lighting.preset])+' · '+t('Current camera')+' · PNG':t('Waiting for the model…')}</small>
    {wire&&<small>{t('The render will use solid materials.')}</small>}
-   <button className="primary full" disabled={disabled||!frame} onClick={start}><Picture/>{t('Render image')}</button>
+   {checkSize&&<SpaceReport report={space} open={open} recheck={()=>recheck(n=>n+1)}/>}
+   <button className="primary full" disabled={disabled||!frame||(currentFrame&&!paused)||(checkSize&&(!space||space.low||!!space.error))} onClick={start}><Picture/>{t('Render image')}</button>
    {job?.status==='error'&&<p role="alert" className="warning">{t(job.error)}</p>}
+   {job?.status==='cancelled'&&<small role="status">{s('Render cancelled.','Renderizado cancelado.')}</small>}
+   {job?.cleanupWarning&&<small role="alert" className="warning">{s('Some temporary files could not be removed.','No se pudieron eliminar algunos archivos temporales.')}</small>}
    {job?.status==='done'&&<button className="textButton full" onClick={view}><Check/>{t('View last render')}</button>}
   </>}
  </>
 }
 
-import {supported} from './headLock'
 export default function RenderTools({p,update,lighting,cameraReader,wire,renderRequest}){
  const t=translator(usePreferences().language)
  const toolbar=useRef(null),[panel,show]=useState(null),local=useRef(null)
@@ -138,7 +189,7 @@ export default function RenderTools({p,update,lighting,cameraReader,wire,renderR
     if(!alive)return
     setJob(next)
     if(next.status==='done')show(current=>current==='render'?'result':current)
-    if(next.status==='error')sessionStorage.removeItem(storageKey)
+    if(['error','cancelled'].includes(next.status))sessionStorage.removeItem(storageKey)
    }catch(e){
     if(alive){sessionStorage.removeItem(storageKey);setJob({status:'error',error:e.message})}
    }
@@ -156,19 +207,14 @@ export default function RenderTools({p,update,lighting,cameraReader,wire,renderR
  useImperativeHandle(request,()=>({
   read:()=>cameraReader.current?.(),job,wire,start,view:()=>show('result')
  }))
- async function start(quality){
+ async function start(quality,currentFrame){
   if(busy(job))return
   show('render')
   try{
    if(!supported(p))throw Error('Restore the saved head revision before rendering.')
-   const render=renderSettings(cameraReader.current?.(),lighting,quality)
-   if(displayPose(p))render.pose=displayPose(p)
+   const render=renderSettings(cameraReader.current?.(),lighting,quality,currentFrame)
    setJob({status:'queued'})
-   const next=p.mode==='scene'||p.mode==='environment'?await buildScene(p,render):await buildCharacter(p,{
-    name:p.name,source:p.source,hair:p.hair,hairFit:p.hairFit,shirt:p.shirt??null,move:p.move,
-    hairColor:hasGroom(p)?parseHairColor(p.hairColor):null,hairline:editedLine(p)?getHairline(p):null,
-    beard:exportBeard(p),...faceSettings(p),parts:exportParts(p),render
-   })
+   const next=await renderJob(p,render)
    sessionStorage.setItem(storageKey,next.id)
    setJob(next)
   }catch(e){setJob({status:'error',error:e.message})}

@@ -5,7 +5,8 @@ import {mkdtemp,rm} from 'node:fs/promises'
 
 // Bake each distinct recipe once per queued Blender job. No user-supplied
 // filenames or folder paths are used, and no generated GLBs accumulate.
-export async function withEnvironmentFiles(project,run){
+export async function withEnvironmentFiles(project,run,signal){
+ signal?.throwIfAborted()
  const items=project.instances?.filter(i=>i.project.environment)
  if(!items?.length)return run(project)
  const dir=await mkdtemp(join(tmpdir(),'forma-environment-'))
@@ -20,7 +21,11 @@ export async function withEnvironmentFiles(project,run){
    return {...item,project:{source:'import',hair:0,parts:[part]}}
   })
   await new Promise((resolve,reject)=>{
+   signal?.throwIfAborted()
    const worker=new Worker(new URL('./environment-worker.mjs',import.meta.url),{workerData:[...unique.values()]})
+   const stop=()=>worker.terminate()
+   signal?.addEventListener('abort',stop,{once:true})
+   worker.once('exit',()=>signal?.removeEventListener('abort',stop))
    worker.once('error',reject)
    worker.once('exit',code=>code?reject(Error('Could not generate the environment mesh.')):resolve())
   })

@@ -1,7 +1,11 @@
 import http from 'node:http'
+import {localMaterials,previewMaterial,bakeForGame} from './materialLibrary.mjs'
+import {maxTileBytes} from '../src/localTiles.js'
 import {tmpdir} from 'node:os'
 import {validPose} from '../src/poses.js'
 import {sceneLimit,validPlacement} from '../src/sceneModel.js'
+import {validCameras,exportCameras} from '../src/sceneCameras.js'
+import {validTakeStart} from '../src/takeTiming.js'
 import {validEnvironment} from '../src/environmentModel.js'
 import {withEnvironmentFiles} from './environment-files.mjs'
 import {validNecklace,necklaceDefaults} from '../src/wardrobe.js'
@@ -11,16 +15,23 @@ import {validRings} from '../src/rings.js'
 import {isBeardStyle} from '../src/beardStyles.js'
 import {facialHairSettings} from '../src/facialHair.js'
 import {validHairline,isAdjusted} from '../src/hairline.js'
-import {validLighting,renderSizes} from '../src/renderSettings.js'
+import {validLighting,renderSizes,validSceneTime} from '../src/renderSettings.js'
 import {randomUUID} from 'node:crypto'
-import {writeFile,readFile,mkdir,stat,lstat,unlink} from 'node:fs/promises'
+import {writeFile,readFile,mkdir,stat,lstat,unlink,rm,mkdtemp,open} from 'node:fs/promises'
+import {buildSpace,requireSpace} from './buildSpace.mjs'
+import {prepareMovie,renderMovie} from './cyclesMovie.mjs'
 import {createPreferences} from './preferences.mjs'
 import {bridgeRoute,editorAccess} from './editorAccess.mjs'
 import {storagePaths} from './runtime.mjs'
 import {saveHandoff} from './gameHandoff.mjs'
+import {unrealPortrait} from './unrealPortrait.mjs'
+import {cinematicHead} from './cinematicHead.mjs'
 import {cleanImport,cleanupPreview} from './modelCleanup.mjs'
 import {importPortable} from './portable.mjs'
+import {streamPortableAsset} from './portableExport.mjs'
+import {openBackupCopy} from './startupRecovery.mjs'
 import {inspectionCache} from './inspection.mjs'
+import {glbMetadataLength,objValidator} from './portableStream.mjs'
 import {packageLimit} from '../src/portableProject.js'
 import {validMaterialOverrides} from '../src/objectMaterials.js'
 import {saveMcpHandoff} from './mcp-game.mjs'
@@ -40,19 +51,17 @@ const mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':
 const keyPattern=/^[a-f0-9-]{36}\.(jpg|jpeg|png|webp|mp4|webm|obj|glb)$/
 const regularFile=path=>lstatSync(path,{throwIfNoEntry:false})?.isFile()
 function demand(ok,message='Invalid request',status=400){if(!ok)throw Object.assign(new Error(message),{status})}
-export function checkAsset(type,b){
+export function checkAsset(type,b,fileLength=b.length){
  const bad='Choose a valid PNG, JPEG, WebP, MP4, WebM, self-contained GLB or plain OBJ.'
  demand(b.length>=8,bad)
  if(type==='glb'){
-  demand(b.length>20&&b.toString('ascii',0,4)==='glTF'&&b.readUInt32LE(4)===2&&b.readUInt32LE(8)===b.length&&b.toString('ascii',16,20)==='JSON','Invalid binary glTF 2.0 file.')
-  const n=b.readUInt32LE(12)
+  const n=glbMetadataLength(b,fileLength)
   demand(n<=b.length-20,'Truncated GLB.')
   const data=JSON.parse(b.toString('utf8',20,20+n))
   demand(!!data.meshes?.length&&[...(data.buffers||[]),...(data.images||[])].every(x=>!x.uri||/^data:/i.test(x.uri)),'Embed all geometry and textures in a single GLB file.')
   return data
  }else if(type==='obj'){
-  const txt=b.toString('utf8')
-  demand(/^v\s+[-+.\d]/m.test(txt)&&/^f\s+\d/m.test(txt)&&!/^\s*(mtllib|call|csh)\b/im.test(txt),'Use an OBJ with faces and no external material library, or export a self-contained GLB.')
+  objValidator().finish(b)
  }else demand(({png:b.readUInt32BE(0)===0x89504e47,jpg:b.readUInt16BE(0)===65496,jpeg:b.readUInt16BE(0)===65496,webp:b.toString('ascii',8,12)==='WEBP',mp4:b.toString('ascii',4,8)==='ftyp',webm:b.readUInt32BE(0)===0x1a45dfa3})[type]===true,bad)
 }
 async function saveWalkAsset(file,assets){
@@ -74,6 +83,28 @@ async function body(req,max=4*1024*1024){
  return Buffer.concat(chunks)
 }
 function send(res,data,status=200){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
+// Read the GLB directory and stream only its JSON chunk from the same handle.
+// Keep large binary buffers and textures out of animation preflight.
+async function streamGlbMetadata(res,path){
+ const file=await open(path,'r')
+ try{
+  const info=await file.stat()
+  const header=Buffer.alloc(20)
+  const {bytesRead}=await file.read(header,0,20,0)
+  demand(bytesRead===20,'Incomplete GLB header.')
+  const length=glbMetadataLength(header,info.size)
+  demand(length>0,'Missing GLB metadata.')
+  if(res.destroyed)return await file.close()
+  const input=file.createReadStream({start:20,end:19+length})
+  input.on('error',()=>res.destroy())
+  res.on('close',()=>input.destroy())
+  res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Length':length})
+  input.pipe(res)
+ }catch(error){
+  await file.close()
+  throw error
+ }
+}
 async function stream(req,res,path){
  const info=await stat(path);demand(info.isFile(),'File not found',404)
  const size=info.size;const headers={'Content-Type':mime[extname(path)]||'application/octet-stream','Accept-Ranges':'bytes','Cache-Control':'no-cache'}
@@ -106,7 +137,7 @@ export function checkBeard({source,beard='full',mustache,beardColor=null}){
  demand(beardColor===null||(typeof beardColor==='string'&&/^#[a-f0-9]{6}$/i.test(beardColor)),'Choose a six-digit facial hair color.')
  return source==='brandon'?beard:undefined
 }
-export function checkRender(value){
+export function checkRender(value,isScene=false){
  if(value===undefined)return undefined
  demand(validLighting(value),'Choose a lighting preset and an exposure between −2 and +2 EV.')
  const {preset,exposure,quality,width,height,camera}=value
@@ -117,12 +148,16 @@ export function checkRender(value){
   Array.isArray(quaternion)&&quaternion.length===4&&quaternion.every(Number.isFinite)&&
   Math.abs(Math.hypot(...quaternion)-1)<.0001&&Number.isFinite(fov)&&fov>=1&&fov<=150,'Check the render camera.')
  demand(value.pose===undefined||validPose(value.pose),'Choose an available body pose.')
+ demand(value.sceneTime===undefined||(isScene&&validSceneTime(value.sceneTime)),'Check the scene time.')
  const pose=value.pose===undefined?{}:{pose:value.pose}
- return {preset,exposure,quality,width,height,camera:{position,quaternion,target,fov},...pose}
+ const timing=value.sceneTime===undefined?{}:{sceneTime:value.sceneTime}
+ return {preset,exposure,quality,width,height,camera:{position,quaternion,target,fov},...pose,...timing}
 }
-function runBlender(blender,env,job,dir,progress){
+function runBlender(blender,env,job,dir,progress,signal,movie=false){
  return new Promise((ok,fail)=>{
-  const child=spawn(blender,['--background','--factory-startup','--disable-autoexec','--offline-mode','--python-exit-code','1','--python',join(root,'worker','build.py'),'--',job],{cwd:root,windowsHide:true,timeout:900000,env:{...blenderEnvironment(),...env,TEMP:dir,TMP:dir}})
+  signal.throwIfAborted()
+  const worker=join(root,'worker',movie?'cycles_movie.py':'build.py')
+  const child=spawn(blender,['--background','--factory-startup','--disable-autoexec','--offline-mode','--python-exit-code','1','--python',worker,'--',job],{cwd:root,windowsHide:true,timeout:movie?86400000:900000,env:{...blenderEnvironment(),...env,TEMP:dir,TMP:dir}})
   let msg='',tail=''
   for(const pipe of [child.stdout,child.stderr])pipe.on('data',buf=>{
    msg=(msg+buf).slice(-2500)
@@ -132,10 +167,25 @@ function runBlender(blender,env,job,dir,progress){
     for(const line of lines){
      const stage=/^FORMA_STAGE (preparing|lighting|sampling)$/.exec(line)
      if(stage)progress(stage[1])
+     const frame=movie&&/^FORMA_FRAME (\d+)$/.exec(line)
+     if(frame)progress('sampling',Number(frame[1]))
     }
    }
   })
-  child.on('error',fail);child.on('close',code=>code===0?ok():fail(new Error(msg||'Blender stopped before saving.')))
+  // Do not advance the queue on abort until this specific process has closed.
+  const stop=()=>child.kill('SIGKILL')
+  signal.addEventListener('abort',stop,{once:true})
+  let failure
+  child.on('error',error=>{
+   failure=error
+   // Failed launches have no running process to wait for.
+   if(!child.pid){signal.removeEventListener('abort',stop);fail(error)}
+  })
+  child.once('close',code=>{
+   signal.removeEventListener('abort',stop)
+   if(code===0)ok()
+   else fail(failure??new Error(msg||'Blender stopped before saving.'))
+  })
  })
 }
 function checkOutfitColors(colors,kind,fitFeet,fitBody){
@@ -211,10 +261,11 @@ export function buildPiercingJob(assets,source,list){
 export function buildParts(assets,source,parts){
  let shoes=false
  const garments=new Set()
- return parts.map(({key,position,rotation,scale,name,fitFeet,fitBody,kind,outfitColors,hiddenLayers,objectEdits})=>{
+ return parts.map(({key,position,rotation,scale,name,fitFeet,fitBody,kind,outfitColors,hiddenLayers,objectEdits,walkCycle})=>{
   demand(keyPattern.test(key)&&/\.(obj|glb)$/.test(key)&&regularFile(join(assets,key)),'A mesh is missing.')
   demand(validVector(position)&&validVector(rotation)&&Number.isFinite(scale)&&scale>0&&scale<=10000,'Check the mesh transforms.')
   demand(fitFeet===undefined||typeof fitFeet==='boolean','Check the footwear settings.')
+  demand(walkCycle===undefined||typeof walkCycle==='boolean','Check the walk setting.')
   if(fitFeet){
    demand(source==='brandon'&&!shoes,'Select one fitted pair of shoes for Brandon.')
    shoes=true
@@ -229,6 +280,7 @@ export function buildParts(assets,source,parts){
   return {file:join(assets,key),position,rotation,scale,name:String(name).slice(0,80),
    ...checkObjectEdits(objectEdits,source,kind,key.split('.').pop()),
    ...(hiddenLayers?{hiddenLayers}:{}),...(kind==='Top'&&!fitBody?{kind}:{}),
+   ...(walkCycle&&kind==='Body'&&source==='import'&&key.endsWith('.glb')?{walkCycle:true}:{}),
    ...(fitFeet?{fitFeet:true}:{}),...(fitBody?{fitBody}:{}),...checkOutfitColors(outfitColors,kind,fitFeet,fitBody)}
  })
 }
@@ -261,11 +313,13 @@ function projectJob(input,assets,library){
 
 export function buildSceneJob(input,assets,library){
  const {source,mode,instances}=input
+ demand(input.cameraViews===undefined||validCameras(input.cameraViews),'Check the saved scene cameras.')
+ const cameraViews=input.render?[]:exportCameras(input.cameraViews)
  demand(source==='import'&&mode==='scene'&&Array.isArray(instances)&&instances.length>0&&instances.length<=sceneLimit,
   'Choose between 1 and 32 visible projects for the scene.')
  let meshes=0,studio=0
  const list=instances.map(item=>{
-  const {name,position,rotation,scale,project}=item||{}
+  const {name,position,rotation,scale,project,startSeconds}=item||{}
   demand(typeof name==='string'&&name.trim()&&name.length<=128&&!/[\x00-\x1f]/.test(name),'Check the scene instance name.')
   demand(validPlacement({position,rotation,scale}),'Check the scene placement.')
   demand(project&&project.render===undefined&&project.output===undefined&&project.walkOutput===undefined&&
@@ -276,23 +330,31 @@ export function buildSceneJob(input,assets,library){
    demand(project.source==='import'&&project.parts===undefined&&validEnvironment(project.environment),'Check the environment settings.')
    job={source:'import',environment:project.environment}
   }else job=projectJob(project,assets,library)
+  if(startSeconds!==undefined){
+   demand(input.render==null&&job.source==='import'&&!job.hair&&job.parts?.length===1&&
+    project.parts[0].kind==='Body'&&job.parts[0].file.endsWith('.glb')&&!job.parts[0].walkCycle,
+    'Only video takes in a Blender scene copy support a start time.')
+   // Blender 5.2's last frame at the scene worker's 30 fps. The worker also checks the clip's end.
+   demand(validTakeStart(startSeconds)&&startSeconds*30<1048574,'Choose an earlier video start within the Blender timeline.')
+  }
   if(job.source==='brandon')job.pose=project.pose??'a'
   meshes+=job.parts?.length??1
   if(job.source==='brandon'||typeof job.hair==='string')studio++
   demand(meshes<=100,'Choose up to 100 visible imported parts in the scene.')
   demand(studio<=4,'Choose up to four visible studio characters or standalone library hairstyles.')
-  return {name,position,rotation,scale,project:job}
+  return {name,position,rotation,scale,project:job,...(startSeconds?{startSeconds}:{})}
  })
  // Scene parts are local to their instances. Retain the empty array for job cleanup.
- return {source,mode,parts:[],instances:list}
+ return {source,mode,parts:[],instances:list,...(cameraViews.length?{cameraViews}:{})}
 }
-export function createApp(base,generationOptions){
+export function createApp(base,generationOptions,{probe,run=runBlender,findBlender=blenderExecutable}={}){
  const locations=base?{exports:join(dirname(base),'exports')}:storagePaths()
  base??=locations.data
  const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
  const imports=cleanupPreview()
  const inspection=inspectionCache()
+ const renders=new Map()
  let queue=Promise.resolve()
  const server=http.createServer(async(req,res)=>{
   try{
@@ -324,7 +386,7 @@ export function createApp(base,generationOptions){
    if(bridge||role==='model')demand(!blocked&&preferences.integrations!=='off'&&
      (role==='model'||bridgeRoute(req.method,path,preferences.integrations)),'App access is restricted in Forma Settings.',403)
    if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:!!blenderExecutable(preferences.blenderPath),
-    assets:installed,scope,...(bridge?{integrations:preferences.integrations,gameProfile:preferences.gameProfile,settingsRevision:settings.active.revision}:{preferences,jobSession:settings.active.jobSession}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true})
+    assets:installed,scope,...(bridge?{integrations:preferences.integrations,gameProfile:preferences.gameProfile,settingsRevision:settings.active.revision}:{preferences,jobSession:settings.active.jobSession,workspaceSummary:true}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true,sceneTakeOffsets:true,sceneCameras:true,glbMetadata:true})
    if(path==='/api/settings'&&req.method==='GET')return send(res,await settings.describe())
    if(req.method==='POST'&&path.startsWith('/api/settings')){
     const input=JSON.parse((await body(req,16384)).toString())
@@ -346,19 +408,74 @@ export function createApp(base,generationOptions){
     demand(!bound||bound===scope,
      'Another window switched folders. Reload to open the new workspace.',409)
    }
-   if(path==='/api/portable'){
-    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
-    const state=settings.active,bytes=await body(req,packageLimit)
-    return send(res,await importPortable({state,settings,bytes,revision:url.searchParams.get('revision'),
-     checkAsset,validateEdits:checkObjectEdits}),201)
+   if(path==='/api/material-library'||path==='/api/bake-materials'){
+    demand(role==='editor'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
+    const state=settings.active
+    const unchanged=()=>demand(state===settings.active&&!settings.updating,'Reopen material settings in the current workspace.',409)
+    if(path==='/api/material-library'){
+     if(req.method==='GET'&&!url.search)return send(res,await localMaterials(state))
+     if(req.method==='GET'&&url.searchParams.get('action')==='preview'){
+      const bytes=await previewMaterial(state,url.searchParams.get('kind'))
+      unchanged()
+      res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':bytes.length,'Cache-Control':'no-store'})
+      return res.end(bytes)
+     }
+     demand(req.method==='POST'&&['save','remove'].includes(url.searchParams.get('action')),'Choose a material action.')
+     const bytes=await body(req,maxTileBytes)
+     unchanged()
+     const result=await localMaterials(state,url.searchParams.get('kind'),bytes,url.searchParams.get('action')==='remove')
+     unchanged()
+     return send(res,result)
+    }
+    demand(req.method==='POST'&&!url.search,'Use an exported GLB.')
+    const raw=await body(req,200*1024*1024)
+    unchanged()
+    checkAsset('glb',raw)
+    const {bytes}=await bakeForGame(state,raw,checkAsset)
+    unchanged()
+    res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-store'})
+    return res.end(bytes)
    }
-   if(path==='/api/cleanup'){
+   if(path==='/api/recovery/open-copy'){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    const state=settings.active
+    const input=JSON.parse((await body(req,1024)).toString())
+    return send(res,await openBackupCopy(settings,state,input?.id),201)
+   }
+   if(path==='/api/portable/asset'){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    const state=settings.active
+    const input=JSON.parse((await body(req,512)).toString())
+    return await streamPortableAsset(res,state,settings,input)
+   }
+   if(path==='/api/portable'){
+    const length=req.headers['content-length']
+    try{
+     demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
+     const state=settings.active
+     return send(res,await importPortable({state,settings,stream:req,length,revision:url.searchParams.get('revision'),
+      checkAsset,validateEdits:checkObjectEdits}),201)
+    }catch(error){
+     // A rejected request can still be uploading. Discard its remaining
+     // bounded payload so clients receive the validation error, not a reset.
+     if(length<=packageLimit&&!req.destroyed&&!req.readableEnded){
+      for await(const _ of req){/* discard */}
+     }
+     throw error
+    }
+   }
+   if(path==='/api/cleanup'||path==='/api/cleanup/preview'){
     demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
     const state=settings.active
     const unchanged=()=>demand(settings.active===state&&!settings.updating,'Settings changed. Review cleanup again.',409)
     const input=JSON.parse((await body(req,2048)).toString())
     unchanged()
-    return send(res,await cleanImport(input,state,checkAsset,unchanged,imports))
+    const preview=path==='/api/cleanup/preview'
+    const result=await cleanImport(input,state,checkAsset,unchanged,imports,preview)
+    if(!preview)return send(res,result)
+    unchanged()
+    res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':result.length,'Cache-Control':'no-store'})
+    return res.end(result)
    }
    if(path==='/api/mcp/handoff'){
     demand(bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use a connected app with write access.',403)
@@ -373,6 +490,22 @@ export function createApp(base,generationOptions){
     demand(settings.active===state,'The workspace changed. Reload Forma3D.',409)
     res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':data.length,'Cache-Control':'no-store'})
     return res.end(data)
+   }
+   if(path==='/api/cinematic-head'){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
+    const state=settings.active
+    const raw=await body(req,2048)
+    let input
+    try{input=JSON.parse(raw.toString())}catch{demand(false,'Invalid cinematic head settings.')}
+    const zip=await cinematicHead({query:url.searchParams,input,settings,state,checkAsset})
+    res.writeHead(200,{'Content-Type':'application/zip','Content-Length':zip.length,'Cache-Control':'no-store'})
+    return res.end(zip)
+   }
+   if(path==='/api/unreal-portrait'){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
+    const zip=await unrealPortrait({query:url.searchParams,settings,state:settings.active,checkAsset})
+    res.writeHead(200,{'Content-Type':'application/zip','Content-Length':zip.length,'Cache-Control':'no-store'})
+    return res.end(zip)
    }
    if(path==='/api/handoff'){
     demand(!bridge&&req.method==='POST'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
@@ -391,6 +524,43 @@ export function createApp(base,generationOptions){
     demand(scope===settings.active.scope,'The workspace changed. Reload Forma.',409)
     return send(res,await generation(action,input,settings.active))
    }
+   const frame=/^\/api\/cycles-movie\/([a-f0-9-]{36})\/(\d{1,6})\.png$/.exec(path)
+   if(frame){
+    demand(role==='editor'&&req.method==='GET'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    const job=jobs.get(frame[1]),index=Number(frame[2])
+    demand(job?.render?.movie&&job.path&&index>=job.render.first&&index<job.render.first+job.completed,'Movie frame unavailable.',404)
+    const image=join(job.path,'frame-'+String(index).padStart(6,'0')+'.png')
+    demand((await lstat(job.path)).isDirectory()&&regularFile(image),'Movie frame unavailable.',404)
+    return await stream(req,res,image)
+   }
+   if(path==='/api/cycles-movie'){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    demand(req.headers['content-type']==='application/vnd.forma3d.cycles','Choose a Cycles animation package.')
+    const blender=findBlender(preferences.blenderPath)
+    demand(blender,'Blender 5.2 was not found. Check your Blender path in Settings.',503)
+    const staged=await prepareMovie({request:req,state:settings.active,settings,checkAsset,probe})
+    const {job}=staged,controller=new AbortController()
+    jobs.set(job.id,job)
+    renders.set(job.id,controller)
+    queue=queue.then(()=>renderMovie(staged,{blender,device:preferences.device,signal:controller.signal,run}))
+     .finally(()=>{renders.delete(job.id);delete job.cancelling})
+    return send(res,job,202)
+   }
+   const cancel=/^\/api\/build\/([a-f0-9-]{36})\/cancel$/.exec(path)
+   if(cancel){
+    demand(role==='editor'&&req.method==='POST'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    const job=jobs.get(cancel[1])
+    demand(job?.render,'Render not found.',404)
+    const controller=renders.get(job.id)
+    if(controller){
+     controller.abort()
+     if(job.status==='queued'){
+      job.status='cancelled'
+      renders.delete(job.id)
+     }else job.cancelling=true
+    }
+    return send(res,job)
+   }
    if(req.method==='POST'){
     await mkdir(assets,{recursive:true})
     if(path.startsWith('/api/assets/')){
@@ -402,11 +572,11 @@ export function createApp(base,generationOptions){
     const input=JSON.parse((await body(req,path==='/api/workspace'?12*1024*1024:undefined)).toString())
     demand(scope===settings.active.scope,'The workspace changed. Reload Forma.',409)
     if(path==='/api/workspace')return send(res,await workspace.save(input))
-    if(path==='/api/build'){
+    if(path==='/api/build'||path==='/api/build/space'){
      demand(!settings.updating&&preferences===settings.active.preferences,'Settings changed. Please try the export again.',409)
      const isScene=input.mode==='scene'
      const project=isScene?buildSceneJob(input,assets,library):projectJob(input,assets,library)
-     const render=checkRender(input.render)
+     const render=checkRender(input.render,isScene)
      if(bridge&&render&&input.render.fitObject===true&&project.source==='import'&&
        (isScene||!project.hair&&input.parts.every(part=>part.kind==='Prop')))render.fitObject=true
      demand(input.brandonWalk===undefined||typeof input.brandonWalk==='boolean','Choose a valid walk setting.')
@@ -418,34 +588,76 @@ export function createApp(base,generationOptions){
        'Choose one imported GLB body without a hairstyle or render.')
       demand(installed.template,'The local character template is unavailable.',503)
      }
-     const blender=blenderExecutable(preferences.blenderPath)
+     const space=()=>buildSpace({project,render,walk:input.brandonWalk,data,exports},probe)
+     const report=await space()
+     demand(!settings.updating&&preferences===settings.active.preferences,'Settings changed. Please try the export again.',409)
+     if(path==='/api/build/space'){
+      demand(role==='editor'&&req.headers['x-forma-scope']===scope,'Use the current Forma3D editor.',403)
+      return send(res,report)
+     }
+     requireSpace(report)
+     const blender=findBlender(preferences.blenderPath)
      demand(blender,'Blender 5.2 was not found. Check your Blender path in Settings.',503)
      const id=randomUUID(),dir=join(data,'jobs',id),file=join(dir,'job.json')
      const walkOutput=input.brandonWalk===true?join(dir,'walk.glb'):undefined
      const output=join(exports,exportStem(input.name,preferences)+'-'+id.slice(0,8)+(render?'.png':'.blend'))
      const job={id,status:'queued'};jobs.set(id,job)
-     try{
-      await mkdir(dir,{recursive:true});await mkdir(exports,{recursive:true})
-      await writeFile(file,JSON.stringify({...project,output,render,walkOutput}))
-     }catch(error){jobs.delete(id);throw error}
-     if(render)job.render=render
+     const controller=new AbortController(),{signal}=controller
+     if(render){job.render=render;renders.set(id,controller)}
      queue=queue.then(async()=>{
+       if(signal.aborted)return
        job.status='running'
-       await withEnvironmentFiles(project,async built=>{
-        if(built!==project)await writeFile(file,JSON.stringify({...built,output,render}))
-        await runBlender(blender,{...library.env,FORMA_DEVICE:preferences.device,FORMA_SCENE_TEMP:tmpdir()},file,dir,render?stage=>{job.stage=stage}:null)
-       })
+       requireSpace(await space())
+       signal.throwIfAborted()
+       await mkdir(dir,{recursive:true});await mkdir(exports,{recursive:true})
+       const staging=[]
+       async function scratch(parent){
+        const folder=await mkdtemp(join(parent,'.forma-'))
+        staging.push(folder)
+        return folder
+       }
+       try{
+        const env={...library.env,FORMA_DEVICE:preferences.device}
+        if(project.instances)env.FORMA_SCENE_TEMP=await scratch(tmpdir())
+        if(render)env.FORMA_RENDER_TEMP=await scratch(exports)
+        const temp=render?await scratch(dir):dir
+        await withEnvironmentFiles(project,async built=>{
+         signal.throwIfAborted()
+         await writeFile(file,JSON.stringify({...built,output,render,walkOutput}),{flag:'wx'})
+         signal.throwIfAborted()
+         await run(blender,env,file,temp,render?stage=>{job.stage=stage}:null,signal)
+        },signal)
+       }finally{
+        await Promise.all(staging.map(folder=>rm(folder,{recursive:true,force:true,maxRetries:4}).catch(()=>{job.cleanupWarning=true})))
+       }
        demand((await stat(output)).size>0,'Output missing.')
        if(walkOutput)job.walkAsset=await saveWalkAsset(walkOutput,assets)
        if(render)job.image='/api/render/'+id+'.png'
        job.path=output;job.status='done'
-     }).catch(e=>{job.status='error';job.error=e.message})
+     }).catch(async e=>{
+       // still.py publishes atomically. A completed PNG wins a late cancellation.
+       if(signal.aborted){
+        if(await stat(output).then(f=>f.size>0,()=>false)){
+         job.image='/api/render/'+id+'.png';job.path=output;job.status='done'
+        }else job.status='cancelled'
+       }else{job.status='error';job.error=e.message}
+     }).finally(()=>{renders.delete(id);delete job.cancelling})
      return send(res,job,202)
     }
    }
    demand(['GET','HEAD'].includes(req.method),'Unknown endpoint.',404)
-   if(path==='/api/workspace')return send(res,await workspace.read())
-   if(path==='/api/recovery')return send(res,await workspace.list())
+   if(path==='/api/workspace/summary'){
+    demand(role==='editor'&&req.method==='GET'&&req.headers['x-forma-scope']===scope&&!url.search,'Use the current Forma3D editor.',403)
+    const summary=await workspace.summary()
+    demand(scope===settings.active.scope&&!settings.updating,'The workspace changed. Reload Forma.',409)
+    return send(res,summary)
+   }
+   if(path==='/api/workspace'){
+    const saved=await workspace.read()
+    demand(scope===settings.active.scope,'The workspace changed. Reload Forma.',409)
+    return send(res,saved)
+   }
+   if(path==='/api/recovery')return send(res,await workspace.list({startup:url.searchParams.has('startup')}))
    if(path.startsWith('/api/recovery/'))return send(res,await workspace.recover(path.slice('/api/recovery/'.length)))
    if(path.startsWith('/api/render/')){
     const key=path.slice('/api/render/'.length)
@@ -458,11 +670,17 @@ export function createApp(base,generationOptions){
     demand(keyPattern.test(key))
     const file=join(assets,key)
     demand(regularFile(file),'Asset not found.',404)
+    if(url.searchParams.get('part')==='json'){
+     demand(req.method==='GET'&&key.endsWith('.glb')&&!req.headers.range,'Choose a GLB file.')
+     demand(['editor','media'].includes(role)&&url.searchParams.get('scope')===scope,'Use the current Forma3D workspace.',403)
+     return await streamGlbMetadata(res,file)
+    }
     return await stream(req,res,file)
    }
    if(path.startsWith('/api/build/')){
     const job=jobs.get(path.slice(11))
     demand(job,'Job not found. Check the exports folder.',404)
+    demand(!bridge||!job.render?.movie,'Use the Forma editor to check Cycles renders.',403)
     demand(!bridge||!job.walkAsset,'Use the Forma editor to retrieve the rigged body.',403)
     return send(res,job)
    }

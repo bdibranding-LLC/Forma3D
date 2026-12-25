@@ -2,14 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtemp, mkdir, copyFile, readdir, rm, writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
-import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {spawnSync} from 'node:child_process'
 
 // Copy code only. A local catalog must never make these tests pass by accident.
 async function checkout(t){
- const dir=await mkdtemp(join(tmpdir(),'forma-source-'))
+ // Resolve the installed npm dependencies from the parent of this
+ // isolated copy, independent of the user's system temp directory.
+ const dir=await mkdtemp(join(import.meta.dirname,'..','.forma-source-'))
  t.after(()=>rm(dir,{recursive:true,force:true}))
  await writeFile(join(dir,'package.json'),'{"type":"module"}')
  for(const folder of ['server','tools','src']){

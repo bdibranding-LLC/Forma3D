@@ -113,6 +113,15 @@ export function addVersion(db,entry){
 export function deleteVersion(db,id){
   return {...db,versions:{...db.versions,[db.current]:versionsFor(db).filter(v=>v.id!==id)}}
 }
+// Undo a removal without applying the checkpoint to the current model or
+// replacing any edits made since the version was saved.
+export function undoVersionDeletion(db,entry,index){
+  const list=versionsFor(db)
+  if(entry.project.id!==db.current||index<0||list.some(v=>v.id===entry.id))return db
+  const versions=[...list]
+  versions.splice(index,0,entry)
+  return {...db,versions:{...db.versions,[db.current]:versions}}
+}
 export function restoreVersion(db,entry,before){
   const p=activeProject(db)
   if(!p||entry.project.id!==p.id||entry.project.source!==p.source||!supported(entry.project))return db

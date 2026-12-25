@@ -25,7 +25,7 @@ export function skeletonSegments(root){
    const length=lengths[part||name.slice(4)]
    if(length)add(bone,side||'center',length)
   }else{
-   // The local 22-joint rig has a true hierarchy, with identity bind axes.
+   // The local body rig has a true hierarchy, with identity bind axes.
    // Connect its actual pivots, omitting the non-deforming ground root.
    if(name==='Root')return
    for(const child of bone.children){

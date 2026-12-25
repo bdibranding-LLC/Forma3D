@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
-import {spawnSync} from 'node:child_process'
+import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmdirSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {execFile,spawnSync} from 'node:child_process'
+import {promisify} from 'node:util'
+import {listenForReopen,reopenFolder} from '../server/reopen.mjs'
 import {createServer} from 'node:net'
 import {once} from 'node:events'
 import {dirname,join,resolve} from 'node:path'
@@ -164,6 +166,40 @@ test('port parsing accepts Studio and other TCP ports and rejects malformed valu
  for(const value of ['','0','-1','2e3','0x1f90','1234.5','08405','65536',' 8405','8405 ','8405/','1234&exit','127.0.0.1:8000']){
   assert.throws(()=>formaPort(value),/Invalid FORMA_PORT/)
  }
+})
+
+test('a second Windows launch requests a tab from the owner and leaves unrelated listeners alone',async t=>{
+ const root=fixture(t)
+ mkdirSync(join(root,'server'))
+ mkdirSync(join(root,'tools'))
+ for(const file of ['server/runtime.mjs','server/reopen.mjs','tools/launch.mjs']){
+  copyFileSync(resolve(file),join(root,file))
+ }
+ copyFileSync(resolve('tools/launch.mjs'),join(root,'launch.mjs'))
+ writeFileSync(join(root,'server/app.mjs'),"export {createServer as createApp} from 'node:http'")
+ const app=createServer().listen(0,'127.0.0.1')
+ await once(app,'listening')
+ const port=app.address().port
+ const folder=reopenFolder(port,join(root,'server'))
+ t.after(async()=>{
+  await new Promise(resolve=>app.close(resolve))
+  if(existsSync(folder))rmdirSync(folder)
+ })
+ const run=(file,...args)=>promisify(execFile)(process.execPath,[join(root,file),...args],{
+  env:{...process.env,FORMA_PORT:String(port)},timeout:8000
+ })
+ await assert.rejects(run('tools/launch.mjs'),/is in use/)
+ let opens=0
+ listenForReopen(app,()=>opens++,folder)
+ await assert.rejects(run('tools/launch.mjs','--verify'),/EADDRINUSE/)
+ assert.equal(opens,0)
+ for(const file of ['tools/launch.mjs','launch.mjs']){
+  const {stdout}=await run(file)
+  assert.match(stdout,/Opening a new tab/)
+  assert.doesNotMatch(stdout,/http:|#open=/)
+ }
+ assert.equal(opens,2)
+ assert.equal(app.address().port,port)
 })
 
 test('the source and installed launchers verify the configured loopback address',async t=>{

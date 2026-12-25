@@ -1,7 +1,26 @@
-export function viewportRatio(quality,deviceRatio){
+export function viewportRatio(quality,deviceRatio,moving=false){
  if(quality==='low')return 1
  if(quality==='high')return 2.25
+ if(moving&&quality==='auto')return Math.min(1.25,Math.max(1,deviceRatio||1))
  return Math.min(2,Math.max(1.65,deviceRatio||1))
+}
+
+// Keep the CSS size and camera framing unchanged. Only adjust the backing
+// buffer immediately before a render, since changing its resolution clears it.
+export function viewportResolution(renderer,quality,redraw){
+ let settling=null
+ function interact(){
+  if(quality!=='auto')return
+  clearTimeout(settling)
+  settling=setTimeout(()=>{settling=null;redraw()},160)
+ }
+ function apply(playing=false,full=viewportRatio(quality,globalThis.devicePixelRatio)){
+  const moving=quality==='auto'&&(playing||settling!==null)
+  const ratio=moving?Math.min(full,viewportRatio(quality,globalThis.devicePixelRatio,true)):full
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+ }
+ function settle(){clearTimeout(settling);settling=null}
+ return {interact,apply,settle,dispose:settle}
 }
 
 // Based on RAF time, not the number of display refreshes. Carry ordinary

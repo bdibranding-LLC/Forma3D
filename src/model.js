@@ -3,6 +3,7 @@ import {beardStyle} from './beardStyles.js'
 import {hiddenTop} from './wardrobe.js'
 import {activeWristwear} from './wristwear.js'
 import {activeRings} from './rings.js'
+import {scanLoop,scanName} from './scanPerformance.js'
 export const steps=[
   {title:'Concept art',time:211,hint:'Start with consistent body views and a separate head sheet.',tasks:['Front, side and back in one A-pose','Hair-free front and profile of the head']},
   {title:'Head sculpt',time:291,hint:'Compare high-poly heads from the same reference. Keep one visible for assembly.',tasks:['Compare the jaw, ears and silhouette','Choose the source for Mesh to MetaHuman']},
@@ -30,8 +31,8 @@ export function motionSources(p,assets){
   if(assets.moves)options.push(['rig','Rig preview'])
   if(assets.reel)options.push(['reel','Studio reel · v47'])
  }else{
-  const walks=p.files.filter(f=>f.enabled&&f.type==='glb'&&f.kind==='Body'&&f.generatedBy==='local'&&f.walkCycle===true)
-  for(const file of walks)options.push([file.key,walks.length===1?'Forma Walk':file.name])
+  const walks=p.files.filter(f=>f.enabled&&f.type==='glb'&&f.kind==='Body'&&f.walkCycle===true&&(f.generatedBy==='local'||f.armMotion||scanLoop(f)))
+  for(const file of walks)options.push([file.key,scanLoop(file)?scanName(file):file.armMotion?file.name:walks.length===1?'Forma Walk':file.name])
  }
  return options.concat(p.files.filter(isVideo).map(f=>[f.key,f.name]))
 }

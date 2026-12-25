@@ -1,0 +1,27 @@
+dialog:has(.performanceDialog){width:min(55rem,calc(100% - 1.5rem))}
+.performanceBody{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;min-width:0}
+.performanceBody fieldset,.dialogueCues,.performanceReview{display:grid;gap:.68rem;min-width:0}
+.performanceBody fieldset{padding:0 .5rem 0 0;margin:0;border:none;align-content:start;max-height:min(61dvh,41rem);overflow:auto}
+.performanceView{background:radial-gradient(ellipse at 45% 24%,#4d6676,#1a2531);position:relative;min-height:min(53dvh,30rem);overflow:hidden;border-radius:.7rem}
+.performanceView canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}
+.performanceView button{position:absolute;bottom:.55rem;left:.55rem;padding:.5rem .7rem;color:white;background:#171722da}
+.performanceBody video{display:block;width:100%;max-height:29dvh;border-radius:.6rem;background:#131417;transform:scaleX(-1)}
+.performanceBody video[hidden],.performanceBody audio{display:none}
+.performanceBody [data-seen=true]:has(input:checked){border-color:#41c49e;background:#41c49e33}
+.performanceBody input[type=range]{display:block;width:100%;margin:.35rem 0;accent-color:var(--accent)}
+.performanceBody .row{gap:.5rem}
+.performanceBody input,.performanceBody select,.performanceBody label{min-width:0;max-width:100%}
+.performanceReview output{font-size:.84rem}
+.dialogueTrim{display:grid;grid-template-columns:1fr 1fr;gap:.63rem}
+.speechStrip{height:2rem;width:100%;fill:var(--accent);background:var(--bg);border-radius:.38rem}
+.speechStrip line{stroke:var(--ink);stroke-width:2}
+.dialogueCues{border:1px solid var(--border);padding:.6rem;border-radius:.5rem}
+.dialogueCues summary{cursor:pointer}
+.dialogueCues .row{flex-wrap:wrap}
+.dialogueCues .row select{flex:1 1 6rem}
+.dialogueCues label{display:block;margin-top:.65rem}
+@media(max-width:700px){
+ .performanceBody{grid-template-columns:1fr;gap:.6rem}
+ .performanceView{min-height:27dvh}
+ .performanceBody fieldset{max-height:42dvh;padding-bottom:.3rem}
+}

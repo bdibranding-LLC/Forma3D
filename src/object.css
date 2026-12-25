@@ -50,3 +50,7 @@
 @media(max-width:965px){.objectActions{padding-bottom:.65rem}}
 @media(max-width:760px){.objectGenerate{order:-1;border:0;border-bottom:1px solid var(--border)}}
 @media(max-width:460px){.projectModes button{font-size:.93rem;gap:.32rem;min-height:3rem}}
+.objectRail .scanSource{font-size:.88rem;margin:.65rem 0 0}
+.objectRail .scanSource summary{cursor:pointer}
+.objectRail .scanSource button{margin:.55rem 0 .32rem}
+.objectRail .scanSource small{display:block;color:var(--muted);line-height:1.45}

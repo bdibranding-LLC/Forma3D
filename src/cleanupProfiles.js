@@ -44,7 +44,7 @@ export function cleanupOptions(preferences,kind){
  return {profile,kind,...p[kind],yaw,weld,loose,normals,islands,materials,texture}
 }
 
-export const appliedSteps=['height','ground','yaw','weld','normals','loose','islands','triangles','materials','texture','lods','collision']
+export const appliedSteps=['height','ground','yaw','weld','normals','loose','islands','triangles','materials','texture','lods','collision','eyes']
 export const skippedSteps=['height','triangles','protected','lods']
 function validStats(stats){
  return stats&&Number.isSafeInteger(stats.triangles)&&stats.triangles>=0&&
@@ -58,6 +58,7 @@ export function cleanupRecord(value){
  if(!value||typeof value.profile!=='string'||!Object.hasOwn(profileNames,value.profile)||!(modelKinds.includes(value.kind)||value.kind==='part')||
   !turns.includes(value.yaw)||!validStats(value.before)||!validStats(value.after)||
   !steps(value.applied,appliedSteps)||!steps(value.skipped,skippedSteps))return null
+ if(value.applied.includes('eyes')&&value.kind!=='head')return null
  const stats=({triangles,size,texture})=>({triangles,size:[...size],texture})
  return {profile:value.profile,kind:value.kind,yaw:value.yaw,before:stats(value.before),after:stats(value.after),
   applied:[...value.applied],skipped:[...value.skipped]}

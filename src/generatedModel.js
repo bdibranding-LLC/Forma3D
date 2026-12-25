@@ -5,7 +5,8 @@ const sources={meshy:'Meshy',tripo:'Tripo',local:'Forma'}
 const modelName=({provider,stage})=>sources[provider]+' '+(stage===OBJECT_STAGE?'object':stage===3?'body':'head')
 export function attachGenerated(project,{provider,stage,asset,bodySettings,original,cleanup}){
  const kind=stage===OBJECT_STAGE?'Prop':stage===3?'Body':sources[provider]
- const name=modelName({provider,stage})+(provider==='local'&&bodySettings?.detail==='game'?' game':'')
+ const variant=provider==='local'&&bodySettings?.detail
+ const name=modelName({provider,stage})+(['game','portrait'].includes(variant)?' '+variant:'')
  const part={key:asset.key,size:asset.size,name:name+(original?' clean ':' ')+asset.key.slice(0,8)+'.glb',
   kind,generatedBy:provider,type:'glb',stage,enabled:true,
   ...(original?{originalKey:original.key,cleanup}:{}),
@@ -22,7 +23,7 @@ export function attachGenerated(project,{provider,stage,asset,bodySettings,origi
  return {files,active:part.key,stage}
 }
 
-function uniqueName(projects,base){
+export function uniqueName(projects,base){
  const names=new Set(projects.map(p=>p.name.toLowerCase()))
  let name=base,i=2
  while(names.has(name.toLowerCase()))name=base+' '+i++

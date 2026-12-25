@@ -1,6 +1,8 @@
 import {character,included} from './model.js'
 import {snapshotHead,supported} from './headLock.js'
 import {validEnvironment} from './environmentModel.js'
+import {validTakeTiming} from './takeTiming.js'
+import {choreographyFiles,removeActorLink,validChoreography} from './choreography.js'
 
 export const sceneLimit=32
 export const visibleInstances=p=>p.instances.filter(item=>item.enabled)
@@ -8,6 +10,21 @@ export const sceneProject=name=>({...character(name),mode:'scene',stage:6,instan
 const placeable=p=>p&&p.mode!=='scene'&&['import','brandon'].includes(p.source)&&supported(p)&&
   (p.mode==='environment'?validEnvironment(p.environment):p.source==='brandon'||included(p).length>0)
 export const libraryProjects=projects=>projects.filter(placeable)
+
+// Only object projects support placing a single part. Match the same
+// visible mesh set that sceneSnapshot accepts, including one-part objects.
+export function sceneAssetMatches(library,query,filter='all'){
+ const term=query.trim().toLowerCase()
+ const matches=[]
+ for(const source of library){
+  if(filter!=='all'&&(source.mode||'character')!==filter)continue
+  const files=source.mode==='object'?included(source):[]
+  const parts=term?files.filter(file=>file.name?.toLowerCase().includes(term)):[]
+  if(parts.length||source.name.toLowerCase().includes(term))
+   matches.push({source,parts:parts.length?parts:files,matched:parts.length>0})
+ }
+ return matches
+}
 
 // Assets stay in the workspace's immutable store. Keep only what this placement
 // needs to render. A scene version should survive source edits and detachment.
@@ -91,6 +108,37 @@ export function snapValue(value,step){
  const steps=Math.round(Number((value/step).toFixed(9)))
  return Number((Math.max(-limit,Math.min(limit,steps))*step).toFixed(7))
 }
+
+// Only the primary selection is saved with the scene. Shift toggles a
+// visible member and keeps the first selected pivot under the move handle.
+export function selectSceneItems(scene,ids,id,shift){
+ if(!shift)return id?[id]:[]
+ const visible=new Set(visibleInstances(scene).map(item=>item.id))
+ if(!visible.has(id))return ids
+ const group=ids.filter(key=>visible.has(key))
+ return group.includes(id)?group.filter(key=>key!==id):[...group,id]
+}
+
+// Use one world-space translation for every member, with snapping applied
+// once at the handle. Reject the complete move if any member would overflow.
+export function translateSceneItems(scene,ids,target,step=0){
+ if(!Array.isArray(target)||target.length!==3||!target.every(n=>Number.isFinite(n)&&Math.abs(n)<=10000))return null
+ const selected=new Set(ids)
+ const items=scene.instances.filter(i=>selected.has(i.id)&&i.enabled)
+ const anchor=items.find(item=>item.id===ids[0])
+ if(!anchor||items.length!==ids.length)return null
+ const delta=target.map((n,i)=>n===anchor.position[i]?0:snapValue(n,step)-anchor.position[i])
+ if(!delta.some(Boolean))return {instances:scene.instances}
+ const moved=new Map()
+ for(const item of items){
+  const position=item.position.map((n,i)=>delta[i]?Number((n+delta[i]).toFixed(7)):n)
+  const next={...item,position}
+  if(!validPlacement(next))return null
+  moved.set(item.id,next)
+ }
+ return {instances:scene.instances.map(i=>moved.get(i.id)??i)}
+}
+
 export const originDistance=(a,b)=>Math.hypot(...a.position.map((n,i)=>n-b.position[i]))
 
 // Return a single patch so an entire pattern can be undone together. The
@@ -117,6 +165,8 @@ export function duplicatePattern(scene,id,{kind,count,spacing,axis='x'}){
 export function updateInstance(scene,id,patch){
  const item=findInstance(scene,id)
  const next={...item,...patch}
+ if(patch.motion&&!validTakeTiming(patch.motion))throw Error('Check the take timing.')
+ if(!validChoreography(next))throw Error('Check the timeline, path or interaction settings.')
  if(!validPlacement(next))throw Error('Check the item position, rotation and scale.')
  return {instances:scene.instances.map(i=>i.id===id?next:i)}
 }
@@ -127,12 +177,16 @@ export function refreshInstance(scene,id,source){
  return updateInstance(scene,id,{project:sceneSnapshot(source,item.fileKey)})
 }
 export function removeInstance(scene,id){
- const instances=scene.instances.filter(i=>i.id!==id)
- return {instances,active:scene.active===id?instances.at(-1)?.id??null:scene.active}
+ const instances=scene.instances.filter(i=>i.id!==id).map(i=>removeActorLink(i,id))
+ const change={instances,active:scene.active===id?instances.at(-1)?.id??null:scene.active}
+ if(scene.director?.shots.some(s=>s.trackId===id))change.director={...scene.director,
+  shots:scene.director.shots.map(s=>s.trackId===id?{...s,trackId:null}:s)}
+ return change
 }
 export function sceneFiles(p){
  const assets=new Map()
  for(const item of p.instances){
+  for(const file of choreographyFiles(item))assets.set(file.key,file)
   for(const project of [item.project,item.motion?.original]){
    for(const file of project?.files??[])assets.set(file.key,file)
   }

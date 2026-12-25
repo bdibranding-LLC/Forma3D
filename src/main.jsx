@@ -1,9 +1,11 @@
-import React,{useEffect,useRef,useState,useMemo} from 'react'
+import React,{useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowUpRight,Box,CheckCircle2,ChevronDown,Circle, CircleDot,CloudCheck,Download,Folder,FolderOpen,Image as Picture, Menu,Mountain,PlaySquare,Plus,Shirt,UserRound,Bone,PersonStanding,ScanFace,X,AlertCircle,Check} from 'lucide-react'
+import {ArrowUpRight,Box,CheckCircle2,ChevronDown,Circle, CircleDot,Download,Folder,FolderOpen,Image as Picture, Menu,Mountain,PlaySquare,Plus,Shirt,UserRound,Bone,PersonStanding,ScanFace,X,Check} from 'lucide-react'
 import {character,steps,chapter,reviewed,isPhoto,isVideo,initialView,missingAsset} from './model'
 import {attachImport} from './importCleanup.js'
 import ImportCleanup,{useImportCleanup} from './ImportCleanup.jsx'
+import {importBatch,runImportBatch} from './importBatch.js'
+import ImportResults from './ImportResults.jsx'
 import mark from './mark.svg?no-inline'
 import {useWorkspace,upload} from './storage'
 import {openEditor} from './editorSession.js'
@@ -31,7 +33,9 @@ import {Settings as SettingsIcon} from 'lucide-react'
 import {Preferences,usePreferences} from './preferences.jsx'
 import AppSettings from './AppSettings.jsx'
 import ProjectPicker from './ProjectPicker.jsx'
+import StartupRecovery from './StartupRecovery.jsx'
 import {attachGenerated,newAssembly,walkingProject} from './generatedModel.js'
+import {armProject} from './armProjects.js'
 import {objectFileKind,objectProject,OBJECT_STAGE} from './objectModel.js'
 import ObjectWorkspace from './ObjectWorkspace.jsx'
 import EnvironmentWorkspace from './EnvironmentWorkspace.jsx'
@@ -41,10 +45,11 @@ import {addInstance,libraryProjects,sceneLimit} from './sceneModel.js'
 import {translator,useAppearance} from './locale.js'
 import './appearance.css'
 import './settings.css'
+import SaveStatus from './SaveStatus.jsx'
 
 const icons=[Picture,ScanFace,UserRound,Shirt,Bone,PersonStanding,Mountain,Box]
-const settingsTabs={settings:'blender',apiKeys:'keys',gameSettings:'game',generalSettings:'general'}
-function Header({db,save,choose,open,retry,stepBack,compare,loading,missing,browse}){
+const settingsTabs={settings:'blender',apiKeys:'keys',gameSettings:'game',generalSettings:'general',storageSettings:'storage'}
+function Header({db,save,saveIssue,choose,open,retry,stepBack,compare,loading,missing,browse}){
  const {language}=usePreferences(),t=translator(language)
  const current=activeProject(db),scene=current.mode==='scene'
  const [show,setShow]=useState(false)
@@ -72,7 +77,7 @@ function Header({db,save,choose,open,retry,stepBack,compare,loading,missing,brow
    {!scene&&current.mode!=='environment'&&<button className="editLink" aria-label={t('Compare')} title={t('Compare references')} onClick={()=>compare()}><Columns2/><span>{t('Compare')}</span></button>}
   </div>}
   <div className="spacer"/>
-  {save==='Retry save'?<button className="warning" onClick={retry}><AlertCircle/>{t(save)}</button>:<div className="save"><CloudCheck size={21}/>{t(save)}</div>}
+  <SaveStatus save={save} issue={saveIssue} retry={retry}/>
   <button className="icon appSettingsButton" aria-label={t('Settings')} title={t('App settings')} onClick={()=>open('settings')}><SettingsIcon/></button>
   <i className="separator second"/>
   <button className="outline create" aria-label={t('New project')} onClick={()=>open('create')}><Plus/><span>{t('New project')}</span></button>
@@ -98,8 +103,9 @@ function Rail({p,go,open,drawer}){
 }
 
 function App(){
- const {db,setDb,assets,save,error,conflict,resolveConflict,retry,preferences,configure,flush,savedRevision,choosing,showProjects,importPortable}=useWorkspace()
+ const {db,setDb,summary,openSelection,assets,save,saveIssue,error,conflict,copies,resolveConflict,retry,preferences,configure,flush,savedRevision,choosing,showProjects,importPortable}=useWorkspace()
  const renderRequest=useRef(null)
+ const modelRef=useRef(null)
  useAppearance(preferences)
  const t=translator(preferences.language)
  const missing=db&&missingAsset(activeProject(db),assets)
@@ -108,6 +114,9 @@ function App(){
  const [modal,open]=useState(null),[mode,modeTo]=useState(null),[message,notify]=useState(''),[loading,busy]=useState(false)
  const [jobs,setJobs]=useState({}),[moves,setMoves]=useState([])
  const {review,inspect}=useImportCleanup(preferences)
+ const [importResults,showResults]=useState(null)
+ const currentDb=useRef(db)
+ useLayoutEffect(()=>{currentDb.current=db},[db])
  useEffect(()=>{
   function reconnect(){
    if(!location.hash.startsWith('#open='))return
@@ -121,13 +130,14 @@ function App(){
  const [wardrobe,setWardrobe]=useState(false)
  useEffect(()=>setHideBeard(false),[db?.current,db?.projects.find(c=>c.id===db.current)?.stage])
  const [catalog,setCatalog]=useState(null)
+ const loaded=!!db
  useEffect(()=>{
-  if(!assets?.hair)return
+  if(!loaded||!assets?.hair)return
   fetch('/hair/forma-tags.json').then(r=>{
    if(!r.ok)throw Error('Catalog missing')
    return r.json()
   }).then(setCatalog).catch(()=>setCatalog({error:true}))
- },[assets])
+ },[assets,loaded])
  const library=useMemo(()=>catalog?.styles?browseLibrary(catalog.styles,db?.hairTags):[],[catalog,db?.hairTags])
  function tagHair(root,change){
   setDb(prev=>{
@@ -138,8 +148,8 @@ function App(){
   })
  }
  useEffect(()=>{
-  if(assets?.template&&assets.moves)fetch('/moves.json').then(r=>r.json()).then(setMoves).catch(()=>notify(t('Could not load the motion catalog.')))
- },[assets])
+  if(loaded&&assets?.template&&assets.moves)fetch('/moves.json').then(r=>r.json()).then(setMoves).catch(()=>notify(t('Could not load the motion catalog.')))
+ },[assets,loaded])
  useEffect(()=>{if(!message)return;const id=setTimeout(()=>notify(''),5200);return()=>clearTimeout(id)},[message])
  useEffect(()=>{const close=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]'))open(null)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[])
  function stepBack(redo){
@@ -161,11 +171,33 @@ function App(){
    window.addEventListener('keydown',shortcut)
    return()=>window.removeEventListener('keydown',shortcut)
  })
- const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} projects={db?.projects||[]} save={save} flush={flush} loading={loading}
-   close={()=>open(null)} recovery={db&&!missing?()=>open('recovery'):null}
-   changed={next=>{if(!db||next.reload){location.reload();return}
+ async function fromPicker(id,action){
+  if(loading)return
+  busy(true);open(null);notify('')
+  try{
+   const result=await openSelection(id)
+   if(!result)return
+   if(result.summary)return notify(preferences.language==='es'?
+    'Los proyectos cambiaron. Revisa la lista actualizada y vuelve a elegir.':
+    'Projects changed. Review the updated list and choose again.')
+   if(action)open(action)
+   else{modeTo(initialView(activeProject(result.db)));window.scrollTo(0,0)}
+  }finally{busy(false)}
+ }
+ const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} projects={db?.projects||summary?.projects||[]} save={save} flush={flush} loading={loading}
+   close={()=>open(null)} recovery={db?()=>open('recovery'):summary?()=>fromPicker(null,'recovery'):null}
+   changed={next=>{if((!db&&!summary)||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(next.preferences.language==='es'?'Configuración guardada':'Settings saved')}}/>
- if(!db)return <div className="boot">{error?<><p>{t('Could not open your local projects.')} {error}</p><button className="primary" onClick={()=>location.reload()}>{t('Retry')}</button><button className="outline" onClick={()=>open('settings')}>{t('Settings')}</button>{settings}</>:t('Opening Forma3D…')}</div>
+ if(summary)return <Preferences.Provider value={preferences}><div className="shell">
+  <ProjectPicker db={summary} choose={id=>fromPicker(id)} busy={loading} notice={message}
+   open={action=>settingsTabs[action]?open(action):fromPicker(null,action)}/>
+  {settings}
+ </div></Preferences.Provider>
+ if(!db)return <Preferences.Provider value={preferences}><div className="boot">{error?<><p>{t('Could not open your local projects.')} {error}</p>
+  <button className="primary" onClick={()=>location.reload()}>{t('Retry')}</button>
+  <button className="outline" onClick={()=>open('startupRecovery')}>{preferences.language==='es'?'Abrir una copia de seguridad':'Open a backup'}</button>
+  <button className="outline" onClick={()=>open('settings')}>{t('Settings')}</button>
+  {modal==='startupRecovery'&&<StartupRecovery close={()=>open(null)}/>}{settings}</>:t('Opening Forma3D…')}</div></Preferences.Provider>
  const p=db.projects.find(c=>c.id===db.current)
  function update(change){
   const time=Date.now()
@@ -194,20 +226,32 @@ function App(){
   setWardrobe(false)
   update({active:f.key,stage:f.stage});modeTo(isPhoto(f)?'Portrait':isVideo(f)?'Motion':'3D model');open(null);window.scrollTo(0,0)
  }
- async function add(files,kind){
+ function add(files,kind){
   if(!files.length||loading)return
+  return importFiles(importBatch(p,files,kind))
+ }
+ async function importFiles(batch,replacement){
+  if(loading)return
+  showResults(null)
   busy(true)
   try{
-   for(const file of files){
-    const type=p.mode==='object'?objectFileKind(file.name):kind
+   const result=await runImportBatch(batch,async file=>{
+    const type=batch.mode==='object'?objectFileKind(file.name):batch.kind
     if(!type)throw Error(t('Choose a GLB, OBJ, PNG, JPEG or WebP file.'))
-    const item=await upload(file,type,p.stage)
+    const item=await upload(file,type,batch.stage)
     const copy=await inspect(item)
-    update(old=>attachImport(old,item,copy))
-    if(db.current===p.id)modeTo(isPhoto(item)?'Portrait':isVideo(item)?'Motion':'3D model')
-   }
-   notify(files.length===1?t('File added to {name}.',{name:p.name}):t('{count} files added to {name}.',{count:files.length,name:p.name}))
-  }catch(e){notify(e.message)}finally{busy(false)}
+    const current=currentDb.current,project=activeProject(current,batch.id)
+    if(!project)throw Error(preferences.language==='es'?'El proyecto original ya no está disponible.':'The original project is no longer available.')
+    const time=Date.now()
+    setDb(old=>editProject(old,batch.id,target=>{
+     const patch=attachImport(target,item,copy)
+     return target.stage===batch.stage?patch:{files:patch.files}
+    },time))
+    if(current.current===batch.id&&project.stage===batch.stage)modeTo(isPhoto(item)?'Portrait':isVideo(item)?'Motion':'3D model')
+   },replacement)
+   if(result.rows.length===1&&result.rows[0].added)notify(t('File added to {name}.',{name:batch.name}))
+   else showResults(result)
+  }finally{busy(false)}
  }
  async function reviewImport(item){
   if(loading)return
@@ -233,6 +277,10 @@ function App(){
  }
  function addWalk(file,asset){
   const project=walkingProject(db.projects,p,file,asset)
+  switchProject(project.id,project)
+ }
+ function addPerformance(file,asset,value){
+  const project=armProject(db.projects,p,file,asset,value)
   switchProject(project.id,project)
  }
  function placeInScene(target){
@@ -264,16 +312,17 @@ function App(){
    open(null)
   }catch(e){notify(e.message)}finally{busy(false)}
  }
- const common={p,assets,renderRequest,update,add,reviewImport,addGenerated,addWalk,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
+ const common={p,assets,renderRequest,modelRef,update,add,reviewImport,addGenerated,addWalk,addPerformance,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><div className="shell">
   {choosing?<ProjectPicker db={db} choose={switchProject} open={open}/>:
    !missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
-  <Header db={db} save={save} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
+  <Header db={db} save={save} saveIssue={saveIssue} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
   {missing?<section className="empty">
    <h2>{t('This character needs the local {asset}.',{asset:t(missing)})}</h2>
-   <p>{t('Restore the files and rebuild Forma3D, or switch to another character.')}</p>
-   <button className="primary" onClick={()=>open('create')}><Plus/>{t('Create a blank character')}</button>
+   <p>{preferences.language==='es'?'Busca una versión compatible o restaura los archivos que faltan.':'Check for a compatible version or restore the missing files.'}</p>
+   <button className="primary" onClick={()=>open('history')}><History/>{t('Version history')}</button>
+   <button className="outline" onClick={()=>open('create')}><Plus/>{t('Create a blank character')}</button>
   </section>:p.mode==='scene'?<SceneWorkspace key={p.id} {...common} projects={db.projects} choose={switchProject} drawer={modal==='workflow'} importAsset={importAsset}/>:
    p.mode==='environment'?<EnvironmentWorkspace key={p.id} {...common} drawer={modal==='workflow'}/>:
    p.mode==='object'?<ObjectWorkspace key={p.id} {...common} drawer={modal==='workflow'}/>:wardrobe&&p.stage===3&&modal!=='workflow'?<Wardrobe key={p.id} {...common} projects={db.projects}
@@ -286,11 +335,12 @@ function App(){
   </>}
   {settings}
   {modal==='portable'&&<Modal title={preferences.language==='es'?'Abrir .forma3d':'Open .forma3d'} open={()=>{if(!loading)open(null)}}>
-   <OpenPortable busy={loading} setBusy={busy} importPortable={importPortable} opened={project=>{
+   <OpenPortable busy={loading} save={save} setBusy={busy} importPortable={importPortable} opened={project=>{
     setWardrobe(false);showRestored(project);notify((preferences.language==='es'?'Copia abierta · ':'Opened copy · ')+project.name)
    }}/>
   </Modal>}
   {review&&<ImportCleanup key={review.id} review={review}/>}
+  {importResults&&<ImportResults batch={importResults} project={activeProject(db,importResults.id)} retry={importFiles} close={()=>showResults(null)}/>}
   {(modal==='history'||modal==='recovery')&&<HistoryDialog {...common} initialTab={modal==='recovery'?'recovery':'versions'} db={db} setDb={setDb} save={save} switchProject={switchProject}
    restored={entry=>{showRestored(entry.project);notify(t('Restored “{name}”. Your previous version is in History.',{name:entry.name}))}}/>}
   {modal==='create'&&<CreateDialog {...common} projects={db.projects} create={c=>switchProject(c.id,c)}/>}
@@ -302,7 +352,14 @@ function App(){
   }}/>}
   {modal==='export'&&<ExportDialog {...common} savedRevision={savedRevision} flush={flush} job={jobs[p.id]} onJob={j=>setJobs(old=>({...old,[p.id]:j}))}/>}
   {message&&<div className="toast" role="status">{message}<button aria-label={t('Dismiss message')} onClick={()=>notify('')}><X size={16}/></button></div>}
-  {conflict&&<Conflict resolve={async action=>{const chosen=await resolveConflict(action);if(!chosen)return;showRestored(chosen);notify(action==='copy'?t('Local edits opened in a new project.'):t('Loaded the latest workspace.'))}}/>}
+  {conflict&&<Conflict copies={copies} resolve={async action=>{
+   const chosen=await resolveConflict(action)
+   if(!chosen)return
+   showRestored(chosen)
+   const kept=copies.length===1?t('Local edits opened in a new project.'):
+    preferences.language==='es'?'Se crearon '+copies.length+' copias locales.':'Created '+copies.length+' local copies.'
+   notify(action==='copy'?kept:t('Loaded the latest workspace.'))
+  }}/>}
  </div></Preferences.Provider>
 }
 const view=createRoot(document.getElementById('root'))

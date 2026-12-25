@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {mkdtemp,rm,writeFile,readFile,link,mkdir,symlink,realpath} from 'node:fs/promises'
+import {mkdtemp,rm,writeFile,readFile,link,mkdir,symlink,realpath,copyFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {modelDigests,checkModels} from '../tools/tracking_models.mjs'
 import {folderModels} from '../src/trackingWorker.js'
+import {availableModels,trackerFiles,trackerSupport,verifiedModel} from '../src/trackingChannels.js'
 import {inspectTrackingFolder} from '../server/tracking.mjs'
 import {createApp} from '../server/app.mjs'
 
-test('capture requires one complete, verified model set',async t=>{
+test('a missing or invalid model only disables its own tracker',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'forma-trackers-'))
  t.after(()=>rm(dir,{recursive:true,force:true}))
  const files=Object.keys(modelDigests)
@@ -23,8 +24,20 @@ test('capture requires one complete, verified model set',async t=>{
  assert.equal(verified.content.toString(),files[1])
  await writeFile(join(dir,files[1]),'unverified')
  assert.equal(verified.content.toString(),files[1])
- assert.equal(checkModels(dir,expected,files[0]).content,undefined)
- assert.deepEqual(checkModels(dir,expected),{enabled:false,missing:[],invalid:[files[1]]})
+ assert.equal(checkModels(dir,expected,files[0]).content.toString(),files[0])
+ assert.equal(checkModels(dir,expected,files[1]).content,undefined)
+ assert.deepEqual(checkModels(dir,expected),{enabled:true,missing:[],invalid:[files[1]]})
+})
+
+test('capture combines rig support with verified models and all face dependencies',async()=>{
+ const rig={body:true,face:true,fingers:true,lipSync:true,tongue:true,useAudio:true}
+ const pose=availableModels({enabled:true,missing:[trackerFiles.hand],invalid:[trackerFiles.face]},folderModels)
+ assert.deepEqual(pose,{pose:folderModels.pose})
+ assert.deepEqual(trackerSupport(rig,pose),{body:true,face:false,fingers:false,lipSync:false,tongue:false,useAudio:false})
+ assert.deepEqual(trackerSupport(rig,{face:folderModels.face}),{...rig,body:false,fingers:false})
+ assert.deepEqual(trackerSupport({...rig,fingers:false},folderModels),{...rig,fingers:false})
+ assert.deepEqual(availableModels(null,folderModels),{})
+ await assert.rejects(verifiedModel('pose',new Uint8Array([1,2,3]).buffer),/Unverified/)
 })
 
 test('folder URLs and optional asset imports match the three published digests',async()=>{
@@ -77,7 +90,7 @@ test('tracking rejects hard-linked files, linked folders and linked ancestors',a
  for(const path of [alias,join(alias,'inner')])assert.throws(()=>inspectTrackingFolder(path),{status:400})
 })
 
-test('folder checks reject network locations, incomplete sets and unknown media',async t=>{
+test('folder checks reject network locations, sets with no verified models and unknown media',async t=>{
  const {dir,get,post,editor,bridge,media,revision}=await fixture(t)
  const names=Object.keys(modelDigests)
  const folder=join(dir,'models')
@@ -109,9 +122,34 @@ test('missing tracking drive leaves the editor and other preferences usable',asy
  assert.equal((await post('/api/settings',{revision,preferences:{...preferences,theme:'light'}})).status,200)
 })
 
+test('[library] a partial folder can be saved, used and rechecked without a restart',async t=>{
+ if(!checkModels(resolve('src')).enabled||checkModels(resolve('src')).missing.length)return t.skip('Local model folder unavailable.')
+ const {dir,post,get,media,revision}=await fixture(t)
+ const folder=join(dir,'models')
+ await mkdir(folder)
+ const restore=key=>copyFile(resolve('src',trackerFiles[key]),join(folder,trackerFiles[key]))
+ await restore('pose')
+ await writeFile(join(folder,trackerFiles.face),'wrong')
+ assert.equal((await post('/api/settings',{revision,preferences:{trackingPath:folder}})).status,200)
+ const models=async()=>availableModels(await (await post('/api/settings/tracking',{path:folder})).json(),folderModels)
+ assert.deepEqual(await models(),{pose:folderModels.pose})
+ const response=await get(folderModels.pose,media)
+ assert.equal(response.status,200)
+ assert.ok((await verifiedModel('pose',await response.arrayBuffer())).length)
+ assert.equal((await get(folderModels.face,media)).status,409)
+ assert.equal((await get(folderModels.hand,media)).status,409)
+ await restore('hand')
+ assert.equal((await models()).hand,folderModels.hand)
+ assert.equal((await get(folderModels.hand,media)).status,200)
+ await writeFile(join(folder,trackerFiles.pose),'bad data')
+ assert.equal((await get(folderModels.pose,media)).status,409)
+ assert.equal((await get(folderModels.hand,media)).status,200)
+})
+
 test('[library] only the approved models are served to an authenticated local worker',async t=>{
  const folder=resolve('src')
- if(!checkModels(folder).enabled)return t.skip('Local model folder unavailable.')
+ const report=checkModels(folder)
+ if(report.missing.length||report.invalid.length)return t.skip('Local model folder unavailable.')
  const {get,post,media,revision}=await fixture(t)
  const result=await post('/api/settings',{revision,preferences:{trackingPath:folder}})
  assert.equal(result.status,200)

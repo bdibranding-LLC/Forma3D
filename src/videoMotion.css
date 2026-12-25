@@ -8,13 +8,25 @@ dialog:has(.videoMotion) .modalInner{gap:.7rem}
 .motionFile strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:.91rem}
 .motionFile button{flex:none}
 .motionFilm{position:relative;display:grid;place-items:center;height:clamp(135px,28dvh,320px);background:#101014;border-radius:.66rem;overflow:hidden;color:white}
-.motionFilm video,.motionFilm svg[aria-hidden=true]:not(.spin){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.motionFilm video,.motionFilm canvas,.motionFilm svg[aria-hidden=true]:not(.spin){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.motionFilm canvas{background:#101014}
+.motionFilm canvas[hidden]{display:none}
 .motionFilm line,.motionFilm circle{stroke:#83f5d0;stroke-width:7;fill:#f6fffa;filter:drop-shadow(0 0 3px #102022)}
 .motionFilm circle{stroke:#173132;stroke-width:3}
 .motionFilm polyline{fill:none;stroke-width:1.35;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 .motionFilm g{filter:drop-shadow(0 0 2px #131323)}
 .motionFilm span{position:absolute;bottom:.5rem;right:.5rem;background:#0b0b10c9;padding:.2rem .45rem;border-radius:5px;font-size:.8rem}
 .motionPreview,.motionActions{flex-wrap:wrap}
+.motionGaps{display:grid;gap:.38rem;padding:.72rem;background:var(--bg);border:1px solid var(--border);border-radius:.55rem;font-size:.84rem}
+.motionGaps .row,.gapLegend{display:flex;flex-wrap:wrap;gap:.35rem .8rem}
+.motionGaps select{width:100%;min-width:0;font-size:.84rem}
+.gapStrip{height:.8rem;position:relative;background:var(--border);border-radius:.2rem;overflow:hidden}
+.gapStrip span,.gapStrip i{position:absolute;top:0;bottom:0;min-width:2px}
+.gapStrip span{cursor:pointer}
+.gapStrip i{background:currentColor;pointer-events:none;transform:translateX(-1px)}
+.gapLegend span::before{content:"";display:inline-block;width:.65rem;height:.65rem;border-radius:.14rem;margin-right:.32rem}
+.gapStrip span,.gapLegend span:first-child::before{background:#d6a136}
+.gapStrip .long,.gapLegend span:last-child::before{background:#db585f}
 .motionPreview button{min-height:1.8rem}
 .motionPreview .icon{margin-right:auto}
 .motionChannels label:has(:disabled){opacity:.55;cursor:default}

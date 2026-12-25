@@ -14,6 +14,14 @@ export function bindMaterialIndices(parser) {
   }
 }
 
+// A scene copy owns its editable material but still addresses the source
+// GLB's slots. Keep that association out of exported material metadata.
+export function cloneObjectMaterial(material) {
+  const copy = material.clone()
+  if (sourceIndices.has(material)) sourceIndices.set(copy, sourceIndices.get(material))
+  return copy
+}
+
 export function objectResized(before, after) {
   const a = before.objectEdits?.size ?? unit, b = after.objectEdits?.size ?? unit
   return (before.scale ?? 1) !== (after.scale ?? 1) || a.some((n, i) => n !== b[i])

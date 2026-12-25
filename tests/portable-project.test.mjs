@@ -11,11 +11,13 @@ import {objectProject} from '../src/objectModel.js'
 import {character} from '../src/model.js'
 import {addInstance,sceneProject} from '../src/sceneModel.js'
 import {environmentProject} from '../src/environmentModel.js'
+import {AnimationClip,BoxGeometry,Mesh,MeshStandardMaterial,NumberKeyframeTrack} from 'three'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {bodyModel} from '../src/bodyModel.js'
 import {bodyDefaults} from '../src/bodyOptions.js'
 import {rigBody} from '../src/bodyRig.js'
 import {walkClip} from '../src/bodyWalk.js'
+import {makeTakeClip} from '../src/choreography.js'
 
 if(!globalThis.FileReader){
  globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}}
@@ -73,8 +75,14 @@ test('portable scene opens twice as editable independent copies, validates bytes
  actor.files=[{...file(),kind:'Body',walkCycle:true}]
  place(actor)
  const take=scene.instances.at(-1)
+ scene.cameraViews=[{id:'wide',name:'Wide',width:1280,height:720,fov:35,position:[0,0,3],target:[0,0,0],quaternion:[0,0,0,1]}]
+ scene.director={fps:24,shots:[{cameraId:'wide',trackId:take.id,move:'cut',seconds:3,focus:2,aperture:12}]}
  take.motion={original:structuredClone(take.project),duration:2,fps:12,samples:24,channels:{body:21}}
  take.project.files=[{...file(),kind:'Body',videoMotion:true}]
+ take.performance={clips:[makeTakeClip(take.motion.original.files[0],1.1,2)],
+  path:[{time:3,position:[0,0,3],yaw:90}],poses:[{time:1,joint:'Head',rotation:[20,0,0]}],ground:true}
+ scene.instances[0].attachment={mode:'hand',actorId:take.id,side:'Right',start:0,end:2,
+  offset:[.05,0,0],rotation:[0,0,0],pivot:[0,0,0],angle:0,blend:.2}
  const send=(b,rev=revision,s=scope)=>api('portable?revision='+rev,b,{'x-forma-scope':s})
  const fake=await send(await pack(scene))
  assert.equal(fake.status,400)
@@ -95,12 +103,19 @@ test('portable scene opens twice as editable independent copies, validates bytes
  assert.notEqual(root.id,scene.id)
  assert.equal(root.name,'Plaza (2)')
  assert.equal(root.active,root.instances.at(-1).id)
+ assert.equal(root.director.shots[0].trackId,root.instances.at(-1).id)
+ assert.notEqual(root.director.shots[0].trackId,take.id)
+ assert.equal(root.director.shots[0].aperture,12)
  assert.equal(copy.id,root.instances[1].sourceId)
  assert.equal(copy.id,root.instances[0].sourceId)
  assert.notEqual(source.id,copy.id)
  assert.equal(hall.environment.kind,'room')
  assert.deepEqual(copy.files[0].objectEdits,source.files[1].objectEdits)
  assert.equal(root.instances[3].motion.original.files[0].key,body.files[0].key)
+ assert.equal(root.instances[3].performance.clips[0].file.key,body.files[0].key)
+ assert.deepEqual(root.instances[3].performance.poses,take.performance.poses)
+ assert.equal(root.instances[0].attachment.actorId,root.instances[3].id)
+ assert.notEqual(root.instances[0].attachment.actorId,take.id)
  assert.notEqual(body.files[0].key,root.instances[3].project.files[0].key)
  assert.equal(root.instances[0].project.files[0].key,copy.files[0].key)
  assert.notEqual(copy.files[0].key,source.files[1].key)
@@ -118,6 +133,36 @@ test('portable scene opens twice as editable independent copies, validates bytes
  const withPhoto=imported.projects[0]
  assert.equal(withPhoto.photoAlignment[withPhoto.files[1].key].orbit.yaw,20)
  assert.equal(withPhoto.photoAlignment[key],undefined)
+})
+test('portable scenes reopen unrigged facial clips but require a skeleton for walks',async t=>{
+ const data=await mkdtemp(join(tmpdir(),'forma-face-import-'))
+ t.after(()=>rm(data,{recursive:true,force:true}))
+ const revision=randomUUID(),state={data,workspace:{read:async()=>({revision,projects:[]}),save:async()=>{}}}
+ const actor=character('Face'),scene=sceneProject('Close-up')
+ actor.files=[{...file(),kind:'Body'}]
+ Object.assign(scene,addInstance(scene,actor))
+ const [item]=scene.instances
+ item.motion={original:structuredClone(item.project),duration:1,fps:12,samples:12,channels:{face:12}}
+ item.project.files=[{...file(),kind:'Body',videoMotion:true}]
+ const geometry=new BoxGeometry()
+ geometry.morphAttributes.position=[geometry.attributes.position.clone().setY(0,0)]
+ const face=new Mesh(geometry,new MeshStandardMaterial())
+ face.name='Face'
+ face.morphTargetDictionary={jawOpen:0}
+ const clip=new AnimationClip('Jaw',1,[new NumberKeyframeTrack('Face.morphTargetInfluences',[0,.5,1],[0,1,0])])
+ const glb=await new GLTFExporter().parseAsync(face,{binary:true,animations:[clip]})
+ async function reopen(){
+  const blob=await portableBlob(portableContent(scene),f=>f.videoMotion||f.walkCycle?glb:model)
+  return importPortable({bytes:Buffer.from(await blob.arrayBuffer()),state,settings:{active:state},revision,checkAsset})
+ }
+ const saved=await reopen()
+ const take=saved.projects[0].instances[0]
+ assert.equal(take.motion.channels.face,12)
+ assert.deepEqual(await readFile(join(data,'assets',take.project.files[0].key)),Buffer.from(glb))
+ delete item.motion
+ delete item.project.files[0].videoMotion
+ item.project.files[0].walkCycle=true
+ await assert.rejects(reopen(),/Missing skeleton or clip/)
 })
 test('portable file writes roll back when a concurrent save wins',async t=>{
  const data=await mkdtemp(join(tmpdir(),'forma-rollback-'))

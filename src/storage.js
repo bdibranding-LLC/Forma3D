@@ -7,7 +7,7 @@ import {effectiveNecklace} from './wardrobe.js'
 import {activePiercings,earring,validPiercings} from './piercings.js'
 import {activeWristwear,validWristwear} from './wristwear.js'
 import {activeRings,validRings} from './rings.js'
-import {createSaveQueue,copyConflict} from './saveQueue.js'
+import {createSaveQueue,copyConflict,conflictProjects} from './saveQueue.js'
 import {preferenceDefaults} from './preferenceDefaults.js'
 
 import {activeScope,assetURL,bindWorkspace} from './workspaceSession.js'
@@ -80,13 +80,26 @@ export async function loadWorkspace(request=api){
  return {...value,projects}
 }
 
-export async function openWorkspace(){
- const health=await api('health')
+async function readPicker(request){
+ const summary=await request('workspace/summary')
+ if(summary!==null&&(!summary?.revision||!Array.isArray(summary.projects)||
+   !summary.projects.some(p=>p.id===summary.current)))throw Error('Could not read the project list.')
+ return summary
+}
+
+export async function openWorkspace(onPreferences,request=api){
+ const health=await request('health')
  const {assets,preferences:stored}=health
  bindWorkspace(health)
  const preferences={...preferenceDefaults,...stored}
- const saved=await loadWorkspace()
+ onPreferences?.(preferences)
  if(!assets)throw Error('Restart Forma3D to check which local assets are installed.')
+ const deferred=preferences.startup==='choose'&&health.workspaceSummary===true
+ if(deferred){
+  const summary=await readPicker(request)
+  if(summary)return {assets,preferences,summary,db:null,saved:null,chooseProject:true}
+ }
+ const saved=deferred?null:await loadWorkspace(request)
  if(saved){
   const {startup}=preferences
   const pinned=!['choose','last'].includes(startup)&&saved.projects.some(p=>p.id===startup)
@@ -97,8 +110,32 @@ export async function openWorkspace(){
  return {assets,preferences,saved:null,db:{version:1,current:first.id,projects:[first]},chooseProject:false}
 }
 
+// Other windows may edit, rename or remove a project while the chooser is
+// open. Never install a partial snapshot or write a choice from a stale list.
+export async function loadPickedWorkspace(summary,id,request=api){
+ const saved=await loadWorkspace(request)
+ if(!saved)throw Error('The saved workspace is unavailable. Reload Forma3D.')
+ if(saved.revision!==summary.revision||id!=null&&!saved.projects.some(p=>p.id===id)){
+  const latest=await readPicker(request)
+  if(!latest)throw Error('The saved workspace is unavailable. Reload Forma3D.')
+  return {summary:latest}
+ }
+ return {saved,db:id==null||id===saved.current?saved:{...saved,current:id}}
+}
+
+export async function importAfterSave(queue,file,request=api,language='en'){
+ const project=queue.latest?.current
+ await queue.flush()
+ const revision=queue.savedRevision,local=queue.latest
+ if(!revision||local.current!==project)throw Error(language==='es'?'Termina de guardar el espacio de trabajo antes de importar.':'Finish saving the current workspace before importing.')
+ const saved=await request('portable?revision='+encodeURIComponent(revision),'POST',file)
+ return {saved,local,revision}
+}
+
 export function useWorkspace(){
  const writer=useRef(null)
+ const opening=useRef(null)
+ const [summary,setSummary]=useState(null)
  const [preferences,setPreferences]=useState(preferenceDefaults)
  const delay=useRef(preferenceDefaults.saveDelay)
  const configure=useCallback(next=>{
@@ -109,22 +146,44 @@ export function useWorkspace(){
  const [assets,setAssets]=useState(null)
  const [choosing,showProjects]=useState(false)
  const [db,setDb]=useState(null),[save,setSave]=useState('Loading'),[error,setError]=useState('')
+ const [saveIssue,setSaveIssue]=useState(null)
  const install=useCallback((saved,local=saved)=>{
   writer.current?.dispose()
-  writer.current=createSaveQueue(saved,input=>api('workspace','POST',input),setSave,delay.current)
+  const queue=createSaveQueue(saved,input=>api('workspace','POST',input),(status,issue)=>{
+   setSave(status)
+   setSaveIssue(status==='Save conflict'?{base:queue.lastSaved}:issue??null)
+  },delay.current)
+  writer.current=queue
   setDb(local)
  },[])
  useEffect(()=>{
   let live=true
-  openWorkspace().then(({assets,saved,db,preferences,chooseProject})=>{
+  openWorkspace(preferences=>{if(live)configure(preferences)}).then(({assets,saved,db,chooseProject,summary})=>{
    if(!live)return
-   configure(preferences)
    showProjects(chooseProject)
    setAssets(assets)
-   install(saved,db)
+   if(summary){setSummary(summary);setSave('Saved locally')}
+   else install(saved,db)
   }).catch(err=>{if(live)setError(err.message)})
-  return ()=>{live=false;writer.current?.dispose();writer.current=null}
+  return ()=>{live=false;opening.current=null;writer.current?.dispose();writer.current=null}
  },[install,configure])
+ const openSelection=useCallback(async id=>{
+  if(!summary||opening.current)return
+  opening.current=summary
+  try{
+   const result=await loadPickedWorkspace(summary,id)
+   if(opening.current!==summary)return
+   if(result.summary)setSummary(result.summary)
+   else{
+    install(result.saved,result.db)
+    setSummary(null)
+    if(id!=null)showProjects(false)
+   }
+   return result
+  }catch(err){
+   if(opening.current===summary){setSummary(null);showProjects(false);setError(err.message)}
+  }finally{opening.current=null}
+ },[summary,install])
  useLayoutEffect(()=>{if(db)writer.current.edit(db)},[db])
  const saving=!!db&&save!=='Saved locally'
  useLayoutEffect(()=>{
@@ -138,16 +197,13 @@ export function useWorkspace(){
  const flush=useCallback(()=>writer.current?.flush(),[])
  const importPortable=useCallback(async file=>{
   const previous=writer.current
-  await previous.flush()
-  const revision=previous.savedRevision,local=previous.latest
-  if(!revision)throw Error('Finish saving the current workspace before importing.')
-  const saved=await api('portable?revision='+encodeURIComponent(revision),'POST',file)
+  const {saved,local,revision}=await importAfterSave(previous,file,api,preferences.language)
   if(writer.current!==previous||previous.savedRevision!==revision||previous.latest!==local)
-   throw Error('The project was imported, but this tab changed. Reload to see the copy.')
+   throw Error(preferences.language==='es'?'Se importó el proyecto, pero esta pestaña cambió. Recarga para ver la copia.':'The project was imported, but this tab changed. Reload to see the copy.')
   const {projects,current}=saved
   install({...local,revision:saved.revision,projects:[...local.projects,...projects],current})
   return projects.find(p=>p.id===current)
- },[install])
+ },[install,preferences.language])
  useEffect(()=>{
   function saveNow(event){
    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
@@ -173,12 +229,14 @@ export function useWorkspace(){
   const latest=await loadWorkspace()
   if(!latest)throw Error('The saved workspace is unavailable. Your edits are still here.')
   if(writer.current!==previous||previous.latest!==local)throw Error('This tab changed. Please review your edits again.')
-  const next=choice==='copy'?copyConflict(local,latest):latest
+  const next=choice==='copy'?copyConflict(local,latest,previous.lastSaved):latest
   install(latest,next)
   return next.projects.find(p=>p.id===next.current)
  },[install])
- return {db,setDb,assets,preferences,configure,choosing,showProjects,flush,save,error,saving,conflict:save==='Save conflict',resolveConflict,retry,importPortable,
-  savedRevision:()=>writer.current?.savedRevision}
+ const conflict=save==='Save conflict'
+ return {db,setDb,summary,openSelection,assets,preferences,configure,choosing,showProjects,flush,save,saveIssue,error,saving,conflict,resolveConflict,retry,importPortable,
+  copies:conflict?conflictProjects(db,saveIssue.base):[],
+  savedRevision:project=>writer.current?.revisionFor(project)}
 }
 
 export function download(blob,name){

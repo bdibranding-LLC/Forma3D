@@ -208,7 +208,7 @@ def orbit_bounds(root, meshes, axis):
             yield center + extent
 
 
-def apply_edits(scene, root, meshes, part, linear_color, *, animate, slots=None):
+def apply_edits(scene, root, meshes, part, linear_color, *, animate, slots=None, scene_time=None):
     edits = part['objectEdits']
     if any(key in edits for key in ('color', 'roughness', 'metalness', 'materials')):
         _finish(meshes, edits, part['file'].lower().endswith('.obj'), linear_color, slots or {})
@@ -219,6 +219,10 @@ def apply_edits(scene, root, meshes, part, linear_color, *, animate, slots=None)
     root.location += part.get('scale', 1.) * pivot
     if animate and 'spin' in edits:
         root = _spin(scene, root, edits['spin'])
+    elif scene_time is not None and 'spin' in edits:
+        root = _child(scene, root, 'Spin')
+        index, sign = AXES[edits['spin']]
+        root.rotation_euler[index] = sign * math.tau * ((scene_time % 6.) / 6.)
     if 'pivot' in edits or 'size' in edits:
         root = _child(scene, root, 'Local shape')
         root.location = -pivot

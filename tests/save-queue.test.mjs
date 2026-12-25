@@ -26,11 +26,12 @@ test('rapid edits coalesce and the next save always uses the last accepted revis
  assert.equal(writes[0].revision,'r0')
  queue.edit({n:2})
  queue.edit({n:3})
- await queue.flush()
+ const joined=queue.flush()
+ assert.equal(joined,posted)
  assert.equal(writes.length,1)
  assert.equal(statuses.at(-1),'Saving…')
  first.resolve({ok:true,revision:writes[0].writeId})
- await posted
+ await joined
  assert.deepEqual(writes.map(w=>w.n),[1,3])
  assert.equal(writes[1].revision,writes[0].writeId)
  assert.notEqual(writes[0].writeId,writes[1].writeId)
@@ -79,7 +80,7 @@ test('a pending save followed by undo saves the reverted state once the first wr
  queue.edit({...original,n:1})
  const posted=queue.flush()
  queue.edit(original)
- await queue.flush()
+ assert.equal(queue.flush(),posted)
  assert.equal(statuses.at(-1),'Saving…')
  first.resolve({ok:true,revision:writes[0].writeId})
  await posted
@@ -114,6 +115,31 @@ test('a rejected oversized save can be corrected before retrying',async t=>{
  assert.deepEqual(writes.map(w=>w.n),[1,2])
  assert.equal(writes[1].revision,'r0')
  assert.equal(statuses.at(-1),'Saved locally')
+})
+
+test('background edits keep their delay until a transfer joins the current save',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const first=Promise.withResolvers(),second=Promise.withResolvers(),writes=[]
+ const q=createSaveQueue(null,input=>{
+  writes.push(input)
+  return writes.length===1?first.promise:writes.length===2?second.promise:{ok:true,revision:input.writeId}
+ },()=>{},1000)
+ t.after(()=>q.dispose())
+ q.edit({n:1})
+ t.mock.timers.tick(1000)
+ q.edit({n:2})
+ first.resolve({ok:true,revision:writes[0].writeId})
+ await Promise.resolve()
+ t.mock.timers.tick(999)
+ assert.equal(writes.length,1)
+ t.mock.timers.tick(1)
+ assert.equal(writes.length,2)
+ q.edit({n:3})
+ const joined=q.flush()
+ second.resolve({ok:true,revision:writes[1].writeId})
+ await joined
+ assert.deepEqual(writes.map(w=>w.n),[1,2,3])
+ assert.equal(q.savedRevision,writes[2].writeId)
 })
 
 test('save a copy preserves the newer projects and makes an independent local history',()=>{

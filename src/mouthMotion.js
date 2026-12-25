@@ -1,6 +1,7 @@
 // All distances are millimetres in the unscaled head frame.
 const {abs,max,min,sign,exp}=Math
 export const jawShift=3
+export const jawAdvance=4.35
 function smooth(a,b,v){
  const t=max(0,min(1,(v-a)/(b-a)))
  return t*t*(3-2*t)
@@ -15,8 +16,10 @@ export function lipLine(mode,a){
  return 1592+1.9*(a/24)**2+.8*exp(-((a/4)**2))
 }
 
-export function mouth(put,part,x,y,z,mode,lower){
- const a=abs(x),side=x>0?'Left':'Right',dir=sign(x),dy=y-lipLine(mode,a)
+export const lipOffset=(x,tilt)=>.5*tilt*sign(x)*smooth(9,24,abs(x))
+
+export function mouth(put,part,x,y,z,mode,lower,portrait=false,offset=0){
+ const a=abs(x),side=x>0?'Left':'Right',dir=sign(x),dy=y-lipLine(mode,a)-offset
  const front=smooth(28,76,z),height=abs(dy)
  const beard=part.startsWith('Beard')||part.startsWith('mustache')
  const lip=front*smooth(36,18,a)*smooth(19,6,height)
@@ -26,10 +29,12 @@ export function mouth(put,part,x,y,z,mode,lower){
  // corner. The vermilion rolls back slightly as it stretches over the teeth.
  const fold=smooth(9,1,abs(a-(26-.51*dy)))*smooth(-6,4,dy)*smooth(26,15,dy)*front
  const lift=mode?10.1:8.35
- put('mouthSmile'+side,dir*(4.6*corner+1.4*cheek),lift*corner+4.1*cheek,2.65*cheek-3*corner-1.45*fold)
- put('mouthFrown'+side,dir*.85*corner,-5.45*corner-.7*cheek,.85*corner)
+ if(!portrait){
+  put('mouthSmile'+side,dir*(4.6*corner+1.4*cheek),lift*corner+4.1*cheek,2.65*cheek-3*corner-1.45*fold)
+  put('mouthFrown'+side,dir*.85*corner,-5.45*corner-.7*cheek,.85*corner)
+  put('cheekSquint'+side,-dir*.55*cheek,3.6*cheek,2.5*cheek)
+ }
  put('mouthStretch'+side,dir*5.5*corner,-.85*corner,-2.7*corner)
- put('cheekSquint'+side,-dir*.55*cheek,3.6*cheek,2.5*cheek)
  put('mouthPucker',-.29*x*lip,.09*dy*lip,6.6*lip)
  put('mouthFunnel',-.18*x*lip,.32*dy*lip,4.2*lip)
 
@@ -55,20 +60,25 @@ export function mouth(put,part,x,y,z,mode,lower){
  const opening=aperture*bottom+(1-aperture)*smooth(9,-19,dy)
  const hinge=chin*opening
  const depth=z-(mode?26:9)
- const drop=-.245*depth-.03*(y-1611)
+ // The lower lip rides on the incisors as the jaw drops. Blend this
+ // support out through the mental fold, leaving the chin on the hinge.
+ const support=portrait?3.8*smooth(19,6,a)*smooth(15,3,height):0
+ const drop=-.245*depth-.03*(y-1611)+support
  const retreat=.245*(y-1611)-.03*depth+1.65
  put('jawOpen',-x*.024*hinge,drop*hinge,retreat*hinge)
  // The lower teeth and chin move together. Blend across the contact line
  // so the two lip sheets still meet during closed-mouth side movements.
- const lateral=jawShift*chin*smooth(8,-8,dy)
+ const slide=chin*smooth(8,-8,dy)
+ const lateral=jawShift*slide
  put('jawLeft',lateral,0,0)
  put('jawRight',-lateral,0,0)
+ if(portrait)put('jawForward',0,0,jawAdvance*slide)
 
  // Upper and lower lips can articulate separately from the mandible.
  // Crossfade the two sides at the philtrum so speech has no centre split.
  const band=aperture*lip,weight=smooth(-11,11,x)
  if(band){
-  const high=band*(1-bottom)*(4.5+1.6*smooth(0,9,a))
+  const high=band*(1-bottom)*(portrait?6.8+.55*smooth(0,8,a):4.5+1.6*smooth(0,9,a))
   const low=band*bottom*(4+1.1*smooth(0,9,a))
   // Rolls turn the coloured lip inward, presses compress it toward the
   // seam and slightly out. Both keep the lip contact line at dy = 0.
@@ -93,6 +103,12 @@ export function mouth(put,part,x,y,z,mode,lower){
  if(part==='Skin'){
   const rim=2.15+(dy>0?1.05:1.9)*aperture
   recess=29*smooth(rim,1.5,height)*smooth(23,16,a)
+  if(portrait){
+   // The skin sheet continues behind the oral cavity. Tuck it around
+   // the curved arch all the way to the lip corners, even in profile.
+   const width=smooth(24,16.75,a)
+   recess=26*width*smooth(.85+2.3*width,.34,height)
+  }
  }
  if(mode&&part.endsWith('Head'))recess=26*smooth(2.45,1.05,height)*smooth(24,17,a)
  if(mode&&part.endsWith('Mouth'))recess=28*smooth(14,6,height)

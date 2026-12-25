@@ -57,10 +57,10 @@ test('switching to a game body retains a recoverable detailed copy and normalize
  const game=bodyModel(settings)
  const {root}=rigBody(game,settings)
  const mesh=root.getObjectByName('Body')
- assert.equal(mesh.skeleton.bones.length,22)
+ assert.equal(mesh.skeleton.bones.length,52)
  assert.equal(mesh.geometry.index.count/3,bodyTriangles(game))
  const {skinIndex,skinWeight}=mesh.geometry.attributes
- assert.ok(skinIndex.array.every(index=>index<22))
+ assert.ok(skinIndex.array.every(index=>index<52))
  for(let i=0;i<skinWeight.count;i++){
   const sum=skinWeight.getX(i)+skinWeight.getY(i)+skinWeight.getZ(i)+skinWeight.getW(i)
   assert.ok(Math.abs(sum-1)<1e-5)

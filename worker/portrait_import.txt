@@ -1,0 +1,101 @@
+Forma3D  |  Unreal Engine 5.7  |  Portrait character
+
+Automatic setup
+
+Extract all files together. In a test project enable Python Editor Script
+Plugin, Editor Scripting Utilities and Interchange. Restart Unreal Editor.
+Open a saved level. Choose Tools > Execute Python Script and select
+ImportForma.py from this folder. Run scripts only from a trusted export.
+The script imports the skeletal mesh and face textures, builds materials
+and places the body in the current level. Check the Output Log and save
+the level when satisfied. Rerun to refresh the generated actor. Keep its
+Forma3D tags. Older assets remain in the Content Browser.
+
+The following instructions also cover manual import and finishing steps.
+
+Extract the ZIP to a local folder. Import the files into a new Content
+folder for this character. Use one folder per character to keep names unique.
+
+1. Import SK_Portrait.fbx as a new skeletal mesh with its own skeleton.
+   Use Match Up Axis, Convert Scene and Convert Scene Unit. Leave Force
+   Front X Axis off and import scale at 1. Enable Import Morph Targets.
+   Import normals and vertex colors (Replace). The FBX contains the
+   52-bone neutral A-pose in bind space. Each hand has 15 finger joints,
+   with separate controls for the thumb and each finger.
+   The character faces +Y. To face +X, rotate the assembled actor as a unit.
+2. Import the three T_Face PNGs. Create a material for the FaceSkin slot.
+   Connect T_Face_BaseColor to Base Color with sRGB on. The user's skin
+   tone is baked in. For T_Face_Normal use Normalmap compression, turn
+   sRGB off and enable Flip Green Channel. Connect it to Normal.
+   Set T_Face_ORM to Masks with sRGB off. Connect green to Roughness.
+   Red is neutral occlusion (1) and blue is metallic (0).
+3. For other slots multiply each linear base color in Portrait.json by
+   Vertex Color RGB and connect it to Base Color. Set roughness from the
+   same file. Use two-sided shading on Brows and Scalp. The skin maps
+   cover the face and cranium, including eyelids on new characters.
+   Lips, ears, body and older unmapped eyelids use vertex color.
+   Enable Used with Morph Targets on the skeletal mesh materials.
+
+Cornea and tear film
+   For kits with eyeOptics in Portrait.json, use these material overrides.
+   Older kits can keep step 3. Keep the materials opaque and Default Lit.
+   Copy only the function body from each included HLSL file into a Custom
+   node. Input names are case sensitive. UVs use TextureCoordinate 0.
+
+   Assign a cornea material to BOTH Iris and Pupil. Use Cornea.hlsl in a
+   Float3 Custom node connected to Base Color. Supply EyeUV from UVs,
+   EyeView from CameraVectorWS, EyePos from Absolute World Position,
+   IrisTint from the RGB of eyeOptics.irisTint in linear space and
+   OpticalStrength from a scalar parameter set to 1. Set Specular to 0.3
+   and Roughness to 0.118. Compare with OpticalStrength at 0 to see the
+   difference from the flat lookup. The shader traces a ray through two
+   curved interfaces to the iris. No scene-color texture is needed.
+
+   For Sclera keep the base color from step 3. Use TearFilm.hlsl in a
+   Float1 Custom node connected to Roughness. Supply EyeUV from UVs
+   and DryRoughness from the Sclera roughness in Portrait.json.
+   Set Specular to 0.30. The narrow highlight follows the moving lids.
+
+Skin scattering
+
+Create a Subsurface Profile asset named SSP_Portrait. Under Burley
+Normalized, enter Surface Albedo from subsurfaceProfile.surfaceAlbedo
+in Portrait.json as linear RGB. Set Mean Free Path Color to linear
+RGB (1, 0.42, 0.21), Mean Free Path Distance to 0.16 cm and World
+Unit Scale to 1. Leave the remaining settings at their defaults.
+
+On FaceSkin, Skin and Lips only, keep Blend Mode Opaque, select the
+Subsurface Profile shading model and assign SSP_Portrait. Connect
+Vertex Color A directly to Opacity to control scattering strength.
+Keep the RGB and texture connections above. The mask varies across
+the cheeks, nose, ears and eyelids on new bodies. Older Portraits
+use a uniform weight within each skin material.
+
+If a slot uses a shared parent material, give skin its own parent
+before changing the shading model. Keep eyes, hair and clothes on
+their original materials.
+
+Facial controls
+
+In the Skeletal Mesh Editor, open the Morph Target Previewer. Try
+eyeBlinkLeft and mouthSmileLeft individually. For an open mouth, set
+jawOpen to 0.5 and lipAperture to 1 to reveal the teeth and tongue.
+Return lipAperture to 0 as the lips meet. Set all controls to 0 for the
+neutral pose. Portrait.json lists the available names under morphTargets.
+
+Groom setup
+
+4. Enable Groom, Alembic Groom Importer and Support Compute Skin Cache
+   in Project Settings. Restart the editor if needed. Import G_Portrait.abc
+   as a Groom with zero rotation and unit scale. The curves are already
+   in centimeters in the same orientation as the FBX.
+5. Right-click the groom and choose Create Binding. Use Skeletal Mesh
+   binding and select SK_Portrait as Target Skeletal Mesh. Leave Source
+   Skeletal Mesh empty. Save the binding.
+6. Add a Groom component to the character's skeletal mesh component.
+   Assign the groom and binding and leave its relative transform at identity.
+   Assign a Hair shading model material using the Scalp tint in Portrait.json.
+   Inspect the hairline during animation before enabling simulation or LODs.
+
+Use the regular Game asset GLB for an existing walk or performance clip.
+This package contains a neutral skeleton and groom, without a motion clip.

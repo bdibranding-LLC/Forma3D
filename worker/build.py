@@ -48,6 +48,12 @@ def local_mesh(path):
         clips = document.get('animations', [])
         if len(clips) == 1 and document.get('skins'):
             name = clips[0].get('name')
+            if (name in {f'{actor} • {move}' for actor in ('Juniper', 'Slate')
+                         for move in ('At ease', 'Walk in place', 'Portrait')}
+                    and document.get('asset', {}).get('extras', {}).get('scanMotion')):
+                return 'Scan performance'
+            if name == 'Forma Performance' and document.get('asset', {}).get('extras', {}).get('armMotion'):
+                return name
             if name in ('Forma Walk', 'walk_forward_in_place', 'Video motion'):
                 return name
 
@@ -67,14 +73,38 @@ def transform(part):
     return axis @ matrix @ Matrix.Scale(scale, 4) @ axis.inverted()
 
 
+def _hold_walk(scene, created, seconds):
+    """Freeze only the new walk in this disposable still scene, including its parent motion."""
+    action = next((obj.animation_data.action for obj in created if obj.type == 'ARMATURE'
+                   and obj.animation_data and obj.animation_data.action), None)
+    if not action or action.frame_range[1] <= action.frame_range[0]:
+        raise ValueError('The walk has no playable frames. Rig the original body again.')
+    start, end = action.frame_range
+    sample = start + (seconds * scene.render.fps / scene.render.fps_base) % (end - start)
+    scene.frame_set(math.floor(sample), subframe=sample % 1)
+    # Each walk can have a different period. Leave its evaluated transforms
+    # in place while other clips are sampled and the studio returns to frame 1.
+    for obj in created:
+        if obj.animation_data:
+            obj.animation_data_clear()
+        # The expression and moving lids are separate shape-key actions.
+        # Keep their sampled values when a different actor is evaluated.
+        keys = getattr(obj.data, 'shape_keys', None)
+        if keys and keys.animation_data:
+            keys.animation_data_clear()
+
+
 def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_surfaces=None, single_body=False,
-             motion_bounds=None):
+             motion_bounds=None, scene_time=None):
     path = Path(part['file'])
     matrix = transform(part)
     if alignment is not None:
         matrix = alignment @ matrix
     clip = local_mesh(path)
-    animated = bool(clip and single_body)
+    sample_walk = scene_time is not None and part.get('walkCycle')
+    if sample_walk and clip not in ('Forma Walk', 'walk_forward_in_place', 'Scan performance', 'Forma Performance'):
+        raise ValueError('Use a Forma3D walk or character performance for a scene still.')
+    animated = bool(clip and (single_body or sample_walk))
     initial = set(bpy.data.objects)
     camera = scene.camera
     garment = part.get('fitBody') if brandon else None
@@ -94,10 +124,12 @@ def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_sur
     else:
         result = bpy.ops.wm.obj_import(filepath=str(path), forward_axis='NEGATIVE_Z', up_axis='Y')
     created = set(bpy.data.objects) - initial
-    if animated:
+    if sample_walk:
+        _hold_walk(scene, created, scene_time)
+    elif animated:
         for obj in created:
             if obj.type == 'ARMATURE' and obj.animation_data and obj.animation_data.action:
-                # Only the walk cycles duplicate the first pose on the last key.
+                # Loops duplicate their first pose on the last key. Recorded takes hold their final pose.
                 start, end = obj.animation_data.action.frame_range
                 scene.frame_start = round(start)
                 scene.frame_end = max(scene.frame_start, round(end) - (0 if clip == 'Video motion' else 1))
@@ -106,6 +138,9 @@ def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_sur
     meshes = [ob for ob in created if ob.type == 'MESH' and len(ob.data.vertices)]
     if 'FINISHED' not in result or not meshes:
         raise ValueError(f'No mesh geometry in {path.name}.')
+    if path.suffix.lower() == '.glb':
+        from portrait_skin import refine
+        refine(meshes)
     owners = None
     if part.get('hiddenLayers') or (garment == 'top' and top_surfaces is not None):
         from outfit_colors import top_owners
@@ -123,7 +158,7 @@ def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_sur
     if part.get('objectEdits'):
         from object_edits import apply_edits, orbit_bounds
         parent = apply_edits(scene, root, meshes, part, linear_color, animate=motion_bounds is not None,
-                             slots=slots)
+                             slots=slots, scene_time=scene_time)
     for ob in created:
         if ob.parent is None:
             ob.parent = parent
@@ -429,6 +464,9 @@ def build(job_path):
     else:
         if job['source'] == 'import':
             frame_assembly(scene, meshes, motion_bounds)
+        if job.get('mode') == 'scene' and job.get('cameraViews'):
+            from still import saved_cameras
+            saved_cameras(scene, job['cameraViews'])
         save_new(output)
     print('FORMA SAVED', str(output), flush=True)
 
@@ -470,6 +508,7 @@ def prepare_project(job, scene=None):
     for part in parts:
         meshes.extend(add_part(scene, part, alignment, brandon=job['source'] == 'brandon',
                                single_body=job['source'] == 'import' and len(parts) == 1,
+                               scene_time=job['render'].get('sceneTime') if rendering else None,
                                pose=pose, top_surfaces=surfaces, motion_bounds=motion_bounds))
     if surfaces is not None:
         if job['source'] != 'brandon':

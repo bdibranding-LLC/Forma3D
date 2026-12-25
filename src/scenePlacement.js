@@ -1,6 +1,6 @@
 import {Box3, MathUtils, Matrix3, Matrix4, Plane, Raycaster, Vector2, Vector3} from 'three'
 import {objectDistance} from './objectPreview.js'
-import {snapValue} from './sceneModel.js'
+import {snapValue,translateSceneItems} from './sceneModel.js'
 
 const {clamp, degToRad, radToDeg} = MathUtils
 const floor = new Plane(new Vector3(0,1,0), 0)
@@ -11,6 +11,16 @@ export function place(root, placement) {
   root.position.fromArray(placement.position)
   root.rotation.set(...placement.rotation.map(degToRad), 'XYZ')
   root.scale.setScalar(placement.scale)
+}
+
+// Preview from the saved positions on every move. An invalid drag or
+// cancellation restores all of them without accumulating rounding error.
+export function previewSceneMove(scene,ids,entries,target,step){
+  const patch=translateSceneItems(scene,ids,target,step)
+  for(const item of patch?.instances??scene.instances){
+    if(ids.includes(item.id))entries.get(item.id)?.root.position.fromArray(item.position)
+  }
+  return patch
 }
 
 // TransformControls also offers individual axis handles for scale. Preserve
@@ -50,6 +60,38 @@ export function visibleBounds(root) {
   const result = new Box3()
   visibleMeshes(root, (_, box) => result.union(box))
   return result
+}
+
+// Outlines, picking and surface previews all use the same visible mesh set.
+// Keep it separate from lighting bounds, which include hidden geometry.
+export function placementBounds(root) {
+  let cached
+  function read() {
+    if (cached) return cached
+    const bounds = new Box3(), meshes = []
+    let skinned = false
+    visibleMeshes(root, (mesh, box) => {
+      bounds.union(box)
+      meshes.push({mesh, box})
+      if (mesh.isSkinnedMesh) skinned = true
+    })
+    return cached = {bounds, meshes, skinned}
+  }
+  return {
+    read,
+    invalidate() { cached = null }
+  }
+}
+
+function rayCandidates(ray, entry, visit) {
+  function test(mesh, box) {
+    // A moving limb can extend beyond the original skin bounds.
+    if (mesh.isSkinnedMesh || ray.ray.intersectsBox(box)) visit(mesh, box)
+  }
+  if (!entry.bounds) return visibleMeshes(entry.root, test)
+  const {bounds, meshes, skinned} = entry.bounds.read()
+  if (!skinned && (bounds.isEmpty() || !ray.ray.intersectsBox(bounds))) return
+  for (const {mesh,box} of meshes) test(mesh, box)
 }
 
 // Rotated boxes can extend beyond the mesh. Scan real vertices once on an
@@ -109,10 +151,11 @@ export function alignedPosition(root, reference, axis, edge) {
 // selected item upright, placing the centre of its footprint on the hit.
 export function surfacePoint(ray, entries, selected) {
   const targets = []
-  for (const [id,{root,item}] of entries) {
+  for (const [id,entry] of entries) {
+    const {item} = entry
     if (id===selected || item.project.mode!=='object' || item.enabled===false) continue
-    visibleMeshes(root, (mesh,box) => {
-      if (!mesh.geometry.attributes.strandArc && (mesh.isSkinnedMesh || ray.ray.intersectsBox(box))) targets.push(mesh)
+    rayCandidates(ray, entry, mesh => {
+      if (!mesh.geometry.attributes.strandArc) targets.push(mesh)
     })
   }
   const hit = ray.intersectObjects(targets,false).find(({object,face}) =>
@@ -168,6 +211,26 @@ export function frameFace(camera, controls, root) {
   return true
 }
 
+// Follow an animated scan without locking the orbit controls. The head
+// anchor follows nods while the body view stays steady through each step.
+export function frameScan(camera,controls,root,close,fov=camera.fov){
+ const face=root.getObjectByName('Eyelids')
+ const head=face?.skeleton?.bones.find(b=>b.name==='Head')
+ if(!face?.isSkinnedMesh||!head)return
+ const point=()=>{
+  if(close)return head.localToWorld(new Vector3(0,.053,.051))
+  const origin=face.getWorldPosition(new Vector3())
+  return origin.lerp(head.getWorldPosition(new Vector3()),.55)
+ }
+ const anchor=point()
+ const scale=face.getWorldScale(new Vector3()).y
+ const direction=new Vector3(.14,close?.009:.045,1).transformDirection(face.matrixWorld)
+ const extent=close?Math.max(.268,.2/camera.aspect):Math.max(1.12,.46/camera.aspect)
+ controls.target.copy(anchor)
+ positionCamera(camera,controls,direction,scale*(.085+extent/Math.tan(degToRad(fov/2))))
+ return {anchor,point}
+}
+
 function positionCamera(camera, controls, direction, distance) {
   camera.position.copy(controls.target).addScaledVector(direction, distance)
   camera.near = distance * .0002
@@ -195,10 +258,9 @@ export function floorPoint(ray) {
 // pointer should never trap a character on top of the environment.
 export function groundHit(ray, entries) {
   const targets=[]
-  for(const {root,item} of entries.values()){
-    if(item.project.mode!=='environment')continue
-    root.updateWorldMatrix(true,true)
-    root.traverseVisible(node=>{if(node.isMesh&&node.userData.ground)targets.push(node)})
+  for(const entry of entries.values()){
+    if(entry.item.project.mode!=='environment')continue
+    rayCandidates(ray,entry,mesh=>{if(mesh.userData.ground)targets.push(mesh)})
   }
   return ray.intersectObjects(targets,false)[0]?.point
 }
@@ -219,9 +281,8 @@ export function dropPosition(ray, entries, flat, step) {
 export function pickInstance(ray, entries) {
   let selected = null, distance = Infinity
   const hit = new Vector3()
-  for (const [id, {root}] of entries) {
-    visibleMeshes(root, (mesh, box) => {
-      if (!mesh.isSkinnedMesh && !ray.ray.intersectsBox(box)) return
+  for (const [id, entry] of entries) {
+    rayCandidates(ray, entry, (mesh, box) => {
       // Dense strand positions are decoded in the vertex shader.
       const near = mesh.geometry.attributes.strandArc ?
         ray.ray.intersectBox(box, hit)?.distanceTo(ray.ray.origin) :

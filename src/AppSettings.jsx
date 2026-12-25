@@ -13,6 +13,7 @@ import ProviderKeys from './ProviderKeys.jsx'
 import {Gamepad2,Clapperboard,Boxes,Hexagon} from 'lucide-react'
 import {profileNames,fronts,frameRates} from './gameProfiles.js'
 import TrackingSettings from './TrackingSettings.jsx'
+import LocalMaterials from './LocalMaterials.jsx'
 import CleanupSettings from './CleanupSettings.jsx'
 
 const sections=[
@@ -231,6 +232,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
      </div>
      {path('handoffPath',s('Studio handoff folder','Carpeta de entrega a Studio'),exportFolder+(exportFolder.includes('\\')?'\\':'/')+'Handoff')}
      <small>{s('Each export saves a main GLB, its .forma.json metadata and any extra files in a new local folder.','Cada exportación guarda un GLB principal, sus metadatos .forma.json y los archivos extra en una carpeta local nueva.')}</small>
+     <LocalMaterials s={s}/>
      <CleanupSettings {...{p,set,s}}/>
      <h3>{s('Object settings','Ajustes del objeto')} · {profileNames[id]}</h3>
      <div className="gameOptions">

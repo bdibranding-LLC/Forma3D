@@ -51,7 +51,7 @@ function localPoints(wrist,sign,brandon,settings){
   hand(3-3*t-(10+3*i)*t*t,[655,658,653,643][i]+t*len,28-18.5*i+t*(3-i*2.5))))]
 }
 
-function bindHand(wrist,side,points,bones){
+export function bindHand(wrist,side,points,bones,radius=.02){
  const chains=points.map((row,i)=>{
   let parent=wrist
   return row.slice(0,3).map((p,j)=>{
@@ -78,7 +78,7 @@ function bindHand(wrist,side,points,bones){
    const d=delta.addScaledVector(axis,-t).lengthSq()
    if(d<distance){distance=d;best=chain}
   }
-  return distance<.02**2?best:null
+  return distance<radius*radius?best:null
  }
  const handIndex=bones.indexOf(wrist)
  function weight(i,position,indices,weights,chain=closest(position)){
@@ -98,37 +98,51 @@ function bindHand(wrist,side,points,bones){
   indices.setXYZW(i,previous,0,0,0)
   weights.setXYZW(i,1,0,0,0)
  }
- return {closest,weight,handIndex,first:chains[0][0].index}
+ return {chains,closest,weight,handIndex,first:chains[0][0].index}
 }
 
 // The Studio palm is continuous between the knuckles. Smooth along triangle
 // edges (never across the gap between adjacent fingers) so webbing follows
 // both fingers instead of stretching a single row of triangles at a seam.
-function smoothWebbing(g,{handIndex,first}){
+export function smoothWebbing(g,{handIndex,first}){
  const {skinIndex,skinWeight}=g.attributes
+ // Store dense rows for this hand only. Large meshes can contain a
+ // million vertices, of which only a few thousand touch one wrist.
  const offsets=new Int32Array(skinIndex.count)
- const weights=new Float32Array((skinIndex.count+1)*16)
+ let count=0
  for(let i=0;i<skinIndex.count;i++){
-  const base=16*(i+1)
   let sum=0
   for(let k=0;k<4;k++){
    const bone=skinIndex.getComponent(i,k)
-   if(bone===handIndex||bone>=first&&bone<first+15){
+   if(bone===handIndex||bone>=first&&bone<first+15)sum+=skinWeight.getComponent(i,k)
+  }
+  if(sum>.5)offsets[i]=16*++count
+ }
+ if(!count)return
+ const weights=new Float32Array((count+1)*16)
+ for(let i=0;i<offsets.length;i++){
+  const base=offsets[i]
+  if(!base)continue
+  weights[base]=1
+  for(let k=0;k<4;k++){
+   const bone=skinIndex.getComponent(i,k)
+   if(bone>=first&&bone<first+15){
     const w=skinWeight.getComponent(i,k)
-    weights[base+(bone===handIndex?0:1+bone-first)]+=w
-    sum+=w
+    weights[base+1+bone-first]+=w
+    weights[base]-=w
    }
   }
-  if(sum>.5){
-   offsets[i]=base
-   weights[base]+=1-sum
-  }
  }
- const edges=new Uint32Array(g.index.count*2)
- let n=0
+ // Grow only on non-manifold meshes with more than three edges per vertex.
+ let edges=new Uint32Array(Math.min(count*6,g.index.count*2)),n=0
  for(let i=0;i<g.index.count;i++){
   const a=offsets[g.index.getX(i)],b=offsets[g.index.getX(i%3===2?i-2:i+1)]
-  if(a&&b&&a<b){edges[n++]=a;edges[n++]=b}
+  if(!a||!b||a>=b)continue
+  if(n===edges.length){
+   const next=new Uint32Array(2*n)
+   next.set(edges);edges=next
+  }
+  edges[n++]=a;edges[n++]=b
  }
  for(let pass=0;pass<7;pass++)for(let e=0;e<n;e+=2){
   const a=edges[e],b=edges[e+1]
@@ -141,6 +155,7 @@ function smoothWebbing(g,{handIndex,first}){
  for(let i=0;i<offsets.length;i++){
   const base=offsets[i]
   if(!base||weights[base]>.99999)continue
+  weights[base]=Math.max(0,weights[base])
   let total=0
   for(let k=0;k<4;k++){
    let best=0
@@ -198,7 +213,16 @@ function bindGeometry(mesh,hands,studio){
  }
 }
 
-export function prepareFingers(root,source,settings){
+// glTF asks for a zero joint index in every unused slot, even if an
+// influence vanished only after quantization or smoothing.
+export function clearUnusedJoints(geometry){
+ const {skinIndex,skinWeight}=geometry.attributes
+ for(let i=0;i<skinIndex.count;i++)for(let j=0;j<4;j++){
+  if(!skinWeight.getComponent(i,j))skinIndex.setComponent(i,j,0)
+ }
+}
+
+export function prepareFingers(root,source,settings,attachments){
  const meshes=[]
  root.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
  const skeleton=meshes[0]?.skeleton
@@ -216,13 +240,28 @@ export function prepareFingers(root,source,settings){
  const extra=bones.slice(skeleton.bones.length).map(b=>b.matrixWorld.clone().invert())
  const rig=new Skeleton(bones,[...skeleton.boneInverses,...extra])
  for(const mesh of meshes){
-  bindGeometry(mesh,hands,source==='studio')
+  // A fitted ring is rigid. Proximity weights can give the stone and
+  // band different owners, or even drag the band with a neighbour.
+  const joint=attachments?.get(mesh)
+  const index=joint?bones.findIndex(b=>b.name===joint):-1
+  if(index>=0){
+   const {skinIndex,skinWeight}=mesh.geometry.attributes
+   for(let i=0;i<skinIndex.count;i++){
+    skinIndex.setXYZW(i,index,0,0,0)
+    skinWeight.setXYZW(i,1,0,0,0)
+   }
+  }else bindGeometry(mesh,hands,source==='studio')
+  clearUnusedJoints(mesh.geometry)
   mesh.skeleton=rig
   mesh.boundingBox=mesh.boundingSphere=null
  }
 }
 
-function handRig(root,side){
+export function supportedHands(root){
+ return sides.filter(side=>handRig(root,side))
+}
+
+export function handRig(root,side){
  const prefix=side.toLowerCase(),suffix=prefix[0]
  const chains=digits.map(()=>[])
  let wrist
@@ -230,6 +269,7 @@ function handRig(root,side){
   if(!bone.isBone)return
   let key=bone.name.toLowerCase().replace(/^.*[:|]/,'').replace(/[^a-z0-9]/g,'').replace(/^(mixamorig\d*|def|jbip)/,'')
   if(key.startsWith(prefix))key=key.slice(prefix.length)
+  else if(key.startsWith(suffix)&&/^(hand|wrist|thumb|index|middle|ring|pinky|little)/.test(key.slice(1)))key=key.slice(1)
   else if(key.endsWith(suffix))key=key.slice(0,-1)
   else if(key.startsWith(suffix))key=key.slice(1)
   else return
@@ -251,7 +291,7 @@ function handRig(root,side){
  if(starts.length<2)return
  const basis=palm(point(wrist),starts[0],starts.at(-1),side)
  if(!basis)return
- return {basis,chains:chains.map(joints=>joints.map((bone,i)=>{
+ return {wrist,basis,chains:chains.map(joints=>joints.map((bone,i)=>{
   const tip=joints[i+1]??bone.children.find(b=>b.isBone)
   const dir=tip?point(tip).sub(point(bone)):point(bone).sub(point(joints[i-1]))
   return {bone,bind:rotation(bone),dir:dir.normalize(),values:[]}
@@ -297,7 +337,7 @@ function directions(frame,target,digit){
  })
 }
 
-export function fingerTracks(root,capture,times,boundSides){
+export function fingerTracks(root,capture,times,boundSides,authored){
  const tracks=[]
  for(const side of sides){
   const samples=capture.hands?.[side]
@@ -308,6 +348,7 @@ export function fingerTracks(root,capture,times,boundSides){
   if(!rig)continue
   for(const [digit,chain] of rig.chains.entries()){
    if(!chain.length)continue
+   const base=chain.map(({bone})=>authored?.get(bone.name+'.quaternion')?.values)
    let tracked=false
    for(let i=0;i<times.length;i++){
     const aim=directions(frames[Math.min(i,frames.length-1)],rig.basis,digit)
@@ -322,7 +363,7 @@ export function fingerTracks(root,capture,times,boundSides){
       const current=prior.clone().multiply(bind)
       q.multiply(current.clone().invert().multiply(swing).multiply(current)).normalize()
       prior.premultiply(swing)
-     }
+     }else if(base[j])q.fromArray(base[j],4*i)
      if(values.length&&q.dot(new Quaternion().fromArray(values,values.length-4))<0)values.push(-q.x,-q.y,-q.z,-q.w)
      else values.push(...q.toArray())
     }

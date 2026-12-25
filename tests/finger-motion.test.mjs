@@ -6,6 +6,8 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {bodyModel} from '../src/bodyModel.js'
 import {rigBody} from '../src/bodyRig.js'
 import {walkingBody} from '../src/riggedBody.js'
+import {buildRing} from '../src/ringMesh.js'
+import {newRing} from '../src/rings.js'
 import {bindStudio} from '../src/studioMotion.js'
 import {fingerTracks,prepareFingers} from '../src/fingerMotion.js'
 import {retargetMotion} from '../src/retargetMotion.js'
@@ -124,6 +126,37 @@ test('Studio finger weights and nails follow the same fingertip in all display p
   const clip=new AnimationClip('Hands',1,fingerTracks(root,capture,times))
   assert.equal(verifySkin(root,clip),2)
   assert.equal(models.getObjectByName('Arms').geometry.attributes.skinIndex,undefined)
+ }
+})
+
+test('[library] Studio ring bands, settings and stones stay rigid on their own digit in all three poses',async()=>{
+ const {default:fit}=await import('../src/ringFit.json',{with:{type:'json'}})
+ const title=s=>s[0].toUpperCase()+s.slice(1)
+ for(const pose of ['a','t','relaxed']){
+  const models=new Group(),arms=new Group(),expected=[]
+  arms.name='Arms'
+  models.add(arms)
+  for(const side of ['left','right'])for(const finger of ['thumb','index','middle','ring','pinky']){
+   const {rx,rz}=fit[side][finger]
+   const ring=buildRing(newRing(side,finger,'solitaire'),rx,rz)
+   ring.matrixAutoUpdate=false
+   ring.matrix.set(...fit[side][finger][pose])
+   models.add(ring)
+   for(let j=0;j<ring.children.length;j++)expected.push(title(side)+'Hand'+title(finger)+(finger==='thumb'?2:1))
+  }
+  const skin=bindStudio({source:'brandon',pose},models)
+  const parts=skin.children.filter(m=>m.isSkinnedMesh)
+  assert.equal(parts.length,expected.length)
+  for(const [i,mesh] of parts.entries()){
+   const {skinIndex,skinWeight}=mesh.geometry.attributes
+   const index=mesh.skeleton.bones.findIndex(b=>b.name===expected[i])
+   assert(index>=0)
+   for(let j=0;j<skinIndex.count;j++){
+    assert.equal(skinIndex.getX(j),index,pose+' '+expected[i]+' '+mesh.name)
+    assert.equal(skinWeight.getX(j),1)
+    assert.equal(skinWeight.getY(j)+skinWeight.getZ(j)+skinWeight.getW(j),0)
+   }
+  }
  }
 })
 

@@ -2,6 +2,17 @@
 .walkAngles{display:flex;position:absolute;top:4.7rem;gap:2px;padding:3px;z-index:1}
 .walkAngles button{height:2.05rem;padding:0 .85rem;font-size:.88rem;white-space:nowrap}
 .walkAngles button[aria-pressed=true]{color:#f5f2ff;background:#514966}
+.walkAngles.scanAngles{max-width:98%;box-sizing:border-box}
+.scanAngles button{padding-inline:.62rem}
+.scanAngles select{display:none;min-width:0;background:var(--bg);color:inherit;border:0;border-radius:.3rem;font:inherit;font-size:.81rem}
+@container (max-width:620px){
+ .scanAngles button.scanAngle{display:none}
+ .scanAngles select{display:block}
+}
+@container (max-width:390px){
+ .walkAngles.scanAngles button{padding-inline:.28rem;font-size:.76rem}
+ .walkAngles.scanAngles select{max-width:5.65rem;font-size:.76rem}
+}
 .walkSkeleton[aria-pressed=true]{background:#d1c3ff;color:#221c36}
 .motionCanvas .sceneMount{position:relative}
 @container (max-width:440px){

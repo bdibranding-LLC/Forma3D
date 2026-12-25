@@ -1,10 +1,28 @@
 import {AnimationMixer,Matrix4,Mesh,PlaneGeometry,ShaderMaterial,Vector3} from 'three'
 
-// Both rigs use the same generated shoes but different joint names. Find one
-// real vertex near each end of each outsole once, then skin just those four
-// samples as the feet lift, roll and land. Leave the floor out of model bounds.
-function footShadows(root,scene,height,native){
- const scale=height/1.78
+import {rememberArms} from './armRig.js'
+
+// The scans start in asymmetric stances. Match their actual contact
+// rings by bone instead of assuming a standard shoe size or placement.
+function scanContacts(root){
+ const mesh=root.getObjectByName('Outsoles')
+ if(!mesh?.isSkinnedMesh)return
+ const {position,skinIndex}=mesh.geometry.attributes
+ if(!skinIndex)return
+ const side=mesh.skeleton.bones.map(({name})=>/^(Left|Right)(Foot|Toes)$/.test(name)?+name.startsWith('Left'):-1)
+ const contacts=[]
+ for(let i=0;i<position.count;i++){
+  if(position.getY(i)!==0)continue
+  const foot=side[skinIndex.getX(i)]
+  if(!(foot>=0))continue
+  const z=position.getZ(i),j=2*foot
+  if(!contacts[j]||z<contacts[j].z)contacts[j]={mesh,vertex:i,z}
+  if(!contacts[j+1]||z>contacts[j+1].z)contacts[j+1]={mesh,vertex:i,z}
+ }
+ if(contacts.filter(Boolean).length===4)return contacts
+}
+
+function generatedContacts(root,scale,native){
  const soles=[-1,1].flatMap(side=>[-.081,.194].map(z=>({
   target:native?new Vector3(side*(z<0?.188:.21),-.016,z+.007):
    new Vector3(side*(z<0?.114:.135),0,z).multiplyScalar(scale),distance:Infinity
@@ -24,9 +42,20 @@ function footShadows(root,scene,height,native){
   }
  })
  if(soles.some(s=>s.distance>(.04*scale)**2))return
+ return soles
+}
+
+// Skin only four samples as the feet lift, roll and land. Keep the
+// shadow plane separate so it never affects the model's framing.
+function footShadows(root,scene,height,native,scansOnly=false){
+ const scale=height/1.78
+ const soles=scanContacts(root)??(!scansOnly&&generatedContacts(root,scale,native))
+ if(!soles)return
+ const point=new Vector3()
  const contacts=soles.map(()=>new Vector3())
  const material=new ShaderMaterial({
-  transparent:true,depthWrite:false,uniforms:{contacts:{value:contacts}},
+  transparent:true,depthWrite:false,polygonOffset:scansOnly,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+  uniforms:{contacts:{value:contacts}},
   vertexShader:`
    varying vec2 ground;
    void main(){
@@ -54,6 +83,7 @@ function footShadows(root,scene,height,native){
  scene.add(floor)
  return {
   update(){
+   root.parent?.updateWorldMatrix(true,false)
    root.updateMatrixWorld(true)
    floor.matrix.copy(root.matrixWorld).scale(size)
    floor.matrixWorldNeedsUpdate=true
@@ -72,21 +102,40 @@ function footShadows(root,scene,height,native){
  }
 }
 
+// In a Director shot the actor may have moved since the animation mixer
+// sampled its bones. Evaluate contacts after applying the scene path.
+export const scanGroundShadow=(root,scene)=>footShadows(root,scene,1.78,false,true)
+
 // One clock drives the animation, its scrubber and the elapsed time label.
 // Absolute samples also work when scrubbing backwards or after a paused frame.
 export function walkPlayback(root,scene,height=1.78){
  const clip=root.animations.find(c=>c.name==='Forma Walk')??root.animations[0]
  if(!clip?.tracks.length||!(clip.duration>0&&Number.isFinite(clip.duration)))
   throw Error('This body has no playable Forma Walk clip. Rig it again from the original body.')
+ if(clip.name==='Forma Performance')rememberArms(root)
  const mixer=new AnimationMixer(root)
  mixer.clipAction(clip).play()
  const floor=scene?footShadows(root,scene,height,clip.name==='walk_forward_in_place'):null
  floor?.update()
  // A hand or boot can enter the camera view outside its rest-pose bounds.
  root.traverse(mesh=>{if(mesh.isSkinnedMesh)mesh.frustumCulled=false})
+ let lastTime
+ function seek(seconds){
+  if(seconds===lastTime)return false
+  mixer.setTime(seconds)
+  floor?.update()
+  lastTime=seconds
+  return true
+ }
  return {
   duration:clip.duration,
-  seek(seconds){mixer.setTime(seconds);floor?.update()},
+  get time(){return lastTime},
+  seek,
+  // Takes hold their final frame. Seeking to the exact duration would wrap
+  // the mixer back to pose zero. Walk cycles intentionally repeat.
+  sample(seconds,take){
+   return seek(take?Math.min(seconds,clip.duration-1e-6):seconds%clip.duration)
+  },
   dispose(){mixer.stopAllAction();mixer.uncacheRoot(root);floor?.dispose()}
  }
 }

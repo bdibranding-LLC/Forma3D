@@ -1,6 +1,23 @@
-import {Box3,Vector3} from 'three'
+import {Box3,PropertyBinding,Vector3} from 'three'
+import {animationSupport,supportsMotion} from './animationSupport.js'
 
-export function measureAsset(root){
+// Direct Three.js previews have no glTF document. Resolve tracks against the
+// same nodes and influence array that AnimationMixer uses.
+function modelMotion(root,bones){
+ let animated=false,morph=false
+ for(const clip of root.animations){
+  for(const track of clip.tracks){
+   if(track.name.endsWith('.morphTargetInfluences')){
+    const mesh=PropertyBinding.findNode(root,track.name.slice(0,track.name.lastIndexOf('.')))
+    const factor=track.createInterpolant.isInterpolantFactoryMethodGLTFCubicSpline?3:1
+    if(track.times.length>1&&mesh?.morphTargetInfluences?.length===track.getValueSize()/factor)morph=true
+   }else if(/\.(position|quaternion|scale)$/.test(track.name))animated=true
+  }
+ }
+ return {rigged:bones>0,animated,morph}
+}
+
+export function measureAsset(root,json){
  const materials=new Set(),textures=new Set(),bones=new Set()
  let triangles=0,meshes=0,noNormals=0,longest=0,textureSize=null
  root.updateMatrixWorld(true)
@@ -28,7 +45,8 @@ export function measureAsset(root){
  if(!triangles||bounds.isEmpty()||!Number.isFinite(size.length())||size.length()===0)
   throw Error('No measurable triangles in this model.')
  return {triangles,meshes,materials:materials.size,textures:textures.size,longest,textureSize,bones:bones.size,
-  noNormals,clips:root.animations.length,size,center,bounds}
+  noNormals,clips:root.animations.length,size,center,bounds,
+  motion:json?animationSupport(json):modelMotion(root,bones.size)}
 }
 
 // Evaluate the exported geometry in metres. The import targets are advisory,
@@ -41,9 +59,13 @@ export function inspectLevels(stats,kind,profile={},scale=1){
  if(target?.triangles&&main.triangles>target.triangles)problems.push('triangles')
  if(target?.height&&Math.abs(main.size.y-target.height*(kind==='prop'?scale:1))>tolerance)problems.push('height')
  if(target?.ground&&Math.abs(main.bounds.min.y)>tolerance)problems.push('floor')
- if(profile.texture&&main.longest>profile.texture)problems.push('texture')
- if(main.noNormals)problems.push('normals')
- if(['walk','take'].includes(kind)&&(!main.clips||!main.bones))problems.push('rig')
+ for(const [role,level] of Object.entries({main,lod1,lod2})){
+  if(!level)continue
+  const prefix=role==='main'?'':role+'.'
+  if(profile.texture&&level.longest>profile.texture)problems.push(prefix+'texture')
+  if(level.noNormals)problems.push(prefix+'normals')
+ }
+ if(['walk','take'].includes(kind)&&(!main.clips||!supportsMotion(kind,main.motion??{rigged:main.bones>0,animated:true})))problems.push('rig')
  if(kind==='prop'&&profile.collision&&!collision)problems.push('collision')
  if(kind==='prop'&&profile.lods&&(!lod1||!lod2))problems.push('lods')
  const aligned=level=>['min','max'].every(end=>['x','y','z'].every(axis=>

@@ -66,6 +66,15 @@
 .importCleanup .cleanupReport dl{margin:.7rem 0}
 .importCleanup .cleanupReport dt{margin-top:.65rem;font-size:.85rem}
 .importCleanup .cleanupReport dd{margin-top:.18rem}
+.cleanupDecision{display:contents}
+.cleanupComparison .inspectionActions{margin-bottom:.5rem}
+@media(min-width:850px){
+ .genDialog.importCleanup:has(.cleanupComparison){width:min(64rem,calc(100% - 3rem))}
+ .importCleanup .modalInner:has(.cleanupComparison){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;column-gap:1.5rem}
+ .importCleanup .importSource{grid-column:1/-1}
+ .cleanupComparison+.cleanupDecision{display:flex;flex-direction:column;gap:1rem}
+ .cleanupComparison .inspectionCanvas{height:clamp(18rem,46vh,32rem)}
+}
 .genSetup .textButton{justify-self:start}
 .genLaunch.outline,.genLaunch.primary{height:auto;min-height:2.66rem;padding:.56rem;white-space:normal}
 .bodyDialog{width:min(51rem,calc(100% - 1.5rem))}

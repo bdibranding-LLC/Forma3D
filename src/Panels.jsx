@@ -1,14 +1,16 @@
 import React,{useEffect,useRef,useState} from 'react'
+import {SpaceReport,preflight} from './ExportSpace.jsx'
 import {Box,Check,ChevronDown,Copy,Download,FileArchive,Folder,LoaderCircle,Plus,Trash2,UserRound,X} from 'lucide-react'
-import {character,steps,included,exportBeard,exportParts,chapter,hairStyles,promptFor,isMesh} from './model'
-import {objectProject,objectArchive} from './objectModel.js'
+import {character,included,exportBeard,exportParts,hairStyles,isMesh} from './model'
+import {objectProject} from './objectModel.js'
 import {House,Layers3,Mountain} from 'lucide-react'
 import {environmentProject} from './environmentModel.js'
-import {sceneProject,sceneFiles,visibleInstances,libraryProjects,addInstance} from './sceneModel.js'
+import {sceneProject,visibleInstances,libraryProjects,addInstance} from './sceneModel.js'
 import {buildScene} from './sceneBuild.js'
 import {beardStyles} from './beardStyles'
 import {faceSettings} from './sculpt.js'
-import {asset,api,buildCharacter,download,readable} from './storage'
+import {api,buildCharacter,download,readable} from './storage'
+import {activeScope} from './workspaceSession.js'
 import {Budget,FileList,Transform} from './Inspector'
 import {selectedHair} from './hair'
 import {colorName,hasGroom,parseHairColor} from './hairColor'
@@ -23,10 +25,15 @@ import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import {exportStem} from './exportName.js'
 import {RenderOptions} from './RenderTools'
+import {portraitSource} from './unrealPortrait.js'
+import UnrealPortrait from './UnrealPortrait.jsx'
+import {cinematicSource} from './cinematicHead.js'
+import CinematicHead from './CinematicHead.jsx'
 import {lightingFor} from './renderSettings.js'
 import GameAssetExport from './GameAssetExport.jsx'
 import {PortableExport} from './PortableProject.jsx'
 import ScenePackage from './ScenePackage.jsx'
+import {needsSceneBake,stagedMotion} from './scenePackageChecks.js'
 
 export function Modal({open,title,children}){
  const t=translator(usePreferences().language)
@@ -101,49 +108,59 @@ export function FilesDialog(props){
  <Budget {...props}/>
  </Modal>
 }
-async function saveArchive(p,hairInfo,preferences){
- const {zipSync,strToU8}=await import('fflate')
- const doc=['scene','environment'].includes(p.mode)?{...p}:p.mode==='object'?objectArchive(p):{...p,steps:steps.map((s,i)=>({title:s.title,complete:p.done.includes(i),tutorial:preferences.localOnly?undefined:chapter(s.time),instructions:promptFor({...p,stage:i}),checklist:s.tasks.map((name,k)=>({name,checked:!!p.tasks[i+'-'+k]}))}))}
- if(hairInfo)doc.hairInfo=hairInfo
- if(hasGroom(p))doc.hairline=getHairline(p)
- const files={'project.json':strToU8(JSON.stringify(doc,null,2))}
- const environments=p.mode==='environment'?[p]:p.mode==='scene'?p.instances.map(i=>i.project).filter(c=>c.mode==='environment'):[]
- if(environments.length){
-  const {environmentGLB}=await import('./environmentExport.js')
-  const recipes=new Map()
-  const paths=[]
-  for(const e of environments){
-   const key=JSON.stringify(e.environment)
-   if(!recipes.has(key)){
-    const path='environments/'+e.environment.kind+'-'+(recipes.size+1)+'.glb'
-    files[path]=await environmentGLB(e.environment)
-    recipes.set(key,path)
+function WorkflowDownload({project,hairInfo,preferences,busy,setBusy}){
+ const t=translator(preferences.language),es=preferences.language==='es'
+ const worker=useRef(null)
+ const [progress,report]=useState(null),[error,warn]=useState('')
+ useEffect(()=>()=>{worker.current?.terminate();worker.current=null},[])
+ function stop(){
+  worker.current?.terminate()
+  worker.current=null
+  setBusy(false)
+  report(null)
+ }
+ function start(){
+  if(worker.current||busy)return
+  const scope=activeScope
+  const failed=es?'No se pudo crear el ZIP. Vuelve a intentarlo.':'Could not create the ZIP. Try again.'
+  warn('');setBusy(true)
+  try{
+   const job=new Worker(new URL('./workflowWorker.js',import.meta.url),{type:'module'})
+   worker.current=job
+   job.onerror=job.onmessageerror=()=>{
+    if(worker.current===job){stop();warn(failed)}
    }
-   paths.push({projectId:e.id,settings:e.environment,file:recipes.get(key)})
-  }
-  files['environments/index.json']=strToU8(JSON.stringify(paths,null,2))
+   job.onmessage=({data})=>{
+    if(worker.current!==job)return
+    if(data.progress){report(data.progress);return}
+    stop()
+    if(scope!==activeScope)return warn(es?'El espacio de trabajo cambió. Vuelve a abrir Exportar.':'The workspace changed. Reopen Export.')
+    if(data.error||!data.blob)return warn(data.assetName?t('Could not read {name}',{name:data.assetName}):failed)
+    download(data.blob,exportStem(project.name,preferences)+'-workflow.zip')
+   }
+   job.postMessage({project,hairInfo,localOnly:preferences.localOnly,scope})
+  }catch{stop();warn(failed)}
  }
- if(doc.steps)files['workflow.txt']=strToU8(doc.steps.map(s=>[(s.complete?'[x] ':'[ ] ')+s.title,s.tutorial,s.instructions,...s.checklist.map(t=>(t.checked?'  [x] ':'  [ ] ')+t.name)].join('\n')).join('\n\n'))
- const assets=new Map((p.mode==='scene'?sceneFiles(p):p.files).map(f=>[f.key,f]))
- for(const item of p.wardrobeItems||[]){
-  for(const f of item.piercingFiles||[])assets.set(f.key,f)
-  for(const f of item.pieces||[])assets.set(f.key,f)
-  if(item.charm)assets.set(item.charm.key,item.charm)
- }
- for(const f of assets.values()){
-  const r=await fetch(asset(f));if(!r.ok)throw Error(translator(preferences.language)('Could not read {name}',{name:f.name}))
-  files['assets/'+f.key]=new Uint8Array(await r.arrayBuffer())
- }
- download(new Blob([zipSync(files,{level:0})],{type:'application/zip'}),exportStem(p.name,preferences)+'-workflow.zip')
+ return <>
+  <button className="primary full" disabled={busy} onClick={start}>
+   {busy?<LoaderCircle className="spin"/>:<FileArchive/>}{t(busy?'Packing…':'Download ZIP')}
+  </button>
+  {busy&&progress&&<small>{es?'Archivos':'Files'} · {progress.completed} / {progress.total} · {(progress.bytes/1024**2).toFixed(1)} MiB</small>}
+  {busy&&<button className="textButton" onClick={stop}>{es?'Cancelar':'Cancel'}</button>}
+  {error&&<p className="warning long" role="alert">{error}</p>}
+ </>
 }
-export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeTo,renderRequest,savedRevision,flush}){
+export function ExportDialog({p,open,update,job,onJob,notify,moves,library,assets,modeTo,renderRequest,savedRevision,flush}){
  const preferences=usePreferences()
  const t=translator(preferences.language)
  const [format,setFormat]=useState(preferences.exportFormat)
+ const portrait=portraitSource(p)
+ const head=cinematicSource(p)
  const [busy,setBusy]=useState(false),[connected,status]=useState(null)
  useEffect(()=>{api('health').then(r=>status(r.blender)).catch(()=>status(false))},[])
  const base=p.source==='brandon',parts=exportParts(p),pending=['running','queued'].includes(job?.status)
  const scene=p.mode==='scene',environment=p.mode==='environment',count=scene?visibleInstances(p).length:environment?1:parts.length
+ const staged=scene&&stagedMotion(p)
  const cut=selectedHair(library,p),empty=!base&&!count&&!cut
  useEffect(()=>{
   if(format==='png'&&!empty)modeTo('3D model')
@@ -155,10 +172,24 @@ export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeT
  const beardName=beardStyles.find(style=>style.id===beard)?.label
  const hairColor=hasGroom(p)?parseHairColor(p.hairColor):null
  const hairline=editedLine(p)?getHairline(p):null
+ const [space,setSpace]=useState(null),[check,recheck]=useState(0)
+ function submit(request=api){
+  return scene||environment?buildScene(p,undefined,request):buildCharacter(p,{name:p.name,source:p.source,move:p.move,hair:p.hair,hairFit:p.hairFit,hairInfo,hairColor,hairline,beard,...faceSettings(p),shirt:p.shirt,parts},request)
+ }
+ useEffect(()=>{
+  let active=true
+  setSpace(null)
+  if(format==='blend'&&!staged&&!empty&&supported(p)){
+   submit(preflight)
+    .then(report=>{if(active)setSpace(report)})
+    .catch(error=>{if(active)setSpace({error:error.message})})
+  }
+  return ()=>{active=false}
+ },[format,p,empty,check,preferences,job?.status])
  async function build(){
   onJob({status:'queued'})
   try{
-   let next=scene||environment?await buildScene(p):await buildCharacter(p,{name:p.name,source:p.source,move:p.move,hair:p.hair,hairFit:p.hairFit,hairInfo,hairColor,hairline,beard,...faceSettings(p),shirt:p.shirt,parts})
+   let next=await submit()
    onJob(next)
    while(['queued','running'].includes(next.status)){
     await new Promise(r=>setTimeout(r,1100))
@@ -176,7 +207,10 @@ export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeT
    <select value={format} onChange={e=>setFormat(e.target.value)} disabled={busy}>
     <option value="blend">{t('Blender scene (.blend)')}</option>
     <option value="portable">{preferences.language==='es'?'Proyecto portátil':'Portable project'} (.forma3d)</option>
-    {scene&&<option value="scene">{preferences.language==='es'?'Paquete de escena Unreal':'Unreal scene package'} (.zip)</option>}
+    {portrait&&<option value="portrait">{preferences.language==='es'?'Personaje de Unreal':'Unreal character'} (.zip)</option>}
+    {head&&<option value="cinematic">{preferences.language==='es'?'Cabeza cinematográfica':'Cinematic head'} (.zip)</option>}
+    {scene&&<option value="scene">{preferences.language==='es'?'Paquete de escena para Blender y Unreal':'Blender + Unreal scene package'} (.zip)</option>}
+    {scene&&<option value="cycles">{preferences.language==='es'?'Animación de Cycles':'Cycles animation'} (PNG · WebM)</option>}
     <option value="game">{preferences.language==='es'?'Recurso de juego':'Game asset'} (.glb + .forma.json)</option>
     <option value="png">{t('Rendered image (.png)')}</option>
     <option value="zip">{t('Workflow package (.zip)')}</option>
@@ -184,16 +218,25 @@ export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeT
   </label>
   {format==='game'&&<GameAssetExport project={p} {...{open,notify,busy,setBusy,savedRevision,flush}}/>}
   {format==='portable'&&<PortableExport project={p} {...{busy,setBusy}}/>}
-  {format==='scene'&&scene&&<ScenePackage project={p} {...{busy,setBusy,notify,flush,savedRevision}}/>}
+  {format==='portrait'&&portrait&&<UnrealPortrait project={p} body={portrait} {...{busy,setBusy,connected,flush,savedRevision}}/>}
+  {format==='cinematic'&&head&&<CinematicHead key={head.key} project={p} {...{head,busy,setBusy,connected,flush,savedRevision}}/>}
+  {['scene','cycles'].includes(format)&&scene&&<ScenePackage key={format} project={p} movie={format==='cycles'} connected={connected}
+   selectItem={id=>{update({active:id});open(null)}} {...{busy,setBusy,notify,flush,savedRevision}}/>}
   {(format==='png'||format==='blend')&&<>
    {empty&&<p className="warning">{t(scene?'Show at least one scene item to export.':!object&&assets.hair?'Choose a library hairstyle or add a GLB or OBJ mesh to enable Blender export.':'Add a GLB or OBJ mesh to enable Blender export.')}</p>}
    {connected===false&&<p className="warning">{t('Blender is unavailable. Check the local installation.')}</p>}
    {!supported(p)&&<p className="warning">{t('Restore the saved head revision before exporting this character.')}</p>}
   </>}
   {format==='png'&&!empty&&<div className="exportBlock">
-   <RenderOptions request={renderRequest} lighting={lightingFor(p)} disabled={!connected||!supported(p)} close={()=>open(null)}/>
+   <RenderOptions request={renderRequest} lighting={lightingFor(p)} disabled={!connected||!supported(p)} project={p} open={open} close={()=>open(null)}/>
   </div>}
-  {format==='blend'&&<div className="exportBlock"><h2>{t('Blender scene')}</h2>
+  {format==='blend'&&scene&&needsSceneBake(p)&&<div className="exportBlock">
+   <p>{preferences.language==='es'?'Para conservar la animación por fotogramas, extrae el ZIP y ejecuta ImportBlender.py en Blender. Después guarda la escena como .blend.':
+    'To keep every animation frame, extract the ZIP and run ImportBlender.py in Blender. Then save the scene as a .blend.'}</p>
+   <button className={staged?'primary full':'textButton'} disabled={busy} onClick={()=>setFormat('scene')}>{preferences.language==='es'?
+   'Exportar la animación completa con cámaras e interacciones (.zip)':'Export full animation with cameras and interactions (.zip)'}</button>
+  </div>}
+  {format==='blend'&&!staged&&<div className="exportBlock"><h2>{t('Blender scene')}</h2>
   {p.necklace?.enabled&&base&&<p>{t(p.necklace.pendant?'Curb chain and pendant':'Curb chain')} · {t('Check clearance during movement in Blender.')}</p>}
   {piercingSummary(p)&&<p>{piercingSummary(p)} · {t('Attached to the character')}</p>}
   {wristSummary(p)&&<p>{wristSummary(p)} · {t('Fitted to the wrists')}</p>}
@@ -208,11 +251,15 @@ export function ExportDialog({p,open,job,onJob,notify,moves,library,assets,modeT
    scene?<p>{t('Save the visible characters and objects together in an editable Blender scene. Studio characters can require substantial disk space.')}</p>:
    <p>{t(base?'Save a new .blend with the selected hair, beard, shirt and action. Each full copy uses about 770 MB.':'Save a new .blend with your visible parts, transforms, lights and camera.')} {t(object?'Objects keep their material edits, pivots and rotation loops.':'Imported pieces remain separate and need rigging in Blender.')}</p>}
   {cut&&<p>{t('Includes editable hair curves. Check the hairline and shoulder clearance in Blender.')}</p>}
-  <button className="primary full" onClick={build} disabled={!supported(p)||pending||!connected||empty}>{pending?<><LoaderCircle className="spin"/>{t(job.status==='queued'?'Queued…':'Building scene…')}</>:<><Box/>{t('Save Blender copy')}</>}</button>
+  {scene&&!!p.cameraViews?.length&&<small>{preferences.language==='es'?
+   'Cada cámara guardada incluye una escena vinculada en Blender con su encuadre original.':
+   'Each saved camera has a linked Blender scene with its original framing.'}</small>}
+  {!empty&&supported(p)&&!pending&&<SpaceReport report={space} open={open} recheck={()=>recheck(n=>n+1)}/>}
+  <button className="primary full" onClick={build} disabled={!supported(p)||pending||!connected||empty||!space||space.low||!!space.error}>{pending?<><LoaderCircle className="spin"/>{t(job.status==='queued'?'Queued…':'Building scene…')}</>:<><Box/>{t('Save Blender copy')}</>}</button>
   {pending&&<small>{t('You can close this panel while Blender works.')}</small>}
   {job?.status==='done'&&<div className="result"><strong><Check/>{t('Saved Blender copy')}</strong><code>{job.path}</code><button className="textButton" onClick={async()=>{try{await navigator.clipboard.writeText(job.path);notify(t('Path copied.'))}catch{notify(t('Select the path to copy it.'))}}}><Copy/>{t('Copy path')}</button></div>}
   {job?.status==='error'&&<p className="warning long">{t(job.error)}</p>}</div>}
   {format==='zip'&&<div className="exportBlock"><h2>{t('Workflow package')}</h2><p>{environment?t('Includes the environment settings and a self-contained GLB.'):scene?t('Includes the scene layout and imported files for all items, including hidden ones.'):object?t('Includes project settings, original meshes, hidden objects and reference photos.'):t('Download the brief, settings, review notes, step prompts and all uploaded files, including hidden parts.')}{!environment&&!object&&(scene||assets.template||assets.hair)&&' '+t('Local templates and libraries stay in Forma3D.')}</p>
-  <button className="primary full" disabled={busy} onClick={async()=>{setBusy(true);try{await saveArchive(p,hairInfo,preferences)}catch(e){notify(e.message)}finally{setBusy(false)}}}><FileArchive/>{t(busy?'Packing…':'Download ZIP')}</button></div>}
+  <WorkflowDownload project={p} {...{hairInfo,preferences,busy,setBusy}}/></div>}
  </Modal>
 }

@@ -1,8 +1,24 @@
 .portable>label{display:flex;align-items:center;gap:.6rem;line-height:1.4}
 .portable input[type=checkbox]{width:1rem;height:1rem;accent-color:var(--accent);flex:none}
 .portable input[type=file]{display:block;width:100%;max-width:100%;cursor:pointer}
+.portableChoices,.scanPortraits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem}
+.portableChoices{background:var(--bg);border:1px solid var(--border);padding:.24rem;border-radius:.65rem}
+.portableChoices button,.scanPortraits button{border:1px solid transparent;color:var(--muted);font-size:.93rem;line-height:1.35;min-height:2.4rem;padding:.35rem}
+.portableChoices button:enabled:hover,.scanPortraits button:enabled:hover{background:var(--hover);color:inherit}
+.portable .portableChoices [aria-pressed=true],.portable .scanPortraits [aria-pressed=true]{color:var(--accent);border-color:currentColor;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.scanPortraits{align-self:center;width:min(100%,23rem);gap:.8rem}
+.scanPortraits button{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem;border-color:var(--border);padding:.35rem .35rem .5rem}
+.scanPortraits img{width:100%;aspect-ratio:4/5;border-radius:.24rem;object-fit:cover}
+.scanPortraits svg{position:absolute;right:.7rem;top:.7rem;background:var(--accent);color:var(--bg);width:1.45rem;height:1.45rem;stroke-width:2.6;padding:.15rem;border-radius:50%}
+.scanCredit a{display:inline;color:var(--accent);text-decoration:underline;text-underline-offset:.18em}
+.scanPortraits .scanPair{grid-column:1/-1;display:flex;align-items:center;justify-content:center;padding:.5rem;gap:.55rem}
+.scanPortraits .scanPair svg{position:static;background:transparent;color:inherit;stroke-width:1.8;padding:0;width:1.14rem;height:1.14rem}
 .portableContents{display:grid;gap:.4rem;overflow-wrap:anywhere;padding:.85rem;border:1px solid var(--border);border-radius:.7rem}
 .portableContents summary{cursor:pointer}
 .portableContents ul{max-height:9rem;overflow:auto;padding-left:1.2rem}
+.portableEstimate{display:grid;gap:.35rem;border-top:1px solid var(--border);padding-top:.6rem;margin-top:.15rem}
+.portableEstimate meter{width:100%;height:.65rem}
+.portableEstimate>div{display:flex;justify-content:space-between;gap:.5rem;font-size:.86rem}
+.portableEstimate b{flex:none;font-weight:500;font-variant-numeric:tabular-nums}
 .pickerContent .pickerTitleRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-bottom:1.35rem}
 .pickerContent .pickerTitleRow h1{margin:0}

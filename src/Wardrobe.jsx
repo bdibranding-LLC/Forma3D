@@ -15,6 +15,7 @@ import {availableWrist,newWristPiece,validWristPiece,validWristwear,wristKinds,w
 import RingEditor,{RingIcon} from './RingEditor'
 import {availableFinger,fingerName,newRing,ringStyles,validRing,validRings} from './rings'
 import Viewport from './Viewport'
+import GarmentDesigner from './GarmentDesigner.jsx'
 import './wardrobe.css'
 
 const favorites=createFavoriteStore(globalThis.window,'forma.wardrobeFavorites.v1',key=>typeof key==='string'&&key.length<=100)
@@ -80,6 +81,7 @@ function GarmentEditor({p,file,channel,update,show,modeTo}){
    <ColorRow file={file} channel={channel} choose={choose}/>
   </div>
   {paired&&<p className="wardHelp">Fit moves the hoodie and shirt together. Color and visibility are independent.</p>}
+  {['Top','Trousers'].includes(file.kind)&&<GarmentDesigner key={file.key} {...{file,on,update,modeTo,p}}/>}
   <Transform p={p} file={file} title={paired?'Shared fit':'Fit '+name.toLowerCase()} update={patch=>{update(patch);modeTo('3D model')}}/>
  </>
 }

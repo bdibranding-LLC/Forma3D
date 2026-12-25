@@ -2,60 +2,22 @@ import {AnimationClip,Box3,LoadingManager,Matrix4,Quaternion,QuaternionKeyframeT
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {rigBody} from './bodyRig.js'
+import {addSkinMaps,separateSkinMaps} from './portraitGLB.js'
 import {readMotionGLB,readSkeleton,animateRiggedGLB,compactFaceTargets} from './motionGLB.js'
-import {expressionTracks} from './expressionTracks.js'
+import {compactMotionHolds} from './motionHolds.js'
+import {expressionSupport,expressionTracks} from './expressionTracks.js'
+import {armLayerTracks} from './armLayer.js'
+import {scanSpeaker,speakingClip} from './scanDialogue.js'
 import {prepareFace} from './faceMotion.js'
-import {fingerTracks,prepareFingers} from './fingerMotion.js'
+import {fingerTracks,prepareFingers,supportedHands} from './fingerMotion.js'
+import {humanoid,unsupported} from './humanoidBones.js'
 
 const sides=['Left','Right']
-const unsupported='Use a rigged humanoid GLB with hips, arms, hands, legs and feet, or a local Forma3D body.'
 const point=bone=>bone.getWorldPosition(new Vector3())
 const rotation=bone=>bone.getWorldQuaternion(new Quaternion())
 const difference=(a,b)=>a.clone().sub(b)
 const middle=(a,b)=>a.clone().lerp(b,.5)
 const up=new Vector3(0,1,0)
-
-// Match anatomical chains, including Mixamo, common Blender L/R suffixes and
-// intermediary twist bones. Unrecognized joints keep their local bind pose.
-const names=new Map([
- ['hips','Hips'],['pelvis','Hips'],['spine','Spine'],['chest','Chest'],
- ['spine2','Chest'],['spine02','Chest'],['neck','Neck'],['head','Head']
-])
-for(const side of sides){
- for(const [name,aliases] of Object.entries({
-  Shoulder:['shoulder','clavicle'],UpperArm:['upperarm','arm'],LowerArm:['lowerarm','forearm'],
-  Hand:['hand','wrist'],UpperLeg:['upperleg','upleg','thigh'],LowerLeg:['lowerleg','leg','shin','calf'],
-  Foot:['foot','ankle'],Toes:['toes','toe','toebase','ball']
- })){
-  for(const alias of aliases){
-   names.set(side.toLowerCase()+alias,side+name)
-   names.set(alias+side[0].toLowerCase(),side+name)
-  }
- }
-}
-
-function humanoid(root){
- const bones={}
- root.traverse(bone=>{
-  if(!bone.isBone)return
-  const key=bone.name.toLowerCase().replace(/^.*[:|]/,'').replace(/[^a-z0-9]/g,'').replace(/^(mixamorig\d*|def)/,'')
-  const name=names.get(key)
-  if(!name)return
-  if(bones[name])throw Error('Choose a GLB with a single humanoid skeleton.')
-  bones[name]=bone
- })
- const chain=(...names)=>{
-  for(let i=1;i<names.length;i++){
-   const base=bones[names[i-1]],end=bones[names[i]]
-   if(!base||!end||!base.getObjectById(end.id))throw Error(unsupported)
-  }
- }
- for(const side of sides){
-  chain('Hips',side+'UpperArm',side+'LowerArm',side+'Hand')
-  chain('Hips',side+'UpperLeg',side+'LowerLeg',side+'Foot')
- }
- return bones
-}
 
 // Quaternion of the anatomical axes (character left, up, forward).
 function axes(across,vertical,fallback){
@@ -178,6 +140,13 @@ function solveRig(bones,root){
  }
 }
 
+// Keep one bind-pose solve for an interactive preview. Baking still uses
+// motionClip so a recording gets the same cleanup as a source video.
+export function liveBodyPose(root){
+ root.updateMatrixWorld(true)
+ return solveRig(humanoid(root),root)
+}
+
 export function motionClip(root,{frames,fps,duration}){
  if(!Array.isArray(frames)||frames.length<2||!Number.isFinite(fps)||fps<=0||
     !Number.isFinite(duration)||duration<=(frames.length-2)/fps||
@@ -219,9 +188,9 @@ export function motionClip(root,{frames,fps,duration}){
  ])
 }
 
-// Every channel uses the same time samples, including the final held frame.
+// Solve every channel at the same times before compressing exact holds.
 // Close-ups skip the body solve entirely, leaving the authored pose intact.
-export function performanceClip(root,capture,{source,settings,json,onBindings}={}){
+export function performanceClip(root,capture,{source,settings,json,onBindings,file}={}){
  const {face,hands,duration,frames,fps}=capture
  const useFace=face?.some(Boolean)
  const useHands=hands&&(hands.Left?.some(Boolean)||hands.Right?.some(Boolean))
@@ -230,19 +199,26 @@ export function performanceClip(root,capture,{source,settings,json,onBindings}={
   if(useFace)prepareFace(root,source,settings)
  }
  root.updateMatrixWorld(true)
- const clip=capture.body===false?new AnimationClip('Video motion',duration,[]):motionClip(root,capture)
+ const speaker=capture.dialogue&&capture.accents?.length&&useFace&&scanSpeaker(root,file)
+ const speech=speaker?speakingClip(speaker,capture):null
+ const clip=speech?.clip??(capture.body===false?new AnimationClip('Video motion',duration,[]):motionClip(root,capture))
  const times=clip.tracks[0]?.times??Float32Array.from([...frames.map((_,i)=>i/fps),duration])
  const bound=new Set()
- if(useHands)clip.tracks.push(...fingerTracks(root,capture,times,bound))
+ // Speech already contains the scan's body and hand channels. Otherwise
+ // layer the authored keys first and replace only measured finger samples.
+ const base=speech?[]:armLayerTracks(root,file,json?.asset?.extras?.formaGait,capture,times)
+ const pose=new Map(base.map(track=>[track.name,track]))
+ if(useHands)for(const track of fingerTracks(root,capture,times,bound,pose))pose.set(track.name,track)
  if(useFace){
-  const weights=expressionTracks(root,face,times,json,capture.sync?bound:null)
+  const weights=expressionTracks(root,speech?.faces??face,times,json,capture.sync?bound:null)
   if(!capture.sync&&weights.length)bound.add('face')
   clip.tracks.push(...weights)
  }
- if(!clip.tracks.length)
+ if(!clip.tracks.length&&!bound.size)
   throw Error('The tracked details do not match this rig. Use a Forma3D character or a GLB with named facial shapes or finger joints.')
+ clip.tracks.push(...pose.values())
  onBindings?.(bound)
- return clip
+ return compactMotionHolds(clip,!!json)
 }
 
 function motionSource(bytes,file,body=true){
@@ -258,20 +234,40 @@ export function checkMotionRig(bytes,file,body=true){
  if(body&&skeleton)solveRig(humanoid(skeleton.root))
 }
 
+export function inspectMotionRig(bytes,file){
+ const {json,skeleton}=motionSource(bytes,file,false)
+ // Forma rigs generate facial controls and finger joints during binding.
+ if(!skeleton||isLocalWalk(file)){
+  if(skeleton)solveRig(humanoid(skeleton.root))
+  return {body:true,face:true,fingers:true,lipSync:true,tongue:true,useAudio:true,handSides:sides}
+ }
+ const {root}=skeleton
+ root.updateMatrixWorld(true)
+ // Imported facial close-ups and hands can work without a full humanoid.
+ let body=true
+ try{solveRig(humanoid(root))}catch{body=false}
+ const handSides=supportedHands(root),bound=expressionSupport(root,json)
+ const lipSync=bound.has('lips')
+ return {body,face:bound.has('face'),fingers:handSides.length>0,handSides,
+  lipSync,tongue:lipSync&&bound.has('tongue'),useAudio:lipSync}
+}
+
+const isLocalWalk=file=>file.generatedBy==='local'&&file.walkCycle&&file.bodySettings
+
 export async function retargetMotion(bytes,file,capture,onBindings){
  const glb=motionSource(bytes,file,capture.body)
  // Existing local walks carry the body skeleton but need newly bound
  // fingers and facial targets. Ordinary imports retain their binary assets.
- const localWalk=file.generatedBy==='local'&&file.walkCycle&&file.bodySettings
- if(glb.skeleton&&!(localWalk&&(capture.face||capture.hands))){
-  const clip=performanceClip(glb.skeleton.root,capture,{json:glb.json,onBindings})
+ if(glb.skeleton&&!(isLocalWalk(file)&&(capture.face||capture.hands))){
+  const clip=performanceClip(glb.skeleton.root,capture,{json:glb.json,onBindings,file})
   return animateRiggedGLB(glb,clip,file.videoMotion===true)
  }
  const manager=new LoadingManager().setURLModifier(()=>{throw Error('Choose a self-contained local Forma3D body.')})
- const {scene}=await new GLTFLoader(manager).parseAsync(bytes,'')
+ const {geometry,images}=file.bodySettings?.detail==='portrait'?separateSkinMaps(bytes):{geometry:bytes}
+ const {scene}=await new GLTFLoader(manager).parseAsync(geometry,'')
  if(glb.native)(await import('./brandonWalkRig.js')).normalizeBrandonWalk(scene)
  const root=glb.native||glb.skeleton?scene:rigBody(scene,file.bodySettings).root
- const clip=performanceClip(root,capture,{source:glb.native?'brandon':'local',settings:file.bodySettings,onBindings})
+ const clip=performanceClip(root,capture,{source:glb.native?'brandon':'local',settings:file.bodySettings,onBindings,file})
  const data=await new GLTFExporter().parseAsync(root,{binary:true,animations:[clip]})
- return capture.face?.some(Boolean)?compactFaceTargets(data):data
+ return addSkinMaps(capture.face?.some(Boolean)?compactFaceTargets(data):data,images)
 }

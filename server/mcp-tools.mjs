@@ -172,13 +172,15 @@ export function createFormaMcp(port,allowWrites=false){
   },{write:true,destructive:true})
  tool('export','Save one game GLB and .forma.json with the active profile and optional Blender companion files. A scene requires the instanceId of one eligible walk or take. Game exports return paths directly. For blend or PNG, queue a Blender job and poll forma_get_job.',
   {projectId,revision,format:z.enum(['blend','preview','final','game']),
+   includeClips:z.boolean().optional().describe('For game props only. Preserve rigid GLB clips by default. Set false when exporting a static prop with LODs or collision.'),
    instanceId:projectId.optional().describe('Only for game exports of a scene. Use an instanceId from forma_get_scene gameAssets.')},
-  async({api,workspace,health,library},{projectId,revision,format,instanceId})=>{
+  async({api,workspace,health,library},{projectId,revision,format,instanceId,includeClips})=>{
    if(format==='game'){
     if(health.integrations!=='enabled')throw Error('Game exports require write access in Forma3D.')
     if(!health.gameProfile||health.settingsRevision===undefined)throw Error('Restart Forma3D to enable game exports.')
-    return api('mcp/handoff','POST',{projectId,revision,instanceId,settingsRevision:health.settingsRevision})
+    return api('mcp/handoff','POST',{projectId,revision,instanceId,includeClips,settingsRevision:health.settingsRevision})
    }
+   if(includeClips!==undefined)throw Error('Only game prop exports accept includeClips.')
    if(instanceId!==undefined)throw Error('Only game exports of a scene accept an instanceId.')
    const db=await workspace(revision)
    const p=getProject(db,projectId)

@@ -9,6 +9,7 @@ export default function CleanupReport({value,expanded=false}){
  if(!data)return null
  const {before,after,applied,skipped}=data
  const steps={
+  eyes:s('Forma3D eyes and individual lashes','ojos Forma3D y pestañas individuales'),
   height:s('height','altura'),ground:s('base pivot','pivote'),yaw:s('rotation','rotación')+' '+data.yaw+'°',
   weld:s('vertices merged','vértices unidos'),normals:s('normals','normales'),loose:s('loose geometry','geometría suelta'),
   islands:s('small pieces','piezas pequeñas'),triangles:s('triangle budget','presupuesto de triángulos'),

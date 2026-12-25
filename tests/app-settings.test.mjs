@@ -145,6 +145,7 @@ test('recovery window follows the configured limit and retains only the newest s
  let revision=null
  for(let i=0;i<8;i++){
   const saved=project(revision)
+  saved.projects[0].brief='Edit '+i
   assert.equal((await request('workspace',saved)).status,200)
   revision=saved.writeId
  }

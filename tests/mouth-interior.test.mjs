@@ -5,6 +5,108 @@ import {bodyModel} from '../src/bodyModel.js'
 import {rigBody} from '../src/bodyRig.js'
 import {prepareFace} from '../src/faceMotion.js'
 import {addMouthInterior} from '../src/mouthInterior.js'
+import {applyExpression} from '../src/portraitExpressions.js'
+
+test('Portrait crowns sit in scalloped gums and only the lower arch follows the jaw',()=>{
+ const {root}=rigBody(bodyModel({detail:'portrait',hair:'bald',height:1.78}))
+ const meshes=prepareFace(root,'local')
+ const interior=root.getObjectByName('OralInterior')
+ const {attributes:{position,color,normal},index,morphAttributes}=interior.geometry
+ const jaw=morphAttributes.position[interior.morphTargetDictionary.jawOpen]
+ assert.ok(normal.array.every(Number.isFinite))
+ // Inspect connected surfaces without depending on the order of the
+ // teeth, gum bands, tongue and lining in the exported vertex buffer.
+ const edges=Array.from({length:position.count},()=>[])
+ for(let i=0;i<index.count;i+=3){
+  const [a,b,c]=[index.getX(i),index.getX(i+1),index.getX(i+2)]
+  edges[a].push(b,c);edges[b].push(a,c);edges[c].push(a,b)
+ }
+ const seen=new Set(),arches=[[],[]]
+ for(let i=0;i<edges.length;i++){
+  if(seen.has(i))continue
+  const island=new Set([i])
+  for(const v of island){
+   seen.add(v)
+   for(const j of edges[v])island.add(j)
+  }
+  const delta=jaw.getY(i),vertices=[...island]
+  if(vertices.some(j=>jaw.getY(j)!==delta))continue
+  const lower=Number(delta<0)
+  assert.ok(Math.abs(delta+.0215*lower)<1e-6)
+  arches[lower].push(vertices)
+ }
+ for(const [lower,arch] of arches.entries()){
+  // Classify by chroma so shadowed premolars remain distinct from gum.
+  const enamel=arch.filter(ids=>ids.every(i=>color.getY(i)>.65*color.getX(i)))
+  assert.equal(enamel.length,10)
+  const gum=arch.filter(ids=>!enamel.includes(ids))
+  assert.equal(gum.length,1)
+  const margin=x=>Math.min(...gum[0].filter(i=>Math.abs(position.getX(i)-x)<.0006)
+   .map(i=>(lower?-1:1)*position.getY(i)))
+  assert.ok(margin(lower?.00275:.0042)-margin(0)>.002)
+  const z=enamel.map(ids=>Math.max(...ids.map(i=>position.getZ(i))))
+  assert.ok(Math.max(...z)-Math.min(...z)>.01)
+  const light=enamel.map(ids=>Math.max(...ids.map(i=>color.getY(i))))
+  assert.ok(Math.min(...light)<.65*Math.max(...light))
+ }
+ const probe=(x,y)=>new Raycaster(new Vector3(x*.001,y*.001,.15),new Vector3(0,0,-1))
+  .intersectObjects(meshes,false)[0]
+ for(const side of [-1,1])assert.notEqual(probe(3*side,1592).object,interior)
+ applyExpression(meshes,'smile',1)
+ for(const side of [-1,1]){
+  const tooth=probe(3*side,1592)
+  assert.equal(tooth.object,interior)
+  assert.ok(color.getY(tooth.face.a)>.4)
+  assert.equal(Math.abs(jaw.getY(tooth.face.a)),0)
+  // No skin peeking through the outer lip corners.
+  assert.ok(probe(21*side,1596).object.name.startsWith('Oral'))
+ }
+})
+
+test('Portrait lip pigment meets the surrounding skin and the smile stays rounded',()=>{
+ const model=bodyModel({detail:'portrait',hair:'bald',height:1.78,skin:'#774834'})
+ const skin=model.getObjectByName('Head sculpt').material.color
+ for(const name of ['Upper lip','Lower lip']){
+  const lip=model.getObjectByName(name)
+  const {color}=lip.geometry.attributes
+  assert.ok(lip.material.color.equals(skin))
+  // Compare the centre of the coloured pad with the transition to skin.
+  const middle=4*61+30,edge=8*61+30
+  assert.ok(color.getY(middle)<.78*color.getX(middle))
+  assert.ok(color.getY(edge)>.9*color.getX(edge))
+  assert.ok(color.getY(edge)>.8)
+ }
+ const {root}=rigBody(model)
+ const meshes=prepareFace(root,'local')
+ const lips=meshes.find(m=>m.material.name==='Lips')
+ const positions=lips.geometry.attributes.position
+ const left=Array.from({length:positions.count},(_,i)=>i)
+  .filter(i=>positions.getX(i)>.02399).sort((a,b)=>positions.getY(a)-positions.getY(b))[8]
+ const rest=lips.getVertexPosition(left,new Vector3())
+ applyExpression(meshes,'smile',1)
+ const delta=lips.getVertexPosition(left,new Vector3()).sub(rest)
+ assert.ok(delta.x>.002&&delta.x<.004)
+ assert.ok(delta.z<-.002)
+
+ // Follow a point on the outer rim through both poses. Skin immediately
+ // above it must remain level with the lip, even when the mouth opens.
+ for(const side of [-1,1]){
+  let edge=-1
+  for(let i=0;i<positions.count;i++){
+   if(Math.abs(positions.getX(i)-side*.0208)>.00001)continue
+   if(edge<0||positions.getY(i)>positions.getY(edge))edge=i
+  }
+  assert.ok(edge>=0)
+  for(const name of ['smile','surprise']){
+   applyExpression(meshes,name,1)
+   const {x,y,z}=lips.getVertexPosition(edge,new Vector3())
+   const ray=new Raycaster(new Vector3(x,y+.00018,.15),new Vector3(0,0,-1))
+   const hit=ray.intersectObjects(meshes,false)[0]
+   assert.equal(hit.object.material.name,'Skin')
+   assert.ok(Math.abs(z-hit.point.z)<.00055,name+' lip corner')
+  }
+ }
+})
 
 test('the closed lips hide the dental arch and opening the jaw reveals the teeth and tongue',()=>{
  const {root}=rigBody(bodyModel())

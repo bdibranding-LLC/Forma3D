@@ -1,5 +1,31 @@
 import {BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial} from 'three'
-import {normalizeEnvironment} from './environmentSettings.js'
+import {normalizeEnvironment,elevation} from './environmentSettings.js'
+import {finishPlant,conifer,understory,dressRoom,scanUVs,scanTint} from './forestDetail.js'
+import {broadleaf} from './canopy.js'
+
+// A preview remembers how a chosen paint colour was shaded, independently
+// of the final, clamped vertex values. Black and saturated colours can thus
+// be edited repeatedly without losing the plank grain or foliage variation.
+function paint(p,key) {
+  const color=new Color(p[key])
+  if(p.palette) color.paint={palette:p.palette,key,gain:1}
+  return color
+}
+
+function tone(color,light) {
+  const tint=color.clone().multiplyScalar(light)
+  if(color.paint) tint.paint={...color.paint,gain:color.paint.gain*light}
+  return tint
+}
+
+function register(palette,key,attribute,apply) {
+  if(!palette.has(key))palette.set(key,[])
+  palette.get(key).push(color=>{
+    apply(color,attribute.array)
+    scanTint(attribute)
+    attribute.needsUpdate=true
+  })
+}
 
 // Keep the assemblies portable. Each surface is a single ordinary indexed
 // mesh, including repeated planks and trees. No shaders or texture files.
@@ -10,10 +36,16 @@ class Surface {
     this.points = []
     this.colors = []
     this.indices = []
+    this.paints = new Map()
   }
   vertex(point, color) {
     const index = this.points.length / 3
     this.points.push(...point)
+    if(color.paint) {
+      const {palette,key,gain}=color.paint
+      if(!this.paints.has(key)) this.paints.set(key,{palette,samples:[]})
+      this.paints.get(key).samples.push(this.colors.length,gain)
+    }
     this.colors.push(Math.min(1,color.r), Math.min(1,color.g), Math.min(1,color.b))
     return index
   }
@@ -42,6 +74,16 @@ class Surface {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position',new Float32BufferAttribute(this.points,3))
     geometry.setAttribute('color',new Float32BufferAttribute(this.colors,3))
+    for(const [key,{palette,samples}] of this.paints){
+      register(palette,key,geometry.attributes.color,(color,array)=>{
+        for(let i=0;i<samples.length;i+=2){
+          const at=samples[i],gain=samples[i+1]
+          array[at]=Math.min(1,color.r*gain)
+          array[at+1]=Math.min(1,color.g*gain)
+          array[at+2]=Math.min(1,color.b*gain)
+        }
+      })
+    }
     geometry.setIndex(this.indices)
     geometry.computeVertexNormals()
     const material = new MeshStandardMaterial({name:this.name,vertexColors:true,roughness:.83,...this.material})
@@ -52,6 +94,7 @@ class Surface {
     mesh.receiveShadow = true
     if (ground) mesh.userData.ground = true
     parent.add(mesh)
+    return geometry.attributes.color
   }
 }
 
@@ -63,13 +106,13 @@ function random(seed) {
   }
 }
 
-const tone = (color, light) => color.clone().multiplyScalar(light)
 const mix = (a,b,t) => a+(b-a)*t
 
-function parquet(room, {width,depth,floorColor}) {
+function parquet(room, p) {
+  const {width,depth}=p
   const boards = new Surface('Oak planks',{roughness:.55})
   const base = new Surface('Foundation')
-  const wood = new Color(floorColor)
+  const wood = paint(p,'floorColor')
   const rand = random(397)
   const w = width/2, d = depth/2
   base.box(-w,w,-.16,0,-d,d,tone(wood,.45),true)
@@ -156,13 +199,18 @@ function hingedDoor(wall,left,right,height,angle,paint) {
 }
 
 const thickness = .15
-function buildWall(parent, p, side) {
+function buildWall(parent, p, side, segment) {
   const wall = new Group()
   wall.userData.role = 'Walls'
   const w = p.width/2, d = p.depth/2, h = p.height
-  const width = (side ? p.depth : p.width)-thickness
-  const start = side ? 0 : -thickness
-  if (side) {
+  const width = segment?Math.hypot((segment[2]-segment[0])*p.width/12,(segment[3]-segment[1])*p.depth/12):(side ? p.depth : p.width)-thickness
+  const start = side||segment ? 0 : -thickness
+  if(segment){
+    wall.name='Plan wall '+parent.children.length
+    wall.position.set(-w+segment[0]*p.width/12,0,-d+segment[1]*p.depth/12)
+    wall.rotation.y=-Math.atan2((segment[3]-segment[1])*p.depth,(segment[2]-segment[0])*p.width)
+    wall.translateZ(thickness/2)
+  }else if (side) {
     wall.name = 'Side wall'
     wall.position.set(-w+thickness,0,d)
     wall.rotation.y = Math.PI/2
@@ -174,16 +222,16 @@ function buildWall(parent, p, side) {
   // Both walls are built in local coordinates with +Z facing the room.
   const plaster = new Surface('Plaster')
   const trim = new Surface('Millwork',{roughness:.65})
-  const paint = new Color(p.wallColor), ivory = new Color(p.trimColor)
-  const panel = tone(paint,.78)
-  const opening = side ? p.door : p.window
-  const center = side ? width*.38 : width/2
+  const plasterColor = paint(p,'wallColor'), ivory = paint(p,'trimColor')
+  const panel = tone(plasterColor,.78)
+  const opening = segment?segment[4]!==0&&width>=1.4:side ? p.door : p.window
+  const center = side&&!segment ? width*.38 : width/2
   const span = side ? 1.05 : width*.6
   const left = center-span/2, right = center+span/2
   const bottom = side ? 0 : .87
   const top = side ? 2.14 : h-.29
   function block(a,b,y0,y1) {
-    plaster.box(a,b,y0,y1,-thickness,0,paint)
+    plaster.box(a,b,y0,y1,-thickness,0,plasterColor)
   }
   if (!opening) block(start,width,0,h)
   else {
@@ -227,13 +275,14 @@ function buildWall(parent, p, side) {
     trim.box(a,side && b===width ? b-projection : b,y0,y1,0,projection,color)
   }
   function panelling(a,b) {
+    if(b-a<.06)return
     band(a,b,0,.13,.047,ivory)
     band(a,b,.13,.158,.035,ivory)
     band(a,b,.158,.65,.014,panel)
     const count = Math.max(1,Math.round((b-a)/.56))
     for (let i=0;i<count;i++) {
       const x = mix(a,b,(i+.5)/count)
-      trim.box(x-.02,x+.02,.158,.65,.014,.027,tone(paint,.89))
+      trim.box(x-.02,x+.02,.158,.65,.014,.027,tone(plasterColor,.89))
     }
     band(a,b,.65,.692,.03,ivory)
     band(a,b,.692,.719,.052,ivory)
@@ -270,8 +319,10 @@ function hills(root, p) {
   const nx=Math.min(100,Math.ceil(width*3)), nz=Math.min(100,Math.ceil(depth*3))
   const soil = new Surface('Soil strata')
   const land = new Surface('Meadow')
-  const grass = new Color(p.groundColor)
-  const moss = grass.clone().multiply(new Color('#94B295'))
+  const grass = paint(p,'groundColor')
+  const mossTint = new Color('#94B295')
+  const moss = grass.clone().multiply(mossTint)
+  const shading=p.palette&&new Float64Array((nx+1)*(nz+1)*3)
   const granite = new Color('#968E80')
   const noise = noiseField(seed)
   const at = (x,z) => z*(nx+1)+x
@@ -286,11 +337,16 @@ function hills(root, p) {
       const far=1-.83*smooth((v-.32)/.63)
       const broad=noise(u*4.5,v*4.5), detail=noise(u*13,v*13)
       const altitude=edge*far*(.08+.78*broad+.14*detail)
-      const point=[width*(u-.5),relief*altitude,depth*(v-.5)]
+      const point=[width*(u-.5),relief*altitude+elevation(p.heights,u,v),depth*(v-.5)]
       grid.push(point)
-      const color=tone(grass,.68+.38*detail+.18*noise(7*u,7*v))
-      color.lerp(moss,smooth(.58*edge+.9*noise(5*u+9,5*v+9)-.37))
-      color.lerp(granite,.8*smooth((altitude-.38)/.35)*Math.min(1,relief))
+      const light=.68+.38*detail+.18*noise(7*u,7*v)
+      const mossMix=smooth(.58*edge+.9*noise(5*u+9,5*v+9)-.37)
+      const rockMix=.8*smooth((altitude-.38)/.35)*Math.min(1,relief)
+      if(shading){
+        const i=3*at(x,z)
+        shading[i]=light;shading[i+1]=mossMix;shading[i+2]=rockMix
+      }
+      const color=grass.clone().multiplyScalar(light).lerp(moss,mossMix).lerp(granite,rockMix)
       land.vertex(point,color)
       if (x && z) {
         const a=at(x-1,z-1), b=at(x-1,z), c=at(x,z), d=at(x,z-1)
@@ -298,13 +354,22 @@ function hills(root, p) {
       }
     }
   }
-  land.finish(root,'Ground',true)
+  const meadow=land.finish(root,'Ground',true)
+  if(shading) register(p.palette,'groundColor',meadow,(base,array)=>{
+    const green=base.clone().multiply(mossTint),sample=new Color()
+    for(let i=0;i<shading.length;i+=3){
+      sample.copy(base).multiplyScalar(shading[i]).lerp(green,shading[i+1]).lerp(granite,shading[i+2])
+      array[i]=Math.min(1,sample.r)
+      array[i+1]=Math.min(1,sample.g)
+      array[i+2]=Math.min(1,sample.b)
+    }
+  })
   const border=[]
   for (let k=0;k<nz;k++) border.push(grid[at(0,k)])
   for (let k=0;k<nx;k++) border.push(grid[at(k,nz)])
   for (let k=nz;k>0;k--) border.push(grid[at(nx,k)])
   for (let k=nx;k>0;k--) border.push(grid[at(k,0)])
-  const base=-Math.min(1.6,.05*Math.min(width,depth))
+  const base=(p.heights?Math.min(0,...p.heights)/100:0)-Math.min(1.6,.05*Math.min(width,depth))
   const dark=new Color('#574538'), clay=new Color('#946C4E')
   const sod=tone(grass,.56)
   for (let i=0;i<border.length;i++) {
@@ -337,16 +402,20 @@ function ring(count, angle, x,y,z, radius, rand) {
 }
 
 function forest(root,p,height) {
-  if (!p.trees) return
+  if (!p.trees&&!p.grove?.length) return
   const wood = new Surface('Bark')
-  const leaves = new Surface('Firs')
+  const leaves = p.canopy ? new Surface('Canopy',{side:DoubleSide,roughness:.47})
+    : new Surface('Firs',p.filmSet?{side:DoubleSide}:undefined)
+  if(p.filmSet)leaves.flex=[]
+  const sprigs=random(p.seed+147)
   const bark = new Color('#805335')
-  const green = new Color(p.treeColor)
+  const green = paint(p,'treeColor')
+  const moss = paint(p,'groundColor')
   const rand = random(p.seed+181)
   const {width,depth} = p
   const size = Math.min(1.35,.065*Math.min(width,depth),.24*Math.sqrt(width*depth/p.trees))
   const planted=[]
-  for (let tree=0;tree<p.trees;tree++) {
+  for (let tree=0;tree<p.trees+(p.grove?.length??0);tree++) {
     // Sample a few sites around the edge, preferring space between trees.
     // Preserve a viewing corridor in front of the central clearing.
     let x,z,best=-1
@@ -357,17 +426,30 @@ function forest(root,p,height) {
       const distance=planted.reduce((min,[px,pz])=>Math.min(min,(px-tx)**2+(pz-tz)**2),9*size*size)
       if (distance>best) {best=distance;x=tx;z=tz}
     }
+    if(tree>=p.trees){
+      const [u,v]=p.grove[tree-p.trees]
+      x=width*(u/1000-.5);z=depth*(v/1000-.5)
+      best=1.25
+    }
     planted.push([x,z])
     const y=height(x,z), near=1-.33*smooth(z*2/depth)
     const r=Math.min(size,Math.sqrt(best)*.72)*(.62+.38*rand())*near
     const h=(3.7+1.6*rand())*r
     const color=tone(green,.75+rand()*.83)
+    if(p.canopy){
+      broadleaf(wood,leaves,sprigs,tone,x,y,z,h,r,color,moss,p.trees+(p.grove?.length??0))
+      continue
+    }
     const trunk=ring(6,0,x,y-r*.27,z,r*.123)
-    const top=ring(6,0,x,y+.42*h,z,r*.085)
+    const top=ring(6,0,x,y+(p.filmSet?.98:.42)*h,z,r*(p.filmSet?.023:.085))
     for (let i=0;i<6;i++) {
       const j=(i+1)%6
       wood.quad(trunk[i],trunk[j],top[j],top[i],bark)
       wood.triangle(trunk[j],trunk[i],[x,trunk[0][1],z],bark)
+    }
+    if(p.filmSet){
+      conifer(leaves,wood,sprigs,tone,x,y,z,h,r,color,bark)
+      continue
     }
     for (let layer=0;layer<3;layer++) {
       const base=y+h*(.225+layer*.18)
@@ -384,7 +466,8 @@ function forest(root,p,height) {
     }
   }
   wood.finish(root,'Trees')
-  leaves.finish(root,'Trees')
+  if(p.filmSet)finishPlant(leaves,root,'Trees')
+  else leaves.finish(root,'Trees')
 }
 
 function details(root,p,height) {
@@ -394,7 +477,8 @@ function details(root,p,height) {
   const tufts = new Surface('Meadow grasses',{side:DoubleSide})
   const rockColor = new Color('#948D86')
   const grass = new Color(p.groundColor)
-  const tips = grass.clone().lerp(new Color('#ECBD69'),.36)
+  const straw = new Color('#ECBD69')
+  const tips = grass.clone().lerp(straw,.36)
   const rand = random(p.seed+977)
   const stones = random(p.seed+2999)
   const clusters = Math.min(40,Math.round(Math.sqrt(width*depth)*.64))
@@ -431,26 +515,41 @@ function details(root,p,height) {
     }
   }
   stone.finish(root,'Rocks')
-  tufts.finish(root,'Grass')
+  const blades=tufts.finish(root,'Grass')
+  if(p.palette) register(p.palette,'groundColor',blades,(base,array)=>{
+    const root=tone(base,.45),tip=base.clone().lerp(straw,.36)
+    for(let i=0;i<array.length;i+=9){
+      root.toArray(array,i)
+      root.toArray(array,i+3)
+      tip.toArray(array,i+6)
+    }
+  })
 }
 
 function buildTerrain(root,p) {
   const height=hills(root,p)
   forest(root,p,height)
   details(root,p,height)
+  if(p.filmSet)understory(root,p,height,Surface,random(p.seed+4411),tone,paint)
 }
 
-export function createEnvironment(settings) {
+export function createEnvironment(settings,palette) {
   const p = normalizeEnvironment(settings)
+  if(palette)p.palette=palette
   const root = new Group()
   if (p.kind==='room') {
     root.name = 'Room'
     parquet(root,p)
-    buildWall(root,p,false)
-    buildWall(root,p,true)
+    if(p.filmSet)dressRoom(root,p,Surface,paint,tone)
+    if(p.walls)for(const segment of p.walls)buildWall(root,p,segment[4]===1,segment)
+    else{
+      buildWall(root,p,false)
+      buildWall(root,p,true)
+    }
   } else {
     root.name = 'Terrain'
     buildTerrain(root,p)
   }
+  if(p.filmSet)scanUVs(root)
   return root
 }

@@ -5,6 +5,7 @@ import {steps,hairStyles,chapter,clock,isMesh,isPhoto,promptFor,isFootwear,isFit
 import {asset,readable} from './storage'
 import {defaultFit,selectedHair} from './hair'
 import HairColor from './HairColor.jsx'
+import PaintTool from './PaintTool.jsx'
 import OutfitColors,{resetOutfitColors} from './OutfitColors.jsx'
 import HairFavorite,{useFavorites} from './HairFavorite.jsx'
 import {quickPicks} from './hairFavorites.js'
@@ -23,9 +24,14 @@ import {translator} from './locale.js'
 import {usePreferences} from './preferences.jsx'
 import GenerateModel from './GenerateModel.jsx'
 import LocalBody from './LocalBody.jsx'
+import TransformInput from './TransformInput.jsx'
 import CleanupReport from './CleanupReport.jsx'
 import {importKind} from './importCleanup.js'
 import RigWalk from './RigWalk.jsx'
+import ScanMotion from './ScanMotion.jsx'
+import ArmEditor from './ArmEditor.jsx'
+import {scanFile} from './scanPerformance.js'
+const AutoRig=React.lazy(()=>import('./AutoRig.jsx'))
 
 export function ImportButton({label,accept,kind,add,loading}){
  const t=translator(usePreferences().language)
@@ -69,8 +75,13 @@ export function Transform({p,update,file,hair=false,title,reviewImport,loading})
   <label><input type="checkbox" checked={fitted} onChange={e=>edit({fitBody:e.target.checked})}/>{t('Fit to body')}</label>
   <small>{t(fitted?'Fine-tune the fit below. Hide this file to restore the original '+original+'.':'Free placement keeps the original '+original+' visible.')}</small>
  </div>}
- {['position','rotation'].map(name=><div key={name}><small>{t(name==='position'?(fitted?'Offset (m)':'Position (m)'):'Rotation (°)')}</small><div className="vector">{settings[name].map((n,i)=><label key={i}>{'XYZ'[i]}<input type="number" step={name==='position'?(fitted?.001:.01):fitted?1:5} value={n} onChange={e=>change(name,settings[name].map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}</div></div>)}
- <label className="row">{t('Scale')}<input className="shortInput" type="number" step={fitted?.01:.05} min=".00001" max="10000" value={settings.scale} onChange={e=>change('scale',Math.min(10000,Math.max(.00001,Number(e.target.value))))}/></label>
+ {['position','rotation'].map(name=>{
+  const label=t(name==='position'?(fitted?'Offset (m)':'Position (m)'):'Rotation (°)')
+  return <div key={name}><small>{label}</small><div className="vector">{settings[name].map((n,i)=>
+   <label key={i}>{'XYZ'[i]}<TransformInput aria-label={label+' '+'XYZ'[i]} step={name==='position'?(fitted?.001:.01):fitted?1:5}
+    value={n} change={next=>change(name,settings[name].map((v,j)=>j===i?next:v))}/></label>)}</div></div>
+ })}
+ <label className="row">{t('Scale')}<TransformInput className="shortInput" step={fitted?.01:.05} min={.00001} max={10000} value={settings.scale} change={next=>change('scale',next)}/></label>
  {report}
  {reviewImport&&importKind(file)&&<button className="outline full" disabled={loading} onClick={()=>reviewImport(file)}>
   {language==='es'?'Limpiar modelo':'Clean up model'}</button>}
@@ -138,13 +149,17 @@ function StageTools(props){
  const {p,update,modeTo,moves,assets}=props,i=p.stage,brandon=p.source==='brandon'
  const [kind,setKind]=useState(i===3&&kinds[i].includes(p.partLabel)?p.partLabel:kinds[i][0])
  const files=p.files.filter(f=>f.stage===i),selected=files.find(f=>f.key===p.active&&isMesh(f))
+ const scan=!brandon&&[3,4,5].includes(i)&&scanFile(p)
  if(i===2&&brandon)return <Hair {...props}/>
  const accept=i===0?'.jpg,.jpeg,.webp,.png':i===5?'.mp4,.webm':i===7?'.webm,.mp4,.jpg,.png,.jpeg,.webp':i===1?'.glb,.obj':'.glb,.obj,.png,.jpg,.jpeg,.webp'
  const mesh=accept.includes('.glb')
  return <div className="stageTools">
+ {scan&&<ScanMotion key={scan.key} file={scan} {...{update,modeTo}} mode={props.mode} loading={props.loading}/>}
+ {!scan&&[3,4,5].includes(i)&&<ArmEditor {...props}/>}
  {i===3&&<LocalBody {...props}/>}
  {!brandon&&[1,2].includes(i)&&<LocalBody {...props} initialSection={i===1?'head':'hair'}/>}
  {!brandon&&[3,4,5].includes(i)&&<RigWalk {...props}/>}
+ {!brandon&&[3,4].includes(i)&&<React.Suspense fallback={null}><AutoRig {...props}/></React.Suspense>}
  {[1,3].includes(i)&&<GenerateModel {...props}/>}
  {i===1&&brandon&&<button className="sourceLock" onClick={()=>props.compare()}><LockKeyhole/><span><strong>{t('Original Meshy')}</strong><small>{t('Locked reference · Compare in 3D')}</small></span><ChevronRight/></button>}
  {i===1&&brandon&&<HeadSculpt p={p} update={update} modeTo={modeTo} hideBeard={props.hideBeard} setHideBeard={props.setHideBeard}/>}
@@ -161,6 +176,7 @@ function StageTools(props){
  {i===5&&<small>{language==='es'?'El vídeo aquí es solo una referencia. Para capturar movimiento, añade un personaje con rig a una escena y graba una toma de vídeo. Configura los modelos en Ajustes → Recursos.':'Videos added here are references. To capture motion, add a rigged character in Scene mode and create a video take. Set up tracking in Settings → Assets.'}</small>}
  {files.length>0&&<FileList {...props} files={files}/>}
  {selected&&<Transform {...props} file={selected}/>}
+ {selected&&<PaintTool file={selected} update={update}/>}
  {!localOnly&&i===1&&<div className="external"><a target="_blank" rel="noreferrer" href="https://fal.ai/models/meshy/v7.5/image-to-3d">Meshy <ArrowUpRight/></a><a target="_blank" rel="noreferrer" href="https://fal.ai/tripo-h3.5">Tripo <ArrowUpRight/></a></div>}
  {!localOnly&&i===4&&<a className="external" href="https://dev.epicgames.com/documentation/metahuman/from-mesh" target="_blank" rel="noreferrer">{t('Mesh to MetaHuman guide')}<ArrowUpRight/></a>}
  {i===7&&<Budget {...props}/>}

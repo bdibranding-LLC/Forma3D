@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {prepareFingers} from './fingerMotion.js'
 
 const c=Math.cos(.55),s=Math.sin(.55)
 
@@ -51,7 +52,7 @@ function partType(mesh){
  if(['arm','short sleeve','long sleeve','sleeve trim','sleeve piping','sleeve stripe','palm','thumb','nail'].includes(label)||label.endsWith(' finger'))return 'arm'
  if(['joggers','ankle ribbing','articulated knee','outside seam','pocket binding','pocket tape','cuff accent','cargo pocket','cargo flap'].includes(label))return 'leg'
  if(['outsole','midsole','knit trainer','heel piping','toe seam','eyelet stay','lace','ankle binding'].includes(label))return 'shoe'
- if(['Performance tee','Turned hem','Crew collar','Front raglan stitch','Side panel','Reflective detail','Neck',
+ if(['Performance tee','Undershirt','Turned hem','Crew collar','Front raglan stitch','Side panel','Reflective detail','Neck',
   'Sweatshirt','Track jacket','Utility vest','Standing collar','Waist ribbing','Chest stripe','Welt pocket',
   'Zip binding','Zipper','Zip pull','Vest pocket','Pocket flap','Pocket snap'].includes(label))return 'torso'
  return 'head'
@@ -102,16 +103,56 @@ function weightField(bones,span,joints,weights){
  }
 }
 
-// The generated body has one shared origin and solid materials. Keep all
-// vertices, sharing one skin and batching the triangle groups by material.
+// The procedural forearm and palm overlap slightly at their end caps.
+// Share an elliptical shading normal across the join, including during
+// wrist rotation. This leaves all saved vertex positions and UVs intact.
+function wristNormal(n,k,x,y,z,span){
+ const a=Math.abs(x)-177*span,b=1424-y
+ const d=a*s+b*c-578
+ if(Math.abs(d)>=31)return
+ const u=a*c-b*s,v=z-46
+ const turn=.38*smooth(-15,60,d),ct=Math.cos(turn),st=Math.sin(turn)
+ const thin=(u*ct+v*st)*2.36,wide=v*ct-u*st
+ const w=thin*ct-wide*st,r=wide*ct+thin*st
+ const length=Math.hypot(w,r)
+ if(length<5)return
+ const t=smooth(31,10,Math.abs(d))
+ const nx=(1-t)*n[k]+t*Math.sign(x)*w*c/length
+ const ny=(1-t)*n[k+1]+t*w*s/length
+ const nz=(1-t)*n[k+2]+t*r/length
+ const sum=Math.hypot(nx,ny,nz)
+ if(sum>1e-6){n[k]=nx/sum;n[k+1]=ny/sum;n[k+2]=nz/sum}
+}
+
+// Keep all vertices, sharing one skin and batching the triangle groups by
+// material. White is the neutral multiplier for parts without vertex color.
 function skin(group,bones,scale,span){
  const batches=new Map()
- let count=0,indices=0
+ let count=0,indices=0,hasColor=false,hasAtlas=false,hasDiffusion=false,hasFlex=false
  group.traverse(mesh=>{
   if(!mesh.isMesh)return
   const {geometry:g,material}=mesh
   if(mesh.isSkinnedMesh||Array.isArray(material)||!g.index||!g.attributes.normal)
    throw Error('Choose an original generated Forma body.')
+  const {color,position}=g.attributes
+  if(g.attributes._forma_flex){
+   const flex=g.attributes._forma_flex
+   if(flex.itemSize!==1||flex.count!==position.count)throw Error('Check the hair mobility mask.')
+   hasFlex=true
+  }
+  if(g.attributes._forma_sss){
+   const attr=g.attributes._forma_sss
+   if(attr.itemSize!==1||attr.count!==position.count)throw Error('Check the Portrait skin mask.')
+   hasDiffusion=true
+  }
+  if(material.userData.formaAtlas===1){
+   if(g.attributes.uv?.count!==position.count)throw Error('Check the Portrait texture coordinates.')
+   hasAtlas=true
+  }
+  if(color){
+   if(color.count!==position.count||color.itemSize<3)throw Error('Check body vertex colors.')
+   hasColor=true
+  }
   if(!batches.has(material))batches.set(material,[])
   batches.get(material).push(mesh)
   count+=g.attributes.position.count
@@ -119,7 +160,11 @@ function skin(group,bones,scale,span){
  })
  if(!count)throw Error('The body contains no geometry.')
  const geometry=new T.BufferGeometry()
+ const uv=hasAtlas||hasFlex?new T.BufferAttribute(new Float32Array(count*2),2):null
+ const flex=hasFlex?new T.BufferAttribute(new Float32Array(count),1):null
+ const diffusion=hasDiffusion?new T.BufferAttribute(new Float32Array(count),1):null
  const positions=new Float32Array(count*3),normals=new Float32Array(count*3)
+ const colors=hasColor?new T.BufferAttribute(new Uint8Array(count*3).fill(255),3,true):null
  const joints=new Uint8Array(count*4),weights=new Float32Array(count*4)
  const faces=new Uint32Array(indices)
  const setWeights=weightField(bones,span,joints,weights)
@@ -128,22 +173,37 @@ function skin(group,bones,scale,span){
  for(const [material,meshes] of batches){
   const start=face
   for(const mesh of meshes){
-   const {index,attributes:{position,normal}}=mesh.geometry
+   const {index,attributes:{position,normal,color,uv:coords,_forma_sss:mask,_forma_flex:motion}}=mesh.geometry
    const part=partType(mesh)
+   const wrist=part==='arm'&&/(?:arm|palm)$/i.test(mesh.name)
    for(let i=0;i<index.count;i++)faces[face++]=vertex+index.getX(i)
    for(let i=0;i<position.count;i++,vertex++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i),k=3*vertex
     positions[k]=x;positions[k+1]=y;positions[k+2]=z
     normals[k]=normal.getX(i);normals[k+1]=normal.getY(i);normals[k+2]=normal.getZ(i)
+    if(wrist)wristNormal(normals,k,x/scale,y/scale,z/scale,span)
+    if(uv&&coords)uv.setXY(vertex,coords.getX(i),coords.getY(i))
+    if(flex&&motion)flex.setX(vertex,motion.getX(i))
+    if(diffusion&&mask)diffusion.setX(vertex,mask.getX(i))
+    // GLB loads byte RGB with a padded stride. Accessors handle the
+    // padding and decode normalized values before writing the new buffer.
+    if(color)colors.setXYZ(vertex,T.MathUtils.clamp(color.getX(i),0,1),
+     T.MathUtils.clamp(color.getY(i),0,1),T.MathUtils.clamp(color.getZ(i),0,1))
     setWeights(vertex,part,x/scale,y/scale,z/scale)
    }
   }
   geometry.addGroup(start,face-start,materials.length)
-  materials.push(material.clone())
+  const copy=material.clone()
+  if(colors)copy.vertexColors=true
+  materials.push(copy)
  }
  geometry.setIndex(new T.BufferAttribute(faces,1))
  geometry.setAttribute('position',new T.BufferAttribute(positions,3))
  geometry.setAttribute('normal',new T.BufferAttribute(normals,3))
+ if(colors)geometry.setAttribute('color',colors)
+ if(uv)geometry.setAttribute('uv',uv)
+ if(flex)geometry.setAttribute('_forma_flex',flex)
+ if(diffusion)geometry.setAttribute('_forma_sss',diffusion)
  geometry.setAttribute('skinIndex',new T.BufferAttribute(joints,4))
  geometry.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
  const mesh=new T.SkinnedMesh(geometry,materials)
@@ -153,7 +213,7 @@ function skin(group,bones,scale,span){
  return mesh
 }
 
-export function rigBody(group,{height=1.78,build=1,shoulders=1}={}){
+export function rigBody(group,{height=1.78,build=1,shoulders=1}={},{fingers=true}={}){
  const scale=height/1780,legs=1+(build-1)*.7,span=1+(shoulders-1)*.85+(build-1)*.22
  const root=new T.Group()
  root.name='Forma'
@@ -161,5 +221,8 @@ export function rigBody(group,{height=1.78,build=1,shoulders=1}={}){
  root.add(bones.Root)
  root.updateMatrixWorld(true)
  root.add(skin(group,bones,scale,span))
+ // The native Blender adapter alone requires the old 22-joint input.
+ // Keep the body controls separate for the walk solver.
+ if(fingers)prepareFingers(root,'local',{build})
  return {root,bones}
 }

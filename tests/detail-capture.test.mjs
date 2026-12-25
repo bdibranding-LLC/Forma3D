@@ -4,9 +4,10 @@ import {BufferAttribute,BufferGeometry,Group,Mesh} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {assignHands,finishDetails} from '../src/detailCapture.js'
-import {checkMotionRig,retargetMotion} from '../src/retargetMotion.js'
-import {animatedCopy} from '../src/sceneMotion.js'
-import {readMotionGLB} from '../src/motionGLB.js'
+import {checkMotionRig,inspectMotionRig,retargetMotion} from '../src/retargetMotion.js'
+import {animatedCopy,supportedTracking} from '../src/sceneMotion.js'
+import {readMotionGLB,writeMotionGLB} from '../src/motionGLB.js'
+import {translator} from '../src/locale.js'
 
 if(!globalThis.FileReader){
  globalThis.FileReader=class {
@@ -58,6 +59,9 @@ test('an imported facial close-up drives named expressions and preserves unrelat
  const take={body:false,frames:[null,null],fps:2,duration:1,face:[frame(0),frame(1)]}
  assert.throws(()=>checkMotionRig(source,{}),/rigged humanoid/)
  checkMotionRig(source,{},false)
+ const support=inspectMotionRig(source,{})
+ assert.deepEqual(support,{body:false,face:true,lipSync:true,tongue:false,useAudio:true,fingers:false,handSides:[]})
+ assert.equal(supportedTracking({lipSync:false},support).useAudio,false)
  let bindings
  const out=await retargetMotion(source,{},take,set=>{bindings=set})
  assert.deepEqual([...bindings],['face'])
@@ -69,6 +73,27 @@ test('an imported facial close-up drives named expressions and preserves unrelat
  assert.deepEqual([...clip.tracks[0].values],[0,1,0,.25,1,0,.5,.25,1,0,.5,.25])
  assert.deepEqual(await retargetMotion(out,{videoMotion:true},take),out)
  await assert.rejects(retargetMotion(source,{},{...take,face:[null,null]}),/do not match/)
+})
+
+test('preflight checks active morph shapes, speech aliases and matching target counts',()=>{
+ const json={buffers:[{}],nodes:[{mesh:0},{mesh:1}],scenes:[{nodes:[0]}],
+  meshes:[{primitives:[{targets:[{},{}]}],extras:{}},
+   {primitives:[{targets:[{}]}],extras:{targetNames:['blink']}}]}
+ function probe(...names){
+  json.meshes[0].extras.targetNames=names
+  return inspectMotionRig(writeMotionGLB(json,[new Uint8Array(4)],4),{})
+ }
+ const speech=probe('v_aa','tongueOut')
+ assert.deepEqual(speech,{body:false,face:false,lipSync:true,tongue:true,useAudio:true,fingers:false,handSides:[]})
+ assert.equal(supportedTracking({lipSync:false},speech).tongue,false)
+ assert.equal(probe('Blink','Face.Smile').face,true)
+ assert.equal(probe('Blink').face,false)
+ assert.equal(probe('Unknown','CharacterStyle').face,false)
+ for(const language of ['en','es']){
+  const t=translator(language)
+  const text=t('Skipped for this rig · {tracks}',{tracks:t('Body movement')})
+  assert.equal(text,language==='es'?'Se omiten en este personaje · Movimiento corporal':'Skipped for this rig · Body movement')
+ }
 })
 
 test('scene metadata distinguishes missing footage, missing bindings and disabled channels',()=>{

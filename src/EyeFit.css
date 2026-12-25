@@ -1,0 +1,50 @@
+.eyeFitOption,.eyeFit{display:grid;gap:.68rem;min-width:0}
+.eyeFitOption small,.eyeFitOption .textButton{display:flex;align-items:center;gap:.55rem;justify-self:center}
+.eyeFitOption small span{width:1rem;height:1rem;border-radius:50%;border:1px solid var(--muted)}
+.genDialog.eyeFitOpen{width:min(43rem,calc(100% - 1.5rem))}
+.eyeFitOpen .modalInner{padding:1.2rem;gap:.92rem}
+.eyeFit h2{margin-bottom:.32rem}
+.eyeFit small{margin:0}
+.eyeFitTools,.eyeFitColor,.eyeFitColor label,.eyeFitActions{display:flex;align-items:center;gap:.56rem;flex-wrap:wrap}
+.eyeFitTools button{padding:0 .76rem;height:2.25rem;gap:.38rem;font-size:.86rem;color:var(--muted);border:1px solid var(--border)}
+.eyeFitTools button[aria-pressed] span{display:grid;place-items:center;width:1.32em}
+.eyeFitTools button:enabled:hover{background:var(--hover)}
+.eyeFitTools button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.eyeFitTools button:nth-child(3){margin-left:auto}
+.eyeFitTools output{min-width:2rem;text-align:center;font-size:.88rem}
+.eyeFitStage{height:clamp(15rem,43dvh,31rem);position:relative;overflow:hidden;border-radius:.58rem;background:#20232b;cursor:crosshair;touch-action:none;user-select:none}
+.eyeFitStage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eyeFitStage canvas,.eyeFitStage svg,.eyeFitStage p{position:absolute;inset:0;width:100%;height:100%;display:block}
+.eyeFitStage p{color:#fff;justify-content:center}
+.eyeFitStage p svg{position:static;width:1.3rem;height:1.3rem}
+/* Feedback must not resize the centered dialog during a pointer drag. */
+.eyeFitStage small{position:absolute;bottom:.6rem;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;background:#15161aee;color:#ffceb2;padding:.34rem .7rem;border-radius:.35rem;pointer-events:none}
+.eyeFitStage g{stroke:#fff;stroke-width:1.5;cursor:move;fill:transparent;filter:drop-shadow(0 1px 1px #000)}
+.eyeFitStage g.chosen{stroke:#68f6d2}
+.eyeFitStage rect{stroke-dasharray:4 3;stroke-width:1}
+.eyeFitStage path{pointer-events:none}
+.eyeFitStage circle{cursor:nwse-resize;stroke:transparent;stroke-width:9;fill:#68f6d2}
+.eyeFitStage circle:is([data-corner="1"],[data-corner="3"]){cursor:nesw-resize}
+.eyeFitStage.panning,.eyeFitStage.panning *{cursor:grab}
+.eyeFitStage.panning:active,.eyeFitStage.panning:active *{cursor:grabbing}
+.eyeFitColor{border-top:1px solid var(--border);padding-top:.78rem;gap:.68rem}
+.eyeFitColor label{font-weight:550;font-size:.92rem;margin-right:auto}
+.eyeFitColor input{height:2rem;width:3rem;background:var(--hover);border:1px solid var(--border);border-radius:.36rem;padding:0 .2rem;cursor:pointer}
+.eyeFitColor button{width:1.74rem;height:1.74rem;border-radius:50%;border:1px solid #ffffff45}
+.eyeFitColor button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+.eyeFitActions{justify-content:flex-end;padding-top:.28rem}
+@media(min-width:600px) and (max-height:860px){
+ .eyeFitOpen .importSource small{display:none}
+ .eyeFitOpen .modalInner{padding:.85rem 1.15rem;gap:.5rem}
+ .eyeFit{gap:.5rem}
+ .eyeFitStage{height:clamp(15rem,calc(90dvh - 27rem),27rem)}
+}
+@media(max-width:599px){
+ .eyeFitOpen .modalInner{padding:1rem;gap:.45rem}
+ .eyeFitOpen .importSource small,.eyeFitClear{display:none}
+ .eyeFit{gap:.45rem}
+ .eyeFitStage{height:clamp(15rem,calc(90dvh - 33rem),24rem)}
+ .eyeFitTools{gap:.34rem}
+ .eyeFitTools button{padding:0 .52rem;font-size:.81rem}
+ .eyeFitActions button{flex:1 0 auto;padding:0 .7rem}
+}

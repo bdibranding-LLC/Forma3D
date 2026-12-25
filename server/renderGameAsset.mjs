@@ -12,13 +12,13 @@ function requireModel(ok,message,status=400){
 
 // The worker gets only the requested visible geometry and export parameters.
 // It has no workspace paths, editor credentials or Blender configuration.
-async function prepare({project,state,checkAsset},validateEdits){
+async function prepare({project,state,checkAsset,includeClips=true},validateEdits){
  const {preferences}=state
  if(project.mode==='environment'){
   requireModel(validEnvironment(project.environment),'Check the saved environment.')
   return {environment:project.environment}
  }
- const profile=preferences.gameProfile,options={profile,...preferences.gameProfiles[profile]}
+ const profile=preferences.gameProfile,options={profile,...preferences.gameProfiles[profile],includeClips}
  try{objectExportInfo(project,options)}catch{requireModel(false,'Choose a valid saved object.')}
  const files=included(project),assets=join(state.data,'assets')
  requireModel((await lstat(assets)).isDirectory(),'Invalid model folder.')

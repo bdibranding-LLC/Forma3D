@@ -12,10 +12,21 @@ test('old projects use studio exposure, renders retain framing and camera perspe
  assert.deepEqual(outputSize({...frame,width:1600},'preview'),{width:960,height:540})
  assert.throws(()=>renderSettings(null,defaultLighting,'preview'))
  assert.equal(checkRender(undefined),undefined)
- for(const preset of ['studio','daylight','dramatic']){
+ for(const preset of ['studio','daylight','dramatic','photo']){
   const job={...spec,preset,exposure:-.3}
   assert.deepEqual(checkRender({...job,output:'ignored'}),job)
  }
+})
+test('portrait detail does not change the project lights unless Photo is chosen',()=>{
+ const p={files:[{bodySettings:{detail:'portrait'}}]}
+ assert.equal(lightingFor(p),defaultLighting)
+ p.lighting={preset:'daylight',exposure:.2}
+ assert.equal(lightingFor(p),p.lighting)
+ p.lighting={preset:'photo',exposure:-.6}
+ const job=checkRender(renderSettings(frame,lightingFor(p),'preview'))
+ assert.equal(job.preset,'photo')
+ assert.equal(job.exposure,-.6)
+ assert.deepEqual(job.camera,spec.camera)
 })
 test('render worker accepts only fixed quality, bounded lighting and valid cameras',()=>{
  for(const bad of [null,{},[],{...spec,quality:'unbounded'},{...spec,quality:'preview'},{...spec,width:2401},

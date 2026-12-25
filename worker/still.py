@@ -11,6 +11,12 @@ from render_devices import select as enable_gpu
 # Positions in camera right, up, backward coordinates relative to the subject.
 # Power follows the square of the scene scale. Units are meters and watts.
 LIGHTS = {
+    'photo': [
+        ((-1.50, 1.65, 1.15), (.94, 1.48), 73., (1., .90, .81)),
+        ((1.35, .32, 1.55), (1.6, 1.9), 15., (.74, .84, 1.)),
+        ((1.40, .40, -1.08), (.48, 1.68), 31., (.66, .81, 1.)),
+        ((-.46, .50, 1.72), (.29, .22), 3.4, (1., .97, .92)),
+    ],
     'studio': [
         ((-1.32, 1.30, 1.45), 1.2, 62., (1., .86, .76)),
         ((1.28, .40, 1.16), 1.6, 16., (.72, .84, 1.)),
@@ -32,6 +38,7 @@ LIGHTS = {
 
 # Diffuse skylight, backdrop center and edge, all in linear RGB.
 PALETTES = {
+    'photo': ((.119, .127, .14), (.179, .165, .154), (.041, .049, .066)),
     'studio': ((.095, .105, .12), (.080, .126, .175), (.028, .044, .068)),
     'daylight': ((.22, .25, .31), (.30, .42, .57), (.095, .155, .22)),
     'dramatic': ((.027, .036, .05), (.047, .076, .12), (.009, .012, .022)),
@@ -49,11 +56,11 @@ def studio_transform(scene, pose='a'):
     return Matrix(alignment.tolist()).to_4x4().inverted() @ Matrix(VIEW.tolist())
 
 
-def camera_for(scene, spec, basis, scale):
+def camera_for(scene, spec, basis, scale, *, name='Forma | 3D view', activate=True):
     cam = spec['camera']
     x, y, z, w = cam['quaternion']
     matrix = Matrix.Translation(Vector(cam['position'])) @ Quaternion((w, x, y, z)).normalized().to_matrix().to_4x4()
-    data = bpy.data.cameras.new('Forma | 3D view')
+    data = bpy.data.cameras.new(name)
     obj = bpy.data.objects.new(data.name, data)
     scene.collection.objects.link(obj)
     obj.matrix_world = basis @ matrix
@@ -63,10 +70,36 @@ def camera_for(scene, spec, basis, scale):
     data.lens = .5 * data.sensor_height / math.tan(math.radians(cam['fov']) / 2)
     data.clip_start, data.clip_end = .0001 * scale, 1000. * scale
     data.dof.use_dof = False
-    for marker in scene.timeline_markers:
-        marker.camera = None
-    scene.camera = obj
+    if activate:
+        for marker in scene.timeline_markers:
+            marker.camera = None
+        scene.camera = obj
     return obj
+
+
+def saved_cameras(scene, views):
+    """Render dimensions belong to a Blender scene, not a camera. Each
+    framed view shares the original objects while keeping its own output gate.
+    """
+    basis = Matrix.Rotation(math.pi / 2, 4, 'X')
+    cameras = []
+    for view in views:
+        distance = (Vector(view['position']) - Vector(view['target'])).length
+        camera = camera_for(scene, {'camera': view}, basis, distance, name=view['name'], activate=False)
+        camera['Forma camera id'] = view['id']
+        camera['Forma name'] = view['name']
+        camera['Forma width'] = view['width']
+        camera['Forma height'] = view['height']
+        cameras.append(camera)
+    for view, camera in zip(views, cameras):
+        shot = scene.copy()
+        shot.use_fake_user = True  # Keep the shot even when no window displays it.
+        shot.name = view['name']
+        shot.camera = camera
+        settings = shot.render
+        settings.resolution_x, settings.resolution_y = view['width'], view['height']
+        settings.resolution_percentage = 100
+        settings.pixel_aspect_x = settings.pixel_aspect_y = 1.
 
 
 def backdrop(tree, preset):
@@ -159,10 +192,20 @@ def light_scene(scene, spec, alignment, meshes):
             obj.hide_render = True
     cam = camera_for(scene, spec, basis, scale)
     studio_world(scene, spec['preset'])
+    if spec['preset'] == 'photo':
+        # Light the subject the user framed. A face can be almost a metre
+        # above the centre of a standing character. Ignore distant pan targets.
+        focus = basis @ Vector(spec['camera']['target'])
+        if (focus - center).length <= 1.18 * scale:
+            center = focus
     rotation = cam.matrix_world.to_3x3()
     for i, (offset, width, power, color) in enumerate(LIGHTS[spec['preset']]):
         data = bpy.data.lights.new('Forma | Softbox ' + str(i+1), 'AREA')
-        data.shape, data.size = 'DISK', width * scale
+        if isinstance(width, tuple):
+            data.shape = 'RECTANGLE'
+            data.size, data.size_y = width[0] * scale, width[1] * scale
+        else:
+            data.shape, data.size = 'DISK', width * scale
         data.energy, data.color = power * scale**2, color
         obj = bpy.data.objects.new(data.name, data)
         scene.collection.objects.link(obj)
@@ -197,8 +240,12 @@ def configure(scene, spec):
     final = spec['quality'] == 'final'
     c = scene.cycles
     c.samples = (72 if final else 24) if gpu else (32 if final else 8)
+    if spec['preset'] == 'photo':
+        c.samples *= 2
     c.use_adaptive_sampling = True
     c.adaptive_threshold = .014 if final else .045
+    if spec['preset'] == 'photo':
+        c.adaptive_threshold *= .65
     c.adaptive_min_samples = 8 if final else 4
     c.max_bounces = 6 if final else 4
     c.diffuse_bounces = c.glossy_bounces = 2
@@ -212,7 +259,8 @@ def render(scene, spec, alignment, meshes, output):
     print('FORMA_STAGE lighting', flush=True)
     configure(scene, spec)
     light_scene(scene, spec, alignment, meshes)
-    fd, name = tempfile.mkstemp(dir=output.parent, prefix='.forma-', suffix='.png')
+    fd, name = tempfile.mkstemp(dir=os.environ.get('FORMA_RENDER_TEMP') or output.parent,
+                               prefix='.forma-', suffix='.png')
     os.close(fd)
     staged = Path(name)
     scene.render.filepath = str(staged)

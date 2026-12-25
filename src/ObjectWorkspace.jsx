@@ -7,11 +7,26 @@ import {asset} from './storage.js'
 import {included,isMesh,isPhoto} from './model.js'
 import {editObject} from './objectModel.js'
 import {FileList,ImportButton,Transform} from './Inspector.jsx'
+import TransformInput from './TransformInput.jsx'
 import GenerateModel from './GenerateModel.jsx'
+import rockUrl from './scans/Rock-07.glb?url'
+import {editorHeaders} from './editorSession.js'
 import Viewport from './Viewport.jsx'
 import './object.css'
 
 function ObjectRail({drawer,open,p,add,t,...props}){
+ const [fetching,fetchScan]=useState(false)
+ const [error,fail]=useState('')
+ const spanish=usePreferences().language==='es'
+ async function rock(){
+  fetchScan(true);fail('')
+  try{
+   const r=await fetch(rockUrl,{headers:editorHeaders(),mode:'same-origin',redirect:'error'})
+   if(!r.ok)throw Error('Could not load Rock 07.')
+   const file=new File([await r.blob()],'Rock-07.glb',{type:'model/gltf-binary'})
+   open(null);await add([file])
+  }catch(e){fail(e.message)}finally{fetchScan(false)}
+ }
  const groups=[
   [Layers,'Objects',p.files.filter(isMesh),'Import model','.glb,.obj'],
   [ImagePlus,'Reference photos',p.files.filter(isPhoto),'Add photos','.png,.jpg,.jpeg,.webp']
@@ -24,6 +39,12 @@ function ObjectRail({drawer,open,p,add,t,...props}){
    <div className="row"><strong><Icon/>{t(name)}</strong><span className="muted">{files.length}</span></div>
    <FileList {...props} p={p} files={files}/>
    <ImportButton label={label} accept={accept} loading={props.loading} add={files=>{open(null);add(files)}}/>
+   {name==='Objects'&&<details className="scanSource">
+    <summary>{spanish?'Objetos escaneados':'Scanned objects'}</summary>
+    <button className="outline full" disabled={fetching||props.loading} onClick={rock}>{spanish?'Añadir roca 07':'Add Rock 07'}</button>
+    <small>Poly Haven · Jenelle van Heerden · CC0</small>
+    {error&&<small role="alert">{error}</small>}
+   </details>}
   </section>)}
   <div className="railFooter"><button onClick={()=>open('files')}><Folder/>{t('Project files')}</button></div>
  </aside>
@@ -33,8 +54,8 @@ function VectorField({label,value,onChange,min,max}){
  return <div>
   <small>{label}</small>
   <div className="vector">{value.map((n,i)=><label key={i}>{'XYZ'[i]}
-   <input type="number" step=".01" min={min} max={max} value={n} aria-label={label+' '+'XYZ'[i]}
-    onChange={e=>onChange(value.map((v,k)=>i===k?Math.min(max,Math.max(min,Number(e.target.value))):v))}/>
+   <TransformInput step=".01" min={min} max={max} value={n} aria-label={label+' '+'XYZ'[i]}
+    change={next=>onChange(value.map((v,k)=>i===k?next:v))}/>
   </label>)}</div>
  </div>
 }

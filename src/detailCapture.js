@@ -1,4 +1,5 @@
 import {expressionSample} from './expressionCapture.js'
+import {packFacePreview} from './facePreview.js'
 import {mouthEvidence,syncPerformance,speechKey} from './speechSync.js'
 
 // The pose tracker provides an anatomical left/right reference even when
@@ -20,7 +21,7 @@ function region(frame,ctx,center,size){
  return {image:ctx.canvas,project:p=>({x:(x+size*p.x)/width,y:(y+size*p.y)/height,z:p.z*size/width})}
 }
 
-export function readDetails(frame,pose,time,ctx,faceTracker,handTracker,sync){
+export function readDetails(frame,pose,time,ctx,faceTracker,handTracker,sync,handSides=sides){
  const out={}
  const span=(a,b)=>usable(pose?.[a])&&usable(pose[b])?distance(pose[a],pose[b],frame):0
  const shoulders=span(11,12)
@@ -35,13 +36,18 @@ export function readDetails(frame,pose,time,ctx,faceTracker,handTracker,sync){
     const scores=Object.fromEntries(values.map(c=>[c.categoryName,clamp(c.score)]))
     out.face=expressionSample(scores,points,frame)
     if(sync)out.mouth=mouthEvidence(frame,points,ctx,sync.tongue)
-    out.facePoints=points
+    out.facePoints=packFacePreview(points)
    }
   }
  }
- if(handTracker){
+ if(handTracker&&handSides.length){
   const candidates=[]
+  let full=false
   function detect({image,project}){
+   if(image===frame){
+    if(full)return
+    full=true
+   }
    const result=handTracker.detect(image)
    result.landmarks.forEach((points,i)=>{
     const world=result.worldLandmarks[i]
@@ -52,15 +58,37 @@ export function readDetails(frame,pose,time,ctx,faceTracker,handTracker,sync){
    })
   }
   const wrists=[pose?.[15],pose?.[16]]
-  for(const [i,wrist] of wrists.entries()){
-   if(!usable(wrist))continue
+  function cropWrist(i){
+   const wrist=wrists[i]
+   if(!usable(wrist))return
    const tip=pose[19+i]
    const center=usable(tip)?{x:(wrist.x+tip.x)/2,y:(wrist.y+tip.y)/2}:wrist
    const size=Math.max(64,span(15+i,19+i)*2.8,span(13+i,15+i)*1.55,shoulders*.95)
    detect(region(frame,ctx,center,size))
   }
-  if(!candidates.length)detect({image:frame,project:p=>p})
-  out.hands=assignHands(candidates,wrists,frame,shoulders)
+  const assign=()=>assignHands(candidates,wrists,frame,shoulders)
+  const wholeFrame=()=>detect({image:frame,project:p=>p})
+  if(handSides.length===1){
+   // Try the only wrist that can drive this rig. Both pose wrists still
+   // inform assignment, even when handedness labels disagree with the pose.
+   const side=handSides[0],i=sides.indexOf(side)
+   cropWrist(i)
+   let hand=assign()[side]
+   if(!hand||span(15,16)<=Math.max(40,shoulders*.5)){
+    cropWrist(1-i)
+    hand=assign()[side]
+   }
+   if(!hand&&!full){
+    wholeFrame()
+    hand=assign()[side]
+   }
+   out.hands=hand?{[side]:hand}:{}
+  }else{
+   cropWrist(0)
+   cropWrist(1)
+   if(!candidates.length)wholeFrame()
+   out.hands=assign()
+  }
  }
  return out
 }
@@ -103,7 +131,7 @@ function smooth(input,mix,filter=mix){
  })
 }
 const blend=(a,b,t)=>a+(b-a)*t
-export function finishDetails(samples,{face,fingers,lipSync,tongue,audio}){
+export function finishDetails(samples,{face,fingers,lipSync,tongue,audio,handSides=sides}){
  const details={},coverage={}
  if(face||lipSync){
   const faces=lipSync===undefined?samples.map(s=>s.face??null):syncPerformance(samples,audio,{face,lipSync,tongue})
@@ -123,7 +151,7 @@ export function finishDetails(samples,{face,fingers,lipSync,tongue,audio}){
  }
  if(fingers){
   details.hands={}
-  for(const side of sides){
+  for(const side of handSides){
    const poses=samples.map(s=>s.hands?.[side]?.world??null)
    coverage[side]=poses.filter(Boolean).length
    details.hands[side]=smooth(poses,(a,b,t)=>a.map((p,i)=>p.map((v,k)=>blend(v,b[i][k],t))))

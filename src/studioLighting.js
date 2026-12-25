@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createPhotoEnvironment } from './photoEnvironment.js'
 
 // Directions are expressed in camera space to match the softboxes in
 // worker/still.py. Colors are linear. Intensities are irradiance at the model.
@@ -23,6 +24,15 @@ const profiles = {
     rim: [[1.16, .65, -.79], [.26, .55, 1], 4.2],
     sky: [.105, .13, .19], floor: [.10, .078, .075],
     shadow: .90, softness: 2.6,
+  },
+  photo: {
+    key: [[-1.5, 1.65, 1.15], [1, .90, .81], 3.55],
+    fill: [[1.35, .32, 1.55], [.74, .84, 1], .82],
+    rim: [[1.4, .4, -1.08], [.66, .81, 1], 2.1],
+    // Include the softbox bounce here for custom hair shaders and fallback
+    // GPUs. Standard materials get that contribution from the HDR map.
+    sky: [.37, .378, .394], floor: [.16, .138, .124],
+    shadow: .86, softness: 3.5,
   },
 }
 const lobes = ['key', 'fill', 'rim']
@@ -205,6 +215,17 @@ export function createStudioLighting(scene, renderer, shadows = true) {
   const bounds = new THREE.Box3()
   const sphere = new THREE.Sphere()
   let profile, dirty = true
+  let placements
+  const initialMap = scene.environment, initialIntensity = scene.environmentIntensity
+  const initialRotation = scene.environmentRotation.clone()
+  let photoMap
+
+  function restoreEnvironment() {
+    if (!photoMap || scene.environment !== photoMap) return
+    scene.environment = initialMap
+    scene.environmentIntensity = initialIntensity
+    scene.environmentRotation.copy(initialRotation)
+  }
 
   function configure(settings) {
     const ev = Number.isFinite(settings?.exposure) ? settings.exposure : 0
@@ -216,6 +237,15 @@ export function createStudioLighting(scene, renderer, shadows = true) {
     ambient.color.copy(uniforms.skyLight.value)
     ambient.groundColor.copy(uniforms.groundLight.value)
     ambient.intensity = Math.PI
+    if (profile === profiles.photo) {
+      if (photoMap === undefined) photoMap = createPhotoEnvironment(renderer)
+      if (photoMap) {
+        scene.environment = photoMap
+        scene.environmentIntensity = .70
+        ambient.color.setRGB(.058, .068, .082)
+        ambient.groundColor.setRGB(.09, .075, .064)
+      }
+    } else restoreEnvironment()
     lobes.forEach((id, i) => {
       const [, rgb, intensity] = profile[id]
       lamps[i].color.fromArray(rgb)
@@ -224,20 +254,57 @@ export function createStudioLighting(scene, renderer, shadows = true) {
     dirty = true
   }
 
+  // The scene editor gives each assembly a handle scoped to its placement.
+  // Async loads, edits and pose changes then invalidate only that hierarchy.
+  // Always merge the live roots so removed or hidden items leave no bounds.
+  function placement(root, onInvalidate) {
+    placements ??= new WeakMap()
+    dirty = true
+    return {uniforms, invalidate() {
+      dirty = true
+      onInvalidate?.()
+      const cached = placements.get(root)
+      if (cached) cached.dirty = true
+    }}
+  }
+  function measure(models) {
+    if (!placements) {
+      models.updateMatrixWorld(true)
+      bounds.setFromObject(models)
+      return
+    }
+    bounds.makeEmpty()
+    models.updateWorldMatrix(true, false)
+    for (const root of models.children) {
+      let cached = placements.get(root)
+      if (!cached) {
+        cached = {box:new THREE.Box3(), dirty:true}
+        placements.set(root, cached)
+      }
+      if (cached.dirty) {
+        // Update skin bind inverses before Box3 reads world matrices.
+        root.updateMatrixWorld(true)
+        cached.box.setFromObject(root)
+        cached.dirty = false
+      }
+      bounds.union(cached.box)
+    }
+  }
+
   // Concentrate the same shadow budget on the visible part of the model
   // for portraits. Keep the full light depth so long hair can cast shadows.
   const center = new THREE.Vector3()
   let extent = 0
   function track(camera, models, focus = null) {
     if (dirty) {
-      models.updateMatrixWorld(true)
-      bounds.setFromObject(models)
+      measure(models)
       if (bounds.isEmpty()) return
       bounds.getBoundingSphere(sphere)
       sphere.radius = Math.max(.0001, sphere.radius * 1.045)
     }
-    const halfHeight = focus ? camera.position.distanceTo(focus) *
-      Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2)) : Infinity
+    const halfHeight = !focus ? Infinity : camera.isOrthographicCamera ?
+      (camera.top - camera.bottom) / (2 * camera.zoom) :
+      camera.position.distanceTo(focus) * Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2))
     const r = Math.min(sphere.radius, Math.max(.24, halfHeight * 1.25 + .085))
     const target = r < sphere.radius ? focus : sphere.center
     const resized = Math.abs(extent - r) > 1e-6
@@ -252,11 +319,12 @@ export function createStudioLighting(scene, renderer, shadows = true) {
         near: .5 * sphere.radius, far: 3.5 * sphere.radius })
       shadow.camera.updateProjectionMatrix()
       // Depth precision still spans the whole model, even on a tight crop.
-      shadow.normalBias = sphere.radius * (moments ? .0013 : .004)
+      shadow.normalBias = sphere.radius * (moments ? .0013 : .004) / (profile === profiles.photo ? magnification : 1)
       shadow.bias = (moments ? -.00028 : -.0006) * magnification
       dirty = false
     }
     orientation.copy(camera.quaternion)
+    if (photoMap && scene.environment === photoMap) scene.environmentRotation.setFromQuaternion(orientation)
     lobes.forEach((id, i) => {
       lamps[i].target.position.copy(center)
       lamps[i].position.copy(uniforms[id + 'Direction'].value)
@@ -266,8 +334,18 @@ export function createStudioLighting(scene, renderer, shadows = true) {
   }
 
   configure()
-  return { uniforms, configure, track, setStudio(root) { if (shadows) floor.position(root) },
-    invalidate() { dirty = true }, dispose() { shadow.dispose(); floor.dispose() } }
+  return { uniforms, configure, track, placement, setStudio(root) { if (shadows) floor.position(root) },
+    invalidate() {
+      dirty = true
+      if (placements) placements = new WeakMap()
+    }, dispose() {
+      restoreEnvironment()
+      photoMap?.dispose()
+      scene.remove(ambient, floor.plane)
+      for (const light of lamps) scene.remove(light, light.target)
+      shadow.dispose()
+      floor.dispose()
+    } }
 }
 
 export function snapshotCamera(camera, target, width, height) {

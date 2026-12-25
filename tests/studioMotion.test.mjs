@@ -52,7 +52,7 @@ test('Studio copies use the selected pose and retain the character coordinates a
   const arms=root.getObjectByName('Studio_Arms')
   assert.equal(root.getObjectByName('Studio_Hair_1'),undefined)
   assert.ok(Math.abs(root.getObjectByName('LeftHand').getWorldPosition(new Vector3()).x-x)<1e-6)
-  assert.equal(arms.skeleton.bones.length,22)
+  assert.equal(arms.skeleton.bones.length,52)
   assert.deepEqual(arms.geometry.attributes.position.array,before.geometry.attributes.position.array)
   assert.ok(arms.material.color.equals(before.material.color))
   assert.equal(before.geometry.attributes.skinWeight,undefined)
@@ -60,7 +60,7 @@ test('Studio copies use the selected pose and retain the character coordinates a
   root.traverse(mesh=>{
    if(!mesh.isSkinnedMesh)return
    const {skinIndex,skinWeight}=mesh.geometry.attributes
-   assert.ok(skinIndex.array.every(i=>i<22))
+   assert.ok(skinIndex.array.every(i=>i<52))
    for(let i=0;i<skinWeight.count;i++){
     const weights=skinWeight.array.slice(i*4,i*4+4)
     assert.ok(weights.every(w=>w>=0)&&Math.abs(weights.reduce((a,b)=>a+b)-1)<1e-6)

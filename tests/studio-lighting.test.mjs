@@ -45,7 +45,7 @@ test('a single soft key follows the camera and reuses depth when only exposure c
     lights.track(camera, models)
     assert.equal(renderer.shadowMap.needsUpdate, true)
     assert.ok(direction().distanceTo(lights.uniforms.keyDirection.value) < 1e-8)
-    for (const preset of ['dramatic', 'daylight']) {
+    for (const preset of ['dramatic', 'daylight', 'photo']) {
       const previous = direction()
       lights.configure({ preset, exposure: -.5 })
       lights.track(camera, models)
@@ -56,6 +56,63 @@ test('a single soft key follows the camera and reuses depth when only exposure c
     }
     lights.dispose()
   }
+})
+
+test('Photo reflections follow the camera, survive exposure edits and release with the viewer', () => {
+  const {renderer, scene, camera, lights, models} = rig()
+  renderer.isWebGLRenderer = true
+  renderer.capabilities.maxCubemapSize = 1024
+  assert.equal(scene.environment, null)
+  lights.configure({preset:'photo'})
+  const map = scene.environment
+  assert.ok(map.isDataTexture)
+  let releases = 0
+  map.addEventListener('dispose', () => { releases++ })
+  const ambient = scene.children.find(o => o.isHemisphereLight)
+  assert.ok(ambient.color.r < lights.uniforms.skyLight.value.r)
+  for (const yaw of [.66, -1.75]) {
+    camera.rotation.set(.12, yaw, -.2)
+    lights.track(camera, models)
+    const rotation = new THREE.Quaternion().setFromEuler(scene.environmentRotation)
+    assert.ok(rotation.angleTo(camera.quaternion) < 1e-6)
+  }
+  renderer.shadowMap.needsUpdate = false
+  lights.configure({preset:'photo',exposure:-1})
+  lights.track(camera, models)
+  assert.equal(renderer.toneMappingExposure, .5)
+  assert.equal(renderer.shadowMap.needsUpdate, false)
+  assert.equal(scene.environment, map)
+  lights.configure({preset:'daylight'})
+  assert.equal(scene.environment, null)
+  assert.equal(scene.environmentIntensity, 1)
+  assert.ok(scene.environmentRotation.equals(new THREE.Euler()))
+  lights.configure({preset:'photo'})
+  assert.equal(scene.environment, map)
+  lights.dispose()
+  assert.equal(scene.environment, null)
+  assert.equal(releases, 1)
+  assert.equal(scene.children.length, 0)
+})
+
+test('Photo keeps soft lighting without HDR support and focuses the orthographic face preview', () => {
+  const {renderer, scene, lights, models} = rig(false)
+  const camera = new THREE.OrthographicCamera(-.16,.16,.18,-.18,.05,12)
+  const target = new THREE.Vector3(5,1.658,2)
+  camera.position.set(5,1.758,7)
+  camera.lookAt(target)
+  lights.configure({preset:'photo'})
+  assert.equal(scene.environment, null)
+  const ambient = scene.children.find(o=>o.isHemisphereLight)
+  assert.ok(ambient.color.equals(lights.uniforms.skyLight.value))
+  const key = scene.children.find(o=>o.isDirectionalLight && o.castShadow)
+  lights.track(camera,models)
+  const full = key.shadow.normalBias
+  lights.track(camera,models,target)
+  assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap)
+  assert.ok(key.target.position.equals(target))
+  assert.ok(Math.abs(key.shadow.camera.right - .31) < 1e-6)
+  assert.ok(key.shadow.normalBias < full)
+  lights.dispose()
 })
 
 test('portrait shadows concentrate on the head and return to full bounds for the body', () => {

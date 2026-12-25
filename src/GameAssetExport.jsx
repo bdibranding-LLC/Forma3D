@@ -4,6 +4,7 @@ import {api,asset} from './storage.js'
 import {included} from './model.js'
 import {gameAssets,profileNames} from './gameProfiles.js'
 import {usePreferences} from './preferences.jsx'
+import {PropClipChoice,usePropClips} from './PropClipChoice.jsx'
 
 const AssetInspector=React.lazy(()=>import('./AssetInspector.jsx'))
 
@@ -15,6 +16,7 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
  const [target,choose]=useState(project.active)
  const [preview,inspect]=useState(null)
  const item=choices.find(option=>option.instance===target)??choices[0]
+ const clips=usePropClips(item?.kind==='prop'?project:null)
  useEffect(()=>{
   let live=true
   api('settings').then(data=>{
@@ -26,11 +28,12 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
  const profile=settings?.preferences.gameProfile
  const options=settings?.preferences.gameProfiles[profile]
  const extra=settings?.preferences.cleanupProfiles?.[profile]
- const incompatible=item?.kind==='prop'&&(extra?.lods||extra?.collision)&&options?.includeSpin&&included(project).some(f=>f.objectEdits?.spin)
+ const incompatible=item?.kind==='prop'&&(extra?.lods||extra?.collision)&&
+  (clips.includeClips||options?.includeSpin&&included(project).some(f=>f.objectEdits?.spin))
  async function create(signal){
   if(item.kind==='prop'){
    const {exportObjectGLB}=await import('./objectExport.js')
-   return exportObjectGLB(project,{profile,...options,signal})
+   return exportObjectGLB(project,{profile,...options,includeClips:clips.includeClips,signal})
   }
   if(item.kind==='environment'){
    const {environmentGLB}=await import('./environmentExport.js')
@@ -41,13 +44,14 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
   return res.arrayBuffer()
  }
  async function save(){
-  if(busy||!item||!settings)return
+  if(busy||!item||!settings||clips.blocked||incompatible)return
   setBusy(true);warn('');done(null)
   try{
    await flush()
-   const revision=savedRevision()
+   const revision=savedRevision(project)
    if(!revision)throw Error(s('Wait for the project to finish saving, then try again.','Espera a que se guarde el proyecto y vuelve a intentarlo.'))
    const bytes=item.body?null:await create()
+   if(savedRevision(project)!==revision)throw Error(s('The project changed. Reopen Export.','El proyecto cambió. Vuelve a abrir Exportar.'))
    const params=new URLSearchParams({project:project.id,instance:item.instance??'',revision,settings:settings.revision??''})
    const payload=new Blob(bytes?[bytes]:[],{type:'model/gltf-binary'})
    done(await api('handoff?'+params,'POST',payload))
@@ -70,7 +74,8 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
    {item.kind==='prop'&&options&&<>
     {(extra?.lods||extra?.collision)&&<small>{s('Static object files','Archivos del objeto estático')} · {[extra.lods&&'LOD 1 + 2',extra.collision&&s('Box collision','Colisión de caja')].filter(Boolean).join(' · ')}</small>}
     <p>{s('Combine visible parts in one GLB with their materials, size and pivots.','Combina las piezas visibles en un GLB con sus materiales, tamaños y pivotes.')}</p>
-    <small>{options.scale}× · {options.front} {s('front','frente')} · {options.includeSpin?options.fps+' FPS · '+s('loops enabled','bucles activados'):s('static','estático')}</small>
+    <small>{options.scale}× · {options.front} {s('front','frente')} · {options.includeSpin?options.fps+' FPS · '+s('rotation loops enabled','giros activados'):s('rotation loops off','giros desactivados')}</small>
+    <PropClipChoice clips={clips} busy={busy} s={s} changed={()=>{done(null);warn('')}}/>
    </>}
    {item.kind==='environment'&&<p>{project.environment?.kind==='terrain'
     ?s('Export terrain in metres with separate groups for ground, trees, rocks and grass.','Exporta el terreno en metros con grupos separados para suelo, árboles, rocas y hierba.')
@@ -85,9 +90,9 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
     s('Exporting an object or environment for the Stage? Choose AIO Studio / Stage in Game settings.',
       '¿Exportas un objeto o entorno para Stage? Elige AIO Studio / Stage en Ajustes de juego.')}</small>}
    {settings&&<div className="gameDestination"><small>{s('Studio handoff folder','Carpeta de entrega a Studio')}</small><code>{settings.paths.handoff}</code></div>}
-   {incompatible&&<p role="alert" className="warning">{s('Turn off rotation loops or extra object files in Game settings. LODs and collision require a static prop.','Desactiva la rotación o los archivos adicionales en Ajustes de juego. Los LOD y la colisión requieren un objeto estático.')}</p>}
-   {!result&&<button className="outline full" onClick={()=>inspect({create})} disabled={!settings||busy}>{s('Inspect model','Inspeccionar modelo')}</button>}
-   <button className="primary full" onClick={save} disabled={!settings||busy||incompatible}>{busy?<LoaderCircle className="spin"/>:<Gamepad2/>}
+   {incompatible&&<p role="alert" className="warning">{s('LODs and collision require a static prop. Turn off imported animations and rotation loops, or disable extra object files in Game settings.','Los LOD y la colisión requieren un objeto estático. Desactiva las animaciones importadas y la rotación, o desactiva los archivos adicionales en Ajustes de juego.')}</p>}
+   {!result&&<button className="outline full" onClick={()=>inspect({create})} disabled={!settings||busy||clips.blocked}>{s('Inspect model','Inspeccionar modelo')}</button>}
+   <button className="primary full" onClick={save} disabled={!settings||busy||clips.blocked||incompatible}>{busy?<LoaderCircle className="spin"/>:<Gamepad2/>}
     {busy?s('Exporting…','Exportando…'):s('Save game asset','Guardar recurso de juego')}</button>
    <small>{s('Creates a local GLB and a matching .forma.json. No upload.','Crea un GLB local y un archivo .forma.json correspondiente. Sin subir archivos.')}</small>
   </>}
@@ -95,6 +100,10 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
    <strong><Check/>{s('Game asset saved','Recurso de juego guardado')}</strong>
    {result.inspection&&<button className="outline full" onClick={()=>inspect({result})}>{s('Inspect game files','Inspeccionar archivos del juego')}</button>}
    <code>{result.path}</code>
+   {result.materials&&<small>
+    {s('Baked materials','Materiales horneados')} {result.materials.baked} · {s('Local tiles','Texturas locales')} {result.materials.scans}
+    {' · '}{s('Flat colors','Colores planos')} {result.materials.factor} · {s('Unchanged','Sin cambios')} {result.materials.skipped}
+   </small>}
    {!!result.companions?.length&&<small>{result.companions.map(file=>file.file).join(' · ')}</small>}
    {result.lodsSkipped&&<small className="warning">{s('Could not create two smaller, aligned LODs. The main model was saved.','No se pudieron crear dos niveles menores alineados. Se guardó el modelo principal.')}</small>}
    <button className="textButton" onClick={async()=>{try{await navigator.clipboard.writeText(result.path);notify(s('Path copied.','Ruta copiada.'))}catch{notify(s('Select the path to copy it.','Selecciona la ruta para copiarla.'))}}}><Copy/>{s('Copy path','Copiar ruta')}</button>

@@ -15,6 +15,8 @@ const vertexShader=`
  uniform vec3 extent;
  uniform float viewportHeight;
  uniform float motionScale;
+ uniform vec3 strandMotion[8];
+ uniform float strandContact;
  uniform bool hasHairDye;
  uniform vec3 hairDye;
  uniform vec3 keyDirection, fillDirection, rimDirection;
@@ -93,6 +95,17 @@ const vertexShader=`
    direction+=headToGroom*vec3(0.,neckLift*6.*w*(1.-w)*d.y/.048,0.);
   }
   #ifndef FACE_FIBER
+   if(strandContact>=0.){
+    float t=float(int(strandArc.y)&1023)/1023.;
+    vec2 radial=center.xz-(lowCorner+.5*extent).xz;
+    radial=length(radial)>.00001?normalize(radial):vec2(1.,0.);
+    float sector=fract(atan(radial.y,radial.x)/6.2831853+1.)*8.;
+    int k=int(floor(sector))%8;
+    vec3 swing=mix(strandMotion[k],strandMotion[(k+1)%8],fract(sector));
+    swing.xz-=radial*min(0.,dot(radial,swing.xz)+.001)*strandContact;
+    center+=swing*t*t;
+    direction+=swing*(2.*t/.073);
+   }
    // Bend both sides of the ribbon after the hairline and head sculpt.
    // This shader also draws the shadow map.
    center+=earAxis*(earBend.x*.000002);
@@ -187,6 +200,7 @@ export function makeGroom(key,data,dye,lights=lightUniforms()){
  const bounds=new THREE.Box3(low.clone(),low.clone().add(extent)).expandByScalar(.002)
  const uniforms={
   ...lights,
+  strandMotion:{value:Array.from({length:8},()=>new THREE.Vector3())},strandContact:{value:-1},
   lowCorner:{value:low},extent:{value:extent},viewportHeight:{value:720},motionScale:{value:1},
   hasHairDye:dye.hasHairDye,hairDye:dye.hairDye,
   shapeHairline:{value:false},rootOffsets:{value:null},

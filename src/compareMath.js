@@ -1,5 +1,8 @@
 export const neutralView={yaw:0,pitch:0,zoom:1,x:0,y:0}
 export const neutralPhoto={x:0,y:0,scale:1,angle:0}
+export function referenceView(alignment){
+  return {photo:{...neutralPhoto,...alignment},orbit:{...neutralView,...alignment?.orbit},full:!!alignment?.full}
+}
 export const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
 export const faceFrame={target:[0,1.615,.03],width:.295,height:.355,distance:1.23}
 export const bodyFrame={target:[0,.9,0],width:1.94,height:2.12,distance:4.65}

@@ -5,7 +5,7 @@ import {included,isPhoto,missingAsset} from './model'
 import {OBJECT_STAGE} from './objectModel.js'
 import {defaultLighting,lightingFor} from './renderSettings'
 import {supported} from './headLock'
-import {faceFrame,bodyFrame,alignEyes,clamp,neutralPhoto,neutralView} from './compareMath'
+import {faceFrame,bodyFrame,alignEyes,clamp,neutralPhoto,neutralView,referenceView} from './compareMath'
 import './compare.css'
 
 const Scene=lazy(()=>import('./Scene'))
@@ -36,10 +36,11 @@ export default function Compare({p,update,close,versions,reference,open,save,not
   .filter(v=>hasMesh(v.project)&&supported(v.project)&&!missingAsset(v.project,assets))
  const fallback=brandon?'original':photos[0]?.key||entries[0]?.id||''
  const [selection,choose]=useState(reference?.id||fallback)
+ const [initial]=useState(()=>referenceView(p.photoAlignment?.[selection]))
  const [layout,setLayout]=useState('pair'),[mix,setMix]=useState(50),[guides,guide]=useState(false)
- const [light,setLight]=useState('studio'),[full,fullBody]=useState(false),[custom,bounds]=useState(null)
- const [orbit,move]=useState(neutralView)
- const [reg,adjust]=useState(p.photoAlignment?.[selection]||neutralPhoto)
+ const [light,setLight]=useState('studio'),[full,fullBody]=useState(initial.full),[custom,bounds]=useState(null)
+ const [orbit,move]=useState(initial.orbit)
+ const [reg,adjust]=useState(initial.photo)
  const [points,mark]=useState(null),[busy,setBusy]=useState(false),[problem,error]=useState('')
  const [aspect,setAspect]=useState(1),[ratio,setRatio]=useState(null)
  const picker=useRef(),pane=useRef(),drag=useRef(),stage=useRef()
@@ -77,12 +78,10 @@ export default function Compare({p,update,close,versions,reference,open,save,not
   return()=>el.removeEventListener('wheel',wheel)
  },[image,manipulate,points])
  function pick(key,photo=photos.some(f=>f.key===key)){
-  choose(key);mark(null);photoMode(photo);adjust(p.photoAlignment?.[key]||neutralPhoto)
+  const view=referenceView(p.photoAlignment?.[key])
+  choose(key);mark(null);photoMode(photo);adjust(view.photo)
   setRatio(null);error('')
-  if(key==='original'&&full){fullBody(false);move(neutralView)}
-  if(photo&&p.photoAlignment?.[key]?.orbit){
-    move(p.photoAlignment[key].orbit);fullBody(p.photoAlignment[key].full)
-  }
+  if(photo||key==='original'&&full){move(view.orbit);fullBody(view.full)}
  }
  async function addPhoto(file){
   if(!file||busy)return

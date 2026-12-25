@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {resolve} from 'node:path'
 import {defineConfig,normalizePath} from 'vite'
 import {checkModels} from './tools/tracking_models.mjs'
+import {availableModels,trackerFiles} from './src/trackingChannels.js'
 
 const tracking=checkModels(resolve(import.meta.dirname,'src'))
 const trackingAssets=normalizePath(resolve(import.meta.dirname,'src/trackingAssets.js'))
@@ -31,18 +32,26 @@ export default defineConfig({
     name: 'optional-tracking-models',
     enforce: 'pre',
     buildStart(){
-      if(!tracking.enabled){
+      if(tracking.missing.length||tracking.invalid.length){
         const files=[...tracking.missing,...tracking.invalid].join(', ')
-        this.info('No bundled tracking models. Choose a folder in Settings → Assets. Missing or invalid: '+files)
+        this.info('Some trackers are unavailable. Choose a folder in Settings → Assets. Missing or invalid: '+files)
       }
     },
     load(id){
-      if(!tracking.enabled&&normalizePath(id)===trackingAssets)return 'export default null'
+      if(normalizePath(id)!==trackingAssets||(!tracking.missing.length&&!tracking.invalid.length))return
+      const available=Object.entries(availableModels(tracking,trackerFiles))
+      return [
+        ...available.map(([key,name])=>"import "+key+" from './"+name+"?url'"),
+        'export const bundledReport='+JSON.stringify(tracking),
+        'export default '+(available.length?'{'+available.map(([key])=>key).join(',')+'}':'null')
+      ].join('\n')
     },
   },{
     name: 'mediapipe-notices',
     apply: 'build',
     generateBundle() {
+      this.emitFile({type:'asset',fileName:'licenses/upscalerjs/LICENSE.txt',
+        source:readFileSync(resolve(import.meta.dirname,'node_modules/@upscalerjs/default-model/LICENSE'))})
       for (const name of ['LICENSE','NOTICE']) {
         const path = resolve(import.meta.dirname,'node_modules/@mediapipe/tasks-vision',name)
         this.emitFile({type:'asset',fileName:'licenses/mediapipe/'+name+'.txt',source:readFileSync(path)})

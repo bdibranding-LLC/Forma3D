@@ -27,6 +27,7 @@ export async function environmentGLB(settings){
  try{
   groupSurfaces(group)
   const bytes=await new GLTFExporter().parseAsync(group,{binary:true,trs:true})
+  if(settings.filmSet)return (await import('./environmentScans.js')).scanGLB(bytes)
   return new Uint8Array(bytes)
  }finally{
   group.traverse(node=>{

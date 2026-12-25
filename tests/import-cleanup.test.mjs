@@ -73,7 +73,8 @@ async function editor(t,preferences={}){
    headers:{origin,...app.access.editorHeaders(),'X-Forma-Scope':scope,
     'Content-Type':binary?'model/gltf-binary':'application/json',...headers},
    body:binary?value:JSON.stringify(value)})
-  return {status:response.status,body:await response.json()}
+  const model=response.headers.get('content-type')==='model/gltf-binary'
+  return {status:response.status,body:model?Buffer.from(await response.arrayBuffer()):await response.json()}
  }
  scope=(await api('health')).body.scope
  async function upload(bytes){
@@ -121,6 +122,9 @@ test('import cleanup requires the current editor and accepts only local GLB keys
   assert.equal((await api('cleanup',{...request,...patch})).status,400)
  }
  assert.equal((await api('cleanup',{...request,preview:randomUUID()})).status,409)
+ assert.equal((await api('cleanup/preview',request)).status,400)
+ assert.equal((await api('cleanup/preview',{...request,preview:randomUUID()})).status,409)
+ assert.equal((await api('cleanup/preview',request,bridge)).status,403)
  for(const patch of [{images:[{uri:'../private.png'}]},{images:[{uri:'data:image/png,bad'}]},{scenes:[{},{}]}]){
   await writeFile(join(files,key),glb(patch))
   assert.equal((await api('cleanup',request)).status,400)
@@ -146,6 +150,9 @@ test('replaced previews expire and a settings change during acceptance rolls bac
  t.after(()=>previews.discard())
  const first=await previews.stage(key,{},bytes)
  const second=await previews.stage(key,{},glb({nodes:[{}]}))
+ await assert.rejects(previews.read(key,first.preview,()=>{}),{status:409})
+ await assert.rejects(previews.read('other',second.preview,()=>{}),{status:409})
+ assert.deepEqual(await previews.read(key,second.preview,()=>{}),glb({nodes:[{}]}))
  const save=()=>assert.fail('A stale preview must not be saved')
  await assert.rejects(previews.accept(key,first.preview,files,()=>{},save),{status:409})
  let checks=0
@@ -168,6 +175,11 @@ if(process.env.FORMA_TEST_BLENDER==='1')test('manual cleanup binds the preview t
  assert.ok(after.triangles>0&&after.triangles<before.triangles)
  assert.ok(Math.abs(after.size[1]-1.75)<.0001)
  const accept=(patch={})=>api('cleanup',{key,kind:'prop',preview:body.preview,...patch})
+ const view=()=>api('cleanup/preview',{key,kind:'prop',preview:body.preview})
+ const preview=await view()
+ assert.equal(preview.status,200)
+ assert.deepEqual((await view()).body,preview.body)
+ assert.deepEqual(await readdir(files),[key])
  const other=await upload(original)
  assert.equal((await accept({key:other})).status,409)
  assert.equal((await accept({kind:'part'})).status,409)
@@ -188,6 +200,8 @@ if(process.env.FORMA_TEST_BLENDER==='1')test('manual cleanup binds the preview t
  const saved=results.find(r=>r.status===200).body
  assert.deepEqual(saved.cleanup,body.cleanup)
  const copy=await readFile(join(files,saved.asset.key))
+ assert.deepEqual(copy,preview.body)
+ assert.equal((await view()).status,409)
  assert.equal(copy.length,saved.asset.size)
  const beforeSlots=checkAsset('glb',original).materials
  const cleaned=checkAsset('glb',copy)

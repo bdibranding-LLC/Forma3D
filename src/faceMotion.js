@@ -1,7 +1,9 @@
 import {BufferAttribute,BufferGeometry,SkinnedMesh} from 'three'
 import {sculptFor,lipMode} from './sculpt.js'
+import {featureRecord} from './portraitOptions.js'
 import {localEyes,studioEyes} from './eyeMotion.js'
-import {mouth} from './mouthMotion.js'
+import {mouth,lipOffset} from './mouthMotion.js'
+import {portraitMuscles} from './portraitMuscles.js'
 import {addMouthInterior} from './mouthInterior.js'
 
 const {abs,max,min,sign}=Math
@@ -38,7 +40,7 @@ function compact(g,start,count,indices=g.index.array){
 // with their unmoved vertices and the same bind weights on either side.
 function facePatch(mesh,{unit,base}){
  const g=mesh.geometry,p=g.attributes.position
- if(mesh.material.name!=='Skin'||!g.index)return mesh
+ if(!['Skin','FaceSkin'].includes(mesh.material.name)||!g.index)return mesh
  const active=new Uint8Array(p.count)
  for(let i=0;i<p.count;i++){
   const y=p.getY(i)/unit-base
@@ -61,7 +63,7 @@ function facePatch(mesh,{unit,base}){
 
 // Preserve the sculpt's authored normals and only add the change in the
 // surface direction. Light can move across lifted cheeks and folded lids.
-function normalDeltas(g){
+function normalDeltas(g,targets=g.morphAttributes.position){
  const scratch=new BufferGeometry().setIndex(g.index)
  const p=g.attributes.position
  const neutral=new BufferAttribute(new Float32Array(3*p.count),3)
@@ -70,7 +72,7 @@ function normalDeltas(g){
  scratch.computeVertexNormals()
  const basis=scratch.attributes.normal.array.slice()
  const moved=scratch.attributes.position.array
- return g.morphAttributes.position.map(target=>{
+ return targets.map(target=>{
   const delta=new BufferAttribute(new Float32Array(basis.length),3)
   delta.name=target.name
   // The seam is tucked behind the teeth, invisible from the skin surface.
@@ -113,13 +115,29 @@ function parts(mesh){
 // whose corners are 48 mm apart and whose upper edge peaks at 1598.65235
 // mm on the reference head.
 function localFit(meshes){
- const lips=meshes.find(m=>m.material.name==='Lips')?.geometry
+ const lipMesh=meshes.find(m=>m.material.name==='Lips')
+ const lips=lipMesh?.geometry
  if(!lips)return null
  lips.computeBoundingBox()
- const {min,max}=lips.boundingBox
- const unit=(max.x-min.x)/48
+ const bounds=lips.boundingBox
+ const unit=(bounds.max.x-bounds.min.x)/48
  if(!(unit>0))return null
- return {unit,base:max.y/unit-1598.65235}
+ const {formaPortrait,formaLipTilt,formaWear}=lipMesh.material.userData
+ const portrait=formaPortrait==='lip-v1'
+ const tilt=portrait&&Number.isFinite(formaLipTilt)?min(1,max(-1,formaLipTilt)):0
+ const wear=portrait&&Number.isFinite(formaWear)?min(1,max(0,formaWear)):0
+ const {formaFeatures,formaLipSurface}=lipMesh.material.userData
+ const features=portrait&&formaFeatures?featureRecord(formaFeatures):undefined
+ let base=bounds.max.y/unit-1598.65235
+ if(portrait&&(features||formaLipSurface)){
+  // Editable lip height changes the upper boundary. Find the two coincident
+  // contact points instead. Sorting also works after walk compaction.
+  const pos=lips.attributes.position,center=[]
+  for(let i=0;i<pos.count;i++)if(abs(pos.getX(i)/unit)<.01)center.push(pos.getY(i)/unit)
+  center.sort((a,b)=>a-b)
+  if(center.length===18&&abs(center[8]-center[9])<.01)base=(center[8]+center[9])/2-1592.8
+ }
+ return {unit,base,portrait,tilt,wear,features}
 }
 
 // The two generator lip sheets meet at coincident vertices along the
@@ -138,13 +156,14 @@ function lowerLip(g){
  return lower
 }
 
-const localParts=new Set(['Skin','Lips','Creases','Iris','Sclera','Pupil','Brows'])
+const localParts=new Set(['Skin','Lips','Creases','Iris','Sclera','Pupil','Brows','Beard'])
 const studioParts=/^(?:Bare)?(?:Head|Mouth)$|^(?:Eyelids|InnerEyelids|Eyebrows|Upper lashes|Lower lashes|Beard|mustache)/
 
-function shapeMesh(mesh,fit,s){
+function shapeTargets(mesh,fit,s,request){
  const g=mesh.geometry,positions=g.attributes.position
- const part=s?mesh.name.replace(/^Studio_/,'').replaceAll('_',' '):mesh.material.name
- if(s?!studioParts.test(part):!localParts.has(part))return false
+ const part=s?mesh.name.replace(/^Studio_/,'').replaceAll('_',' '):
+  mesh.material.name==='FaceSkin'?'Skin':mesh.material.name
+ if(s?!studioParts.test(part):!localParts.has(part))return
  const lower=part==='Lips'?lowerLip(g):null
  const shapes=new Map()
  const sx=s?1+.0008*s.headSize+.001*s.headWidth:1
@@ -153,6 +172,7 @@ function shapeMesh(mesh,fit,s){
  const {unit,base}=fit
  let i
  function put(name,x,y,z){
+  if(request&&!request.names.has(name))return
   if(abs(x)+abs(y)+abs(z)<.001)return
   if(!shapes.has(name)){
    const attr=new BufferAttribute(new Float32Array(3*positions.count),3)
@@ -177,18 +197,73 @@ function shapeMesh(mesh,fit,s){
    }
   }
   if(z<0||abs(x)>75||y<1470||y>1702)continue
-  if(y>1625&&z>51){
+  if(y>1625&&z>51&&(!request||request.eyes)){
    if(s)studioEyes(put,part,x,y,z)
-   else localEyes(put,part,x,y,z)
+   else localEyes(put,part,x,y,fit.portrait,mesh.material.userData.formaEye,fit.features)
   }
-  if(y<1644)mouth(put,part,x,y,z,fit.mode,lower?.has(i))
+  if(request?.eyesOnly)continue
+  const offset=fit.tilt&&y<1644?lipOffset(x,fit.tilt):0
+  if(fit.portrait)portraitMuscles(put,part==='Beard'?'Skin':part,x,y,z,offset)
+  if(y<1644)mouth(put,part,x,y,z,fit.mode,lower?.has(i),fit.portrait,offset)
  }
- if(!shapes.size)return false
+ if(!shapes.size)return
+ return {targets:[...shapes.values()],normals:!!g.attributes.normal&&/^(Skin|Lips|Head|BareHead|Eyelids)$/.test(part)}
+}
+
+function installTargets(mesh,{targets,normals},append=false){
+ const g=mesh.geometry
+ const existing=append&&g.morphAttributes.position
+ // Three packs a mesh's targets into a GPU texture with a fixed layer count.
+ // Release that allocation before expanding a previously rendered mesh.
+ if(existing)g.dispose()
  g.morphTargetsRelative=true
- g.morphAttributes.position=[...shapes.values()]
- if(g.attributes.normal&&/^(Skin|Lips|Head|BareHead|Eyelids)$/.test(part))g.morphAttributes.normal=normalDeltas(g)
+ g.morphAttributes.position=existing?existing.concat(targets):targets
+ if(normals){
+  const deltas=normalDeltas(g,targets)
+  g.morphAttributes.normal=existing?g.morphAttributes.normal.concat(deltas):deltas
+ }
  mesh.updateMorphTargets()
- return true
+}
+
+// Only the interactive Portrait preview uses this incremental rig. Keep the
+// same skeleton and append missing controls when a new expression needs them.
+export function preparePreviewFace(root){
+ const meshes=[]
+ root.traverse(mesh=>{if(mesh.isSkinnedMesh)meshes.push(mesh)})
+ const pieces=meshes.flatMap(parts),fit=localFit(pieces)
+ if(!fit)throw Error('The portrait has no lip geometry.')
+ const face=pieces.map(mesh=>facePatch(mesh,fit))
+ const lips=face.find(m=>m.material.name==='Lips')
+ // The inner rim uses the jaw deltas to match the two closed lip sheets.
+ // Preserve those small source arrays but only put active targets on the GPU.
+ const mouthTargets=new Map()
+ const {targets}=shapeTargets(lips,fit)
+ installTargets(lips,{targets})
+ const oral=addMouthInterior(root,'local',fit)
+ for(const mesh of [lips,...oral]){
+  mouthTargets.set(mesh,mesh.geometry.morphAttributes.position)
+  mesh.geometry.morphAttributes={}
+  mesh.morphTargetDictionary=mesh.morphTargetInfluences=undefined
+ }
+ face.push(...oral)
+ root.updateMatrixWorld(true)
+ const built=new Set(),animated=new Set()
+ return weights=>{
+  const missing=Object.keys(weights).filter(name=>weights[name]&&!built.has(name))
+  if(!missing.length)return animated
+  const request={names:new Set(missing),eyes:missing.some(name=>/^(eye|brow|cheekSquint)/.test(name)),
+   eyesOnly:missing.every(name=>name.startsWith('eye'))}
+  for(const mesh of face){
+   const source=mouthTargets.get(mesh)
+   const shapes=source?{targets:source.filter(t=>request.names.has(t.name)),
+    normals:mesh===lips||mesh.name==='OralInterior'}:shapeTargets(mesh,fit,null,request)
+   if(!shapes?.targets.length)continue
+   installTargets(mesh,shapes,true)
+   animated.add(mesh)
+  }
+  for(const name of missing)built.add(name)
+  return animated
+ }
 }
 
 // Only operate on a fresh export rig. Named relative morphs retain the
@@ -202,7 +277,12 @@ export function prepareFace(root,source,project){
  const s=studio?sculptFor(project):null,used=new Set()
  fit.mode=studio?lipMode(project):null
  fit.seam=studio?{matched:1585.95,relaxed:1583.1,previous:1583.35}[fit.mode]:1592.8
- const animated=(studio?pieces:pieces.map(m=>facePatch(m,fit))).filter(mesh=>shapeMesh(mesh,fit,s))
+ const animated=(studio?pieces:pieces.map(m=>facePatch(m,fit))).filter(mesh=>{
+  const shapes=shapeTargets(mesh,fit,s)
+  if(!shapes)return false
+  installTargets(mesh,shapes)
+  return true
+ })
  animated.push(...addMouthInterior(root,source,fit,s))
  for(const mesh of animated){
   if(mesh.name==='OralInterior')mesh.geometry.morphAttributes.normal=normalDeltas(mesh.geometry)

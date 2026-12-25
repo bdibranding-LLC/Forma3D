@@ -5,6 +5,7 @@ import {materialLimit,replaceMaterialTexture} from './objectMaterials.js'
 import {usePreferences} from './preferences.jsx'
 import {api,asset} from './storage.js'
 import {activeScope} from './workspaceSession.js'
+import PaintTool from './PaintTool.jsx'
 
 function TexturePicker({file,slot,update,select,s}){
  const input=useRef()
@@ -92,6 +93,7 @@ export default function MaterialEditor({file,update,t,slots,selection,select}){
   <div className="row"><strong><Palette/>{t('Material')}</strong>
    <button className="textButton" disabled={!modified} onClick={()=>change(slot?null:reset)}>{t('Reset material')}</button>
   </div>
+  <PaintTool {...{file,update}} index={slot?.index}/>
   {slots.length>0&&<>
    <div className="materialSlot">
     <select aria-label={s('Material slot','Material seleccionado')} value={slot?.index??''} onChange={e=>choose(e.target.value)}>

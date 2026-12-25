@@ -1,0 +1,15 @@
+dialog.paintStudio{width:min(1050px,96vw);max-width:96vw;max-height:94dvh;padding:0}
+.paintShell{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1rem;height:min(830px,92dvh);padding:1.35rem}
+.paintSpace{display:grid;min-height:0;grid-template-columns:minmax(0,1fr) minmax(16rem,29%);gap:1.1rem}
+.paintSpace canvas{width:100%;height:100%;min-height:0;min-width:0;touch-action:none;border-radius:10px;background:#161922}
+.paintSpace fieldset{min-width:0;margin:0;padding:0 .45rem 0 0;border:none;display:flex;flex-direction:column;gap:.7rem;overflow:auto}
+.paintSpace fieldset>*{flex-shrink:0}
+.paintSpace label{display:grid;gap:.4rem;min-width:0;flex:1}
+.paintSpace input,.paintSpace select{min-width:0;accent-color:var(--accent)}
+.paintSpace input[type=text],.paintSpace select{width:100%;padding:.58rem;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:inherit}
+.paintShell .row>small{flex:1;overflow-wrap:anywhere}
+.paintSpace small{font-size:.89rem;line-height:1.45;color:var(--muted)}
+.paintLayers>div{display:flex;align-items:center;gap:.46rem}
+.paintLayers button{padding:.42rem .55rem;flex:1;justify-content:start;text-align:left;overflow-wrap:anywhere}
+.paintLayers button[aria-pressed=true]{background:var(--hover);color:var(--accent)}
+@media(max-width:660px){.paintSpace{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) 43%}}

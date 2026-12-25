@@ -6,6 +6,7 @@ import {gameAssets} from '../src/gameProfiles.js'
 import {objectExportInfo} from '../src/objectExportInfo.js'
 import {exportStem} from '../src/exportName.js'
 import {companionFiles} from './modelCleanup.mjs'
+import {bakeForGame} from './materialLibrary.mjs'
 
 const localBones=['Root','Hips','Spine','Chest','Neck','Head',
  ...['Left','Right'].flatMap(side=>['Shoulder','UpperArm','LowerArm','Hand','UpperLeg','LowerLeg','Foot','Toes'].map(n=>side+n))]
@@ -31,6 +32,7 @@ function rigInfo(doc,item){
 function animationInfo(doc,item,prop,rig){
  if(!doc.animations?.length)return null
  const motion=item.motion
+ const imported=prop&&doc.animations.some(a=>a.extras?.forma3d?.source==='imported')
  const end=Math.max(0,...doc.animations.flatMap(a=>a.samplers.map(s=>doc.accessors?.[s.input]?.max?.[0]??0)))
  const samples=Number.isInteger(motion?.samples)?motion.samples:null
  const coverage={}
@@ -39,12 +41,12 @@ function animationInfo(doc,item,prop,rig){
   if(count===null||Number.isInteger(count)&&count>=0&&count<=samples)coverage[key]=count
  }
  // Only identify authored rates. Don't invent a frame rate for imported animation.
- let fps=prop?.fps??null
+ let fps=imported?null:prop?.fps??null
  if(motion&&[12,24].includes(motion.fps))fps=motion.fps
  if(item.kind==='walk'&&rig?.id)fps=60
- return {fps,duration:Number.isFinite(motion?.duration)?motion.duration:Math.round(end*1e6)/1e6,loop:item.kind!=='take',
-  ...(item.body?{resampled:false}:{}),
-  rootMotion:prop||motion||rig?.id?false:null,
+ return {fps,duration:Number.isFinite(motion?.duration)?motion.duration:Math.round(end*1e6)/1e6,loop:imported?null:item.kind!=='take',
+  ...(item.body||imported?{resampled:false}:{}),
+  rootMotion:imported?null:prop||motion||rig?.id?false:null,
   ...(motion?{samples,coverage}:{})}
 }
 
@@ -96,14 +98,23 @@ export async function saveHandoff({query,bytes,settings,state,checkAsset}){
   bytes=await readFile(path)
   ensure(bytes.length===stat.size,'The motion file changed during export. Try again.',409)
  }
- let details
+ let details,hasMaterials
  try{
   const doc=checkAsset('glb',bytes)
   ensure(doc.asset?.version==='2.0'&&Array.isArray(doc.meshes)&&doc.nodes?.length,'Use a self-contained GLB.')
   details=describeAsset(doc,item,project,preferences)
+  hasMaterials=!!doc.materials?.length
  }catch(error){
   if(error.status)throw error
   ensure(false,'Could not read the game asset. Check the model and try again.')
+ }
+ let materials
+ if(hasMaterials&&!item.body&&['unreal','aio'].includes(preferences.gameProfile)){
+  // Resolve appearance before hashing, inspection and generating companions.
+  const result=await bakeForGame(state,bytes,checkAsset)
+  unchanged()
+  bytes=result.bytes
+  materials=result.summary
  }
  const dir=await settings.handoffDirectory(state,true)
  unchanged()
@@ -115,11 +126,11 @@ export async function saveHandoff({query,bytes,settings,state,checkAsset}){
  const labelText=typeof project.name==='string'?project.name.trim():''
  const pathLike=/[\\\x00-\x1f]|(?:^|[\s.:/])\/\S|\bfile:/i.test(labelText)
  const name=labelText&&labelText.length<=128&&!pathLike?labelText:item.kind
- const meta={schema:'forma3d/handoff/1',name,...details,source,asset}
+ const meta={schema:'forma3d/handoff/1',name,...details,source,asset,...(materials?{materials}:{})}
  const options=preferences.cleanupProfiles?.[preferences.gameProfile]
  let extras
  if(item.kind==='prop'&&(options?.lods||options?.collision)){
-  ensure(!details.animation&&!details.parts.some(p=>p.spin),'Turn off rotation loops or extra object files in Game Development. LODs and collision require a static object.')
+  ensure(!details.animation&&!details.parts.some(p=>p.spin),'Turn off rotation loops and imported clips or disable extra object files in Game Development. LODs and collision require a static object.')
   extras=await companionFiles(bytes,preferences,checkAsset)
   meta.companions=extras.companions
   if(extras.lodsSkipped)meta.lodsSkipped=true
@@ -140,6 +151,6 @@ export async function saveHandoff({query,bytes,settings,state,checkAsset}){
   await rmdir(temp).catch(()=>{})
   throw error
  }
- return {path:join(dest,asset.file),sidecar:join(dest,label),...asset,
+ return {path:join(dest,asset.file),sidecar:join(dest,label),...asset,...(materials?{materials}:{}),
   ...(extras?{companions:extras.companions,lodsSkipped:extras.lodsSkipped}:{})}
 }

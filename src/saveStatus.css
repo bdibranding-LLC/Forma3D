@@ -1,0 +1,31 @@
+.saveState{flex:none;font-size:.89rem;color:var(--muted)}
+.saveAnnouncement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.saveLabel{display:flex;align-items:center;justify-content:center;gap:.48rem;min-height:2.6rem;white-space:nowrap}
+.saveLabel svg{width:1.25rem;height:1.25rem}
+.saveLabel .saveCompact{display:none}
+.saveGuidance{position:absolute;right:1rem;top:calc(100% + .5rem);display:flex;align-items:start;gap:.5rem;
+ width:min(27rem,100% - 2rem);border:1px solid var(--border);background:var(--bg);color:inherit;
+ padding:.85rem;border-radius:9px;box-shadow:0 6px 25px #0003}
+.saveGuidance p{font-size:.91rem}
+.conflictProjects{margin:0;max-height:24dvh;overflow:auto;padding-left:1.3rem;overflow-wrap:anywhere}
+@media(max-width:1060px){
+ .saveLabel{gap:.3rem;font-size:.85rem}
+ .saveLabel>span{display:none}
+ .saveLabel .saveCompact{display:block}
+}
+@media(min-width:761px) and (max-width:965px){
+ .shell>header:has(.saveState){gap:.48rem}
+ .shell>header:has(.saveState) .brand{font-size:0}
+ .shell>header:has(.saveState) .brand img{width:1.75rem}
+ .shell>header:has(.saveState) .separator{display:none}
+}
+@media(max-width:760px){
+ .saveLabel{flex-direction:column;line-height:1.1;font-size:.75rem;gap:.18rem;min-height:2.9rem;min-width:3rem}
+ .saveLabel:lang(es){min-width:4rem}
+}
+@media(max-width:560px){
+ .shell>header:has(.saveState){gap:.34rem}
+}
+@media(max-width:380px){
+ .shell>header:has(.saveState){gap:.22rem}
+}

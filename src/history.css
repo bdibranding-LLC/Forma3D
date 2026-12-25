@@ -36,7 +36,8 @@ dialog.historySheet{width:min(555px,calc(100% - 28px));max-height:91dvh}
 .versionActions .subtle{height:2.22rem;font-size:.87rem;padding:0 .72rem}
 .versionActions .icon:last-child{margin-left:auto;color:var(--muted)}
 .versionActions button svg{width:1.15rem}
-.versionNote{font-size:.89rem;color:var(--green)}
+.versionNote{font-size:.89rem;color:var(--green);overflow-wrap:anywhere}
+.versionNote button{flex:none}
 .compareLoading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;background:#16181ec9;font-size:.88rem;padding:.7rem 1.15rem;border-radius:8px}
 .confirmVersion{background:#24242b;border:1px solid #47434d;border-radius:8px;padding:1rem;overflow-wrap:anywhere}
 .confirmVersion p,.confirmVersion .actions{margin-top:.85rem}

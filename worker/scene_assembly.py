@@ -1,4 +1,5 @@
 """Assemble project instances in a fresh Blender scene without modifying their source projects."""
+import math
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -66,11 +67,11 @@ def _append_studio(path, name):
     return group
 
 
-def _import_group(scene, project, prepare, rendering):
+def _import_group(scene, project, prepare, scene_time):
     objects = set(bpy.data.objects)
     collections = set(bpy.data.collections)
-    if rendering:
-        project = {**project, 'render': {}}
+    if scene_time is not None:
+        project = {**project, 'render': {'sceneTime': scene_time}}
     _, _, _, motion_bounds = prepare(project, scene)
     group = bpy.data.collections.new('Forma | Imported project')
     for obj in set(bpy.data.objects) - objects:
@@ -97,9 +98,32 @@ def _place(scene, group, name, matrix):
     group.objects.link(root)
 
 
+def _delay_take(scene, animation, seconds):
+    """Use the GLB importer's strip for this slot, preserving the original editable keys."""
+    start, end = animation.action.frame_range
+    offset = seconds * scene.render.fps / scene.render.fps_base
+    if end + offset > scene.bl_rna.properties['frame_end'].hard_max:
+        raise ValueError('The video take ends beyond the Blender timeline. Move the take earlier.')
+    for track in animation.nla_tracks:
+        if track.name != 'Video motion' or len(track.strips) != 1:
+            continue
+        strip = track.strips[0]
+        if strip.action != animation.action or strip.action_slot != animation.action_slot:
+            continue
+        track.lock = track.mute = False
+        strip.frame_start_ui = start + offset
+        strip.extrapolation = 'HOLD'
+        animation.action = None
+        return 0, math.ceil(strip.frame_end)
+    raise ValueError('The animated body has no matching video take. Capture the take again.')
+
+
 def assemble(job, prepare, transform):
     instances = job['instances']
     rendering = job.get('render') is not None
+    scene_time = job['render'].get('sceneTime', 0.) if rendering else None
+    if rendering and (type(scene_time) not in (int, float) or not 0 <= scene_time <= 66):
+        raise ValueError('Check the scene time.')
     meshes, motion_bounds = [], []
     with TemporaryDirectory(prefix='forma-scene-', dir=os.environ.get('FORMA_SCENE_TEMP')) as folder:
         staged = {}
@@ -121,17 +145,28 @@ def assemble(job, prepare, transform):
                 if alignment is not None:
                     matrix = matrix @ alignment
             else:
-                group, orbit = _import_group(scene, item['project'], prepare, rendering)
+                group, orbit = _import_group(scene, item['project'], prepare, scene_time)
                 motion_bounds.extend(matrix @ corner for corner in orbit)
                 if orbit:
                     ranges.append((1, 180))
+                delay = item.get('startSeconds', 0)
+                if type(delay) not in (float, int) or not math.isfinite(delay) or delay < 0 or (delay and rendering):
+                    raise ValueError('Check the video take start time.')
+                delayed = False
                 for obj in group.objects:
                     # A facial close-up may animate shape keys alone.
                     for owner in (obj, getattr(obj.data, 'shape_keys', None)):
-                        action = owner and owner.animation_data and owner.animation_data.action
-                        if action and not obj.name.startswith('Forma | Spin'):
-                            start, end = action.frame_range
+                        animation = owner and owner.animation_data
+                        if not animation or not animation.action or obj.name.startswith('Forma | Spin'):
+                            continue
+                        if delay:
+                            ranges.append(_delay_take(scene, animation, delay))
+                            delayed = True
+                        else:
+                            start, end = animation.action.frame_range
                             ranges.append((round(start), round(end)))
+                if delay and not delayed:
+                    raise ValueError('The animated body has no video take. Capture the take again.')
             _place(scene, group, item['name'], matrix)
             meshes.extend(obj for obj in group.objects if not obj.hide_render and
                           obj.type in {'MESH', 'CURVE', 'CURVES'})

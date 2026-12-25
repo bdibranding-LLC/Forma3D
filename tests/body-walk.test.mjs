@@ -17,10 +17,10 @@ test('walkable bodies retain the generated geometry and every vertex has a norma
   const {root,bones}=rigBody(body,settings)
   const mesh=root.getObjectByName('Body')
   const {position,skinIndex,skinWeight}=mesh.geometry.attributes
-  assert.equal(mesh.skeleton.bones.length,22)
+  assert.equal(mesh.skeleton.bones.length,52)
   assert.equal(bones.LeftFoot.parent,bones.LeftLowerLeg)
   assert.equal(position.count,body.children.reduce((count,o)=>count+o.geometry.attributes.position.count,0))
-  assert.ok(skinIndex.array.every(i=>i<22))
+  assert.ok(skinIndex.array.every(i=>i<52))
   for(let i=0;i<skinWeight.count;i++){
    const sum=skinWeight.getX(i)+skinWeight.getY(i)+skinWeight.getZ(i)+skinWeight.getW(i)
    assert.ok(Math.abs(sum-1)<1e-5)

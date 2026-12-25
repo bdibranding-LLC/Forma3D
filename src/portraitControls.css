@@ -1,0 +1,63 @@
+.bodyDialog.portraitDialog{width:min(65rem,calc(100% - 1.5rem))}
+.portraitDialog .bodySections{grid-template-columns:repeat(6,minmax(0,1fr));font-size:.88rem}
+.portraitDialog .bodySections button{padding:.32rem .08rem}
+.bodyCreate{display:contents}
+.portraitDialog .bodyEditor .bodyDetail .portraitPeople{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portraitPeople strong{min-height:1.35rem;align-items:center}
+.portraitDialog .portraitPeople strong button{padding:0;border:none;min-height:0;background:transparent;color:var(--accent);font-size:.83rem;font-weight:550}
+.portraitDialog .portraitPeople strong svg{width:.92rem;height:.92rem}
+.portraitDialog .bodyPalette>div{flex-wrap:wrap}
+.portraitDialog .bodyChoices button{padding:.44rem .22rem}
+.portraitDialog .bodyChoices button svg,.skinPattern svg{width:1.05rem;height:1.05rem}
+.portraitFields,.portraitLegacy{display:grid;gap:1rem;min-width:0}
+.portraitDialog .portraitFields .bodyChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portraitFields .bodyPalette>div{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:.58rem .22rem;justify-items:center}
+.portraitFields .bodyPalette button,.portraitFields .bodyPalette input[type=color]{width:min(1.84rem,100%);height:auto;aspect-ratio:1}
+.portraitFields .bodyPalette input[type=color]{grid-column:9;grid-row:1/3;align-self:center}
+.portraitFields small,.portraitLegacy small{margin:0;line-height:1.45}
+.portraitFields .textButton{justify-self:start}
+.portraitFields .bodySlider{min-width:0;font-size:.88rem;gap:.42rem}
+.portraitFields .bodySlider .row{gap:.3rem;align-items:baseline}
+.portraitFields .bodySlider input{min-width:0}
+.portraitFields .bodySlider output{white-space:nowrap}
+.portraitAdjust{display:grid;gap:1rem}
+.faceProportions>.portraitFields,.faceProportions>button{margin-top:1rem}
+.faceProportions .proportionViews{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.85rem}
+.proportionViews button{flex:auto;font-size:.85rem;padding:.45rem .5rem}
+.proportionViews svg{width:1.05rem;height:1.05rem}
+.skinPattern{display:flex;align-items:end;gap:.8rem;flex-wrap:wrap}
+.skinPattern label{display:grid;gap:.36rem;font-weight:550;font-size:.9rem;flex:1;min-width:6rem}
+.skinPattern input{width:100%;font-variant-numeric:tabular-nums}
+.skinPattern button,.skinPattern input{min-height:2.35rem;font-size:.89rem;padding:.4rem .8rem}
+.portraitLens{position:absolute;top:.75rem;inset-inline:.75rem;display:flex;align-items:center;justify-content:space-between;gap:.4rem;pointer-events:none}
+.portraitLens select,.portraitLens small{background:#122031d9;color:#fff;border:1px solid #ffffff38;border-radius:.5rem;box-shadow:0 1px 6px #101a2112}
+.portraitLens select{font-size:.9rem;font-weight:600;max-width:63%;padding:.39rem .5rem;pointer-events:auto;color-scheme:dark}
+.portraitLens small{display:flex;align-items:center;gap:.43rem;margin:0;padding:.4rem .6rem;font-size:.79rem;font-weight:550}
+.portraitLens small::before{content:"";width:.46rem;height:.46rem;border-radius:50%;background:#eabd75}
+.portraitLens small[data-resolution=ready]::before{background:#8ee0b0}
+@media(min-width:761px){
+ .portraitDialog .bodyEditor{grid-template-columns:minmax(0,1.1fr) minmax(21rem,1fr);gap:1.35rem}
+ .portraitDialog .bodyEditor .bodySample,.portraitDialog .bodyEditor:has(.designControls[open]) .bodySample{position:sticky;top:0;height:min(45rem,calc(90dvh - 6rem));min-height:min(24rem,65dvh);align-self:start}
+ .portraitDialog .bodyEditor fieldset{max-height:min(45rem,calc(90dvh - 6rem));overflow-y:auto;scrollbar-gutter:stable;padding:.15rem .62rem .24rem .16rem}
+ .portraitDialog .bodySections{position:sticky;top:-.16rem;z-index:1}
+ .portraitDialog fieldset>*{scroll-margin-block:3.5rem 4.25rem}
+ .portraitDialog .bodyCreate{display:grid;gap:.48rem;position:sticky;bottom:-.25rem;z-index:1;padding:.72rem 0 .3rem;background:#1d1d23;border-top:1px solid var(--border)}
+ :root[data-theme=light] .portraitDialog .bodyCreate{background:white}
+ .portraitDialog .bodyCreate .primary{min-height:2.55rem}
+ .portraitDialog .bodyCreate>.textButton{justify-self:start;font-size:.82rem;padding:0}
+ .portraitDialog .bodyCreate small{margin:0}
+}
+@media(min-width:1000px){
+ .portraitAdjust{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.15rem 1.32rem}
+}
+@media(max-width:760px){
+ .portraitDialog .bodyEditor .bodySample{position:sticky;z-index:2;top:0;min-height:clamp(13rem,32svh,25rem)}
+ .portraitDialog .bodySections{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .portraitDialog .bodySections button{min-height:1.94rem}
+ .portraitDialog .bodyView small{font-size:.78rem}
+ .portraitDialog .bodySlider input,.portraitDialog button{scroll-margin-block-start:calc(32svh + 1.6rem)}
+ .portraitDialog .bodySample .bodyView{inset-inline:.56rem}
+}
+@media(max-height:510px) and (max-width:760px){
+ .portraitDialog .bodyEditor .bodySample{position:relative}
+}

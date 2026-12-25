@@ -57,7 +57,10 @@ function trace(name){
  }
 }
 const bridges=['build_necklace','build_piercings','build_rings','build_wrist','fit_garment','import_piercing']
+take('worker/portrait_import.txt')
+trace('src/environmentScans.js')
 for(const path of tracked){
+ if(path.startsWith('src/scans/'))take(path)
  if(/^(worker\/(?!smoke\.py)[^/]+\.py|docs\/.*|examples\/.*|LICENSE|README\.md|THIRD_PARTY_NOTICES\.md|package\.json)$/.test(path)) take(path)
  if(/^server\/[^/]+\.mjs$/.test(path))trace(path)
 }

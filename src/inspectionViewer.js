@@ -3,20 +3,25 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {disposeModel} from './Scene.jsx'
 import {measureAsset} from './gameInspection.js'
+import {inspectionClips} from './inspectionClips.js'
 import {activeScope} from './workspaceSession.js'
 import {editorHeaders} from './editorSession.js'
 
-async function readLevel(id,role,signal){
+async function readLevel(id,role,signal,scope){
+ if(scope!==activeScope)throw Error('Workspace changed. Reopen the inspector.')
  const res=await fetch('/api/inspection/'+id+'/'+role,{signal,redirect:'error',mode:'same-origin',
-  headers:{...editorHeaders(),'X-Forma-Scope':activeScope}})
+  headers:{...editorHeaders(),'X-Forma-Scope':scope}})
  if(!res.ok)throw Error('Export changed or expired. Save the asset again to inspect it.')
  return res.arrayBuffer()
 }
 
 export async function inspectionViewer(host,preview,signal){
- const models={},stats={}
+ const models={},stats={},players={},scope=activeScope
  const resources=[]
+ let disposed=false
  function dispose(){
+  if(disposed)return
+  disposed=true
   for(const release of resources.reverse())release()
   for(const model of Object.values(models))disposeModel(model)
  }
@@ -26,16 +31,27 @@ export async function inspectionViewer(host,preview,signal){
    return uri
   })
   const loader=new GLTFLoader(manager)
-  const {result,create}=preview
-  for(const role of ['main',...(result?.companions??[]).map(f=>f.role)]){
-   const bytes=result?await readLevel(result.inspection,role,signal):await create(signal)
+  const {result,create,levels}=preview
+  const roles=['lod1','lod2','collision'].filter(role=>result?.companions?.some(f=>f.role===role))
+  async function read(role){
    signal.throwIfAborted()
-   const {scene,animations}=await loader.parseAsync(bytes instanceof Uint8Array?bytes.slice().buffer:bytes,'')
-   models[role]=scene
+   const bytes=levels?await levels[role](signal):result?await readLevel(result.inspection,role,signal,scope):await create(signal)
    signal.throwIfAborted()
-   scene.animations=animations
-   stats[role]=measureAsset(scene)
+   const {scene,animations,parser}=await loader.parseAsync(bytes instanceof Uint8Array?bytes.slice().buffer:bytes,'')
+   // Parsing may complete after Back was pressed. Never attach that scene
+   // to a disposed viewer, or leave its textures outside the cleanup list.
+   try{
+    signal.throwIfAborted()
+    if(disposed||scope!==activeScope)throw Error('Workspace changed. Reopen the inspector.')
+    scene.animations=animations
+    stats[role]=measureAsset(scene,parser.json)
+    models[role]=scene
+   }catch(error){disposeModel(scene);throw error}
   }
+  await read('main')
+  // Before/after cleanup comparisons deliberately share a fit to both files.
+  if(levels)await read('clean')
+  signal.throwIfAborted()
   const renderer=new T.WebGLRenderer({antialias:true})
   resources.push(()=>{renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()})
   host.append(renderer.domElement)
@@ -47,7 +63,9 @@ export async function inspectionViewer(host,preview,signal){
   const sun=new T.DirectionalLight(0xfff4e4,2.7)
   sun.position.set(3,6,4)
   scene.add(sun)
-  const {size,center}=stats.main,radius=size.length()/2
+  const bounds=stats.main.bounds.clone()
+  if(stats.clean)bounds.union(stats.clean.bounds)
+  const center=bounds.getCenter(new T.Vector3()),radius=bounds.getSize(new T.Vector3()).length()/2
   const camera=new T.PerspectiveCamera(38,1,radius/1000,radius*1000)
   const controls=new OrbitControls(camera,renderer.domElement)
   resources.push(()=>controls.dispose())
@@ -56,15 +74,16 @@ export async function inspectionViewer(host,preview,signal){
   const normal=new T.MeshNormalMaterial({side:T.DoubleSide})
   const outline=new T.MeshBasicMaterial({wireframe:true,color:0x61f2a9,transparent:true,opacity:.9,depthTest:false})
   resources.push(()=>{wire.dispose();normal.dispose();outline.dispose()})
-  if(models.collision){overlay.add(models.collision);overlay.overrideMaterial=outline}
+  overlay.overrideMaterial=outline
   const grid=new T.GridHelper(radius*4,20,0x787d89,0x393f49)
   grid.position.set(center.x,0,center.z)
-  scene.add(grid)
+  if(!stats.clean)scene.add(grid)
   const axes=new T.AxesHelper(radius*.48)
   helpers.add(axes)
   resources.push(()=>{grid.dispose();axes.dispose()})
   let level,showBox=false,showOrigin=true
   function draw(){
+   if(disposed)return
    renderer.clear()
    renderer.render(scene,camera)
    if(showBox&&models.collision)renderer.render(overlay,camera)
@@ -78,6 +97,7 @@ export async function inspectionViewer(host,preview,signal){
    draw()
   }
   function update({role,style,collision,origin}){
+   if(disposed||!models[role])return
    if(level!==models[role]){
     if(level)scene.remove(level)
     level=models[role];scene.add(level)
@@ -94,6 +114,21 @@ export async function inspectionViewer(host,preview,signal){
   const observer=new ResizeObserver(resize)
   observer.observe(host)
   resources.push(()=>observer.disconnect())
-  return {stats,update,dispose,reset:()=>controls.reset()}
+  function bindPlayer(role){
+   const player=inspectionClips(models[role],draw)
+   if(player){players[role]=player;resources.push(player.dispose)}
+  }
+  if(!levels)bindPlayer('main')
+  update({role:'main',style:'lit',collision:true,origin:!levels})
+  async function load(role){
+   if(!roles.includes(role)||disposed||models[role])return
+   await read(role)
+   if(disposed||signal.aborted)return
+   if(role==='collision'){
+    overlay.add(models[role])
+    if(showBox)draw()
+   }else bindPlayer(role)
+  }
+  return {stats,players,roles,load,update,dispose,reset:()=>controls.reset()}
  }catch(error){dispose();throw error}
 }

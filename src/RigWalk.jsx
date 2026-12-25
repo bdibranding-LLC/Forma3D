@@ -26,13 +26,13 @@ export default function RigWalk({p,mode,update,modeTo,loading,addWalk,assets}){
   setBusy(false);warn('')
   return ()=>{request.current?.abort();request.current=null}
  },[body?.key])
- if(!body)return null
+ if(!body||body.armMotion)return null
  if(body.walkCycle)return <div className="genJob">
   <strong>{body.rigSource==='brandon'?'Brandon · walk_forward_in_place':'Forma Walk'}</strong>
   {body.rigSource==='brandon'?<>
    <small>{s('31 weighted bones · 3.3 s · In place','31 huesos con pesos · 3,3 s · En el sitio')}</small>
    <small style={{overflowWrap:'anywhere'}}>{s('Full rig in the export folder','Esqueleto completo en la carpeta de exportación')} · {body.rigFile}</small>
-  </>:<small>{s('22 bones · 1.1 second loop · In place','22 huesos · Ciclo de 1,1 segundos · En el sitio')}</small>}
+  </>:<small>{s('1.1 second loop · In place','Ciclo de 1,1 segundos · En el sitio')}</small>}
   {(mode!=='Motion'||p.active!==body.key)&&<button className="primary full" onClick={()=>{
    update({stage:5,active:body.key});modeTo('Motion')
   }}><Play/>{s('Preview walk','Ver caminata')}</button>}
@@ -45,7 +45,7 @@ export default function RigWalk({p,mode,update,modeTo,loading,addWalk,assets}){
   try{
    const [module,response]=await Promise.all([import('./riggedBody.js'),fetch(asset(body),{signal:controller.signal,redirect:'error'})])
    if(!response.ok)throw Error(s('Could not load the original body.','No se pudo cargar el cuerpo original.'))
-   const data=await module.walkingBody(await response.arrayBuffer(),body.bodySettings)
+   const data=await module.walkingBody(await response.arrayBuffer(),body.bodySettings,{native})
    controller.signal.throwIfAborted()
    const {key}=await api('assets/glb','POST',new Blob([data],{type:'model/gltf-binary'}))
    controller.signal.throwIfAborted()
@@ -58,7 +58,7 @@ export default function RigWalk({p,mode,update,modeTo,loading,addWalk,assets}){
   {assets.template&&<label className="field">{s('Skeleton','Esqueleto')}
    <select value={native?'brandon':'local'} disabled={busy} onChange={e=>{choose(e.target.value==='brandon');warn('')}}>
     <option value="brandon">Brandon · BodyRig</option>
-    <option value="local">{s('Forma3D · 22 bones','Forma3D · 22 huesos')}</option>
+    <option value="local">{s('Forma3D · 52 bones','Forma3D · 52 huesos')}</option>
    </select>
   </label>}
   <button className="primary full" onClick={rig} disabled={loading||busy}>
