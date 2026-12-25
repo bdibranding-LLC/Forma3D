@@ -9,7 +9,7 @@ The approved destination is **`bdibranding/Forma3D`**, with **private** visibili
 - [x] Confirm the owner, repository name and private visibility. Account access and name availability remain unverified until GitHub setup.
 - [x] Standardize author and committer addresses on `main` to `brandon@bdibranding.com`. Restored a local backup and verified identical file trees for all five original commits. New commits use the same address. Use this branch for publication. Older local bundles retain the original identities.
 - [x] Ran the authorized online `npm audit --package-lock-only --ignore-scripts` against the public npm registry from an isolated checkout on 20 December 2026. The report listed 69 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `e60a3b0696f99b97`. Repeat if dependencies change.
-- [ ] Repeat the npm audit for 1.2.0. TensorFlow.js 4.11.0 and the UpscalerJS default model were added after the 20 December report.
+- [x] Repeated the npm audit for 1.2.0 on 25 December 2026 from a clean clone of `701243c`, after TensorFlow.js 4.11.0 and the UpscalerJS default model were added. The report listed 136 dependencies and zero known vulnerabilities across all severity levels. The lockfile SHA-256 starts with `ef31ca239ff0b43b`. Repeat if dependencies change.
 - [ ] Repeat the checks below on the exact commit selected for publication. Recheck the staged diff, all commits on `main` and the final source archive for private paths and credentials.
 - [ ] Give explicit approval for the first push once the local checks below are green.
 
