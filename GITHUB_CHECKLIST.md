@@ -114,7 +114,7 @@ Record the tested commit ID and results locally. The original studio build copie
 
 - [x] Published the reviewed `main` branch at `4cd023b` to `bdibranding-LLC/Forma3D` as the only remote. Unauthenticated requests to the repository return 404. No scanned-people files are in the pushed tree. Backup bundles and internal refs stayed local.
 - [x] Verified GitHub Actions. Run 3 on `5ab084c` passed the install, build, release check, portable suite and clean-checkout steps.
-- [ ] Verify rendered documentation, notices, sample downloads and relative links on GitHub.
+- [x] Reviewed the pages on GitHub at `2f7dc9b`. All ten Markdown pages render. Their 98 links resolve, including 28 repository targets, every heading anchor and 20 external sites. GitHub detects the MIT license and marks the repository private. The Scout GLB and preview download with the same size and SHA-256 as the local files.
 - [ ] Clone from GitHub and repeat the quick start before tagging a release.
 
 ## Windows updater plan for the next release
