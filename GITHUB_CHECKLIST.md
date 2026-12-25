@@ -79,7 +79,8 @@ All results are from 25 December 2026. Clean clones had no scanned people, studi
 | Full studio suite | 896 passed, 0 failed, 1 platform-specific skip at `5ab084c` on the studio PC with the local library. The two suites overlap. |
 | GitHub Actions | Run 1 on `4cd023b` failed 17 tests. Runs 2 and 3, on `18a2f83` and `5ab084c`, passed every step. |
 | Browser workflow | Clean clone of `7ecb4a9`. Unauthenticated `/api/health` returned 401. Scout kept an 18° Y rotation after restart. **Scanned people** reported the missing files. A local body, object, room and four-item scene, a Blender copy, a Cycles preview and a workflow ZIP all worked. A damaged workspace opened from a backup as a copy. |
-| Blender synthetic checks and motion test | Not repeated for 1.2.0. |
+| Blender 5.2.0 LTS | Clean clone of `6efbbb3`. The import, object export, scene export and model cleanup scripts each exited with zero and printed their `VERIFIED` line. With `FORMA_TEST_BLENDER=1`, the build queue, import cleanup, model cleanup, scene frame, scene camera export and scene bake tests passed 28 of 28. |
+| Video to animation | Not repeated for 1.2.0. It needs the local tracking models and clips. |
 
 Fixes made after the walkthrough:
 
