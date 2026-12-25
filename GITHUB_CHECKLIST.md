@@ -2,7 +2,7 @@
 
 **25 December 2026 · Forma3D 1.2.0 · Published privately to GitHub**
 
-The repository is **`bdibranding-LLC/Forma3D`**, with **private** visibility. The owner published `main` there from GitHub Desktop on 25 December 2026. The portable editor builds without the private studio library or tracking models. Tagging a release and wider distribution remain on hold.
+The repository is **`bdibranding-LLC/Forma3D`**, with **private** visibility. The owner published `main` there from GitHub Desktop on 25 December 2026. The portable editor builds without the private studio library or tracking models. The owner chose on 25 December 2026 to make the repository public and to publish the Windows installer as release `v1.2.0`. Changing the visibility and publishing the release are the owner's steps and are recorded here once done.
 
 ## Before publication
 

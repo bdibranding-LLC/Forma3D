@@ -8,6 +8,14 @@ The [Round 2 production guide](docs/directing.md#round-2-production-tools) cover
 
 See [Direct a realistic shot](docs/realism.md) for film portraits, skin and hair, scanned materials, terrain and rooms, wet surfaces, character physics, camera controls, Cycles animation and optional AI finishing.
 
+## Install on Windows
+
+Download `Forma3D-Setup-<version>-<build>-x64.exe` from the [latest release](https://github.com/bdibranding-LLC/Forma3D/releases/latest). Compare its SHA-256 with the value in the release notes, then run it. Setup installs for the current Windows account and needs no administrator rights.
+
+The installer is unsigned, so Windows SmartScreen shows a warning. Choose **More info**, check that the filename matches, then choose **Run anyway**.
+
+Open Forma3D from the desktop or Start menu. Your browser opens the editor, which runs on this PC only. Keep the console window open while editing. Projects, settings and exports are stored in `%LOCALAPPDATA%\Forma3D User Data` and remain after an uninstall. Blender 5.2 is optional and is needed for Blender scenes and renders.
+
 ## Run from source
 
 Use Node.js 24 with npm. In PowerShell, open the project folder and run the following commands.
