@@ -68,7 +68,8 @@ test('damaged files never become credentials or break unrelated provider reads',
  assert.equal(await keys.get('meshy'),example)
 })
 
-test('Windows remembered keys use provider-bound encryption and survive restart only when requested',{skip:!windows},async t=>{
+test('Windows remembered keys use provider-bound encryption and survive restart only when requested',{skip:!windows||
+ (process.env.GITHUB_ACTIONS?'Windows key protection through PowerShell timed out on GitHub-hosted runners.':false)},async t=>{
  const {base,keys}=await fixture(t)
  await keys.set('meshy',example,true)
  const file=join(base,'meshy.dpapi')

@@ -22,6 +22,11 @@ jobs:
       - name: Check repository paths, documentation and portable build contents
         run: node tools/check_release.mjs --build
       - run: npm test
+        env:
+          # The default temp path uses an 8.3 short name (RUNNER~1), which the
+          # editor's folder checks reject as a possible link.
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - name: Verify a clean checkout after building and testing
         shell: pwsh
         run: |
