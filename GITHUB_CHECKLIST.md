@@ -28,7 +28,7 @@ The repository is **`bdibranding-LLC/Forma3D`**, with **private** visibility. Th
 - [x] Added editable portable project copies with file integrity checks, collision-free import, private asset exclusions and local recovery tests. Git ignores `.forma3d` files and the release check rejects them.
 - [x] Checked per-material GLB edits, texture variants, geometry inspection, fixed-camera LOD comparisons, surface snapping, alignment, pattern duplication and scene packages with local fixtures.
 - [x] Separated the semantic release number from the seven-character build ID in About and the Windows installer. Version the portable project and scene formats independently.
-- [ ] Verify a game handoff in the target editor, including the embedded walk, named prop materials, LODs, collision, room groups and door pivot. Verify the scene manifest's placement and axes in a test level. Automatic actor placement requires a future importer.
+- [x] Verified a game handoff and a scene package in Unreal Engine 5.7.1 on 25 December 2026, using exports from a clone of `1ab27b0`. See [Unreal Engine checks for 1.2.0](#unreal-engine-checks-for-120). The checks read asset and actor data from scripts. Nobody has yet watched the walk play or the door swing in a viewport.
 
 ## Completed locally
 
@@ -80,13 +80,38 @@ All results are from 25 December 2026. Clean clones had no scanned people, studi
 | GitHub Actions | Run 1 on `4cd023b` failed 17 tests. Runs 2 and 3, on `18a2f83` and `5ab084c`, passed every step. |
 | Browser workflow | Clean clone of `7ecb4a9`. Unauthenticated `/api/health` returned 401. Scout kept an 18° Y rotation after restart. **Scanned people** reported the missing files. A local body, object, room and four-item scene, a Blender copy, a Cycles preview and a workflow ZIP all worked. A damaged workspace opened from a backup as a copy. |
 | Blender 5.2.0 LTS | Clean clone of `6efbbb3`. The import, object export, scene export and model cleanup scripts each exited with zero and printed their `VERIFIED` line. With `FORMA_TEST_BLENDER=1`, the build queue, import cleanup, model cleanup, scene frame, scene camera export and scene bake tests passed 28 of 28. |
-| Video to animation | Not repeated for 1.2.0. It needs the local tracking models and clips. |
+| Video to animation | Passed at `1ab27b0` on the studio PC with the three local models and clips. `tools/check_video_motion.mjs` verified offline takes, blinks, smile, jaw, finger curl, tongue, trimmed and reconnected audio, staggered starts, close-up, reload and restoration. The `--partial` variant was not run. |
+| Clone from GitHub | Cloned `1ab27b0` from `bdibranding-LLC/Forma3D` into an unrelated folder. Install, build and release check passed. The portable suite passed 767 with 1 skip. Unauthenticated `/api/health` returned 401. Scout imported through the Blender cleanup and survived a reload. `git status --short` stayed empty. |
 
 Fixes made after the walkthrough:
 
 - `4cd023b` shows backup names in **Open a backup**. The list was blank because a global input style stretched the radio buttons.
 - `18a2f83` runs the CI tests from the runner's full-length temporary folder. Sixteen tests had failed because GitHub's Windows runners give that folder an 8.3 short name. The Windows remembered-keys test timed out in PowerShell on the hosted runner and is skipped there only. The cause is unknown, and the test still runs locally.
 - `5ab084c` accepts folders typed with 8.3 short names in Settings. Links and junctions are still refused. Checked in a copy launched from a short-name path.
+
+### Unreal Engine checks for 1.2.0
+
+A blank Unreal Engine 5.7.1 project imported exports made by a clone of `1ab27b0` on 25 December 2026. Scripts ran the imports and read the results. No import reported an error.
+
+| Check | Result |
+| --- | --- |
+| Embedded walk | The walk GLB became a skeletal mesh with 52 bones, a skeleton, a physics asset and a 1.1 s animation with 51 bone tracks and no root motion. |
+| Named materials | The prop kept its `rock_07` slot and the character kept all 20 named slots. Every room mesh kept its slot name. |
+| LODs | `lod1.glb` and `lod2.glb` attached to the prop as LOD 1 and LOD 2. Source triangles were 14,844, 7,422 and 3,710, with identical bounds. |
+| Collision | `collision.glb` imported as a 12-triangle box with the prop's exact bounds. Adding a box collision to the prop succeeded. |
+| Room groups | The hierarchy arrived as Room, then Floor and Walls, then Side wall and Rear wall, then Door with its leaf and hardware. |
+| Door pivot | The Door actor sat at the hinge, (-280.9, 114.4, 0) cm, matching the GLB. |
+| Scene placement and axes | `ImportForma.py` placed three tagged actors at the manifest's `unrealWorld` positions and rotations: the room at the origin, the walk at (50, 100, 0) cm with -90° yaw and the prop at (-100, -150, 0) cm with -30° yaw. The room's 6 m width lay along Unreal Y and its 5 m depth along X. The character's toes pointed along -Y with its left hand at lower X, so the scene is turned correctly and is not mirrored. |
+| Running the importer twice | The second run reused the imported assets and left three actors in the level. It created a second Level Sequence. |
+
+Findings to keep in mind:
+
+- The room has two materials each named Plaster and Millwork. Unreal renamed the second of each to `Plaster1` and `Millwork1`.
+- The walk arrived as 33 frames at 30 fps. The handoff sidecar states 60 fps. The duration is correct.
+- Room roles such as Door reach Unreal as actor names. They are not actor tags.
+- The scene package merges the room into one mesh, so the door pivot is only available from the game handoff.
+- `ImportForma.py` crashed the editor with a divide-by-zero when Unreal ran with `-nullrhi`. It completed with rendering enabled.
+- Collision on the scene package's meshes was not inspected.
 
 ## Recheck the exact commit before sharing
 
@@ -115,7 +140,7 @@ Record the tested commit ID and results locally. The original studio build copie
 - [x] Published the reviewed `main` branch at `4cd023b` to `bdibranding-LLC/Forma3D` as the only remote. Unauthenticated requests to the repository return 404. No scanned-people files are in the pushed tree. Backup bundles and internal refs stayed local.
 - [x] Verified GitHub Actions. Run 3 on `5ab084c` passed the install, build, release check, portable suite and clean-checkout steps.
 - [x] Reviewed the pages on GitHub at `2f7dc9b`. All ten Markdown pages render. Their 98 links resolve, including 28 repository targets, every heading anchor and 20 external sites. GitHub detects the MIT license and marks the repository private. The Scout GLB and preview download with the same size and SHA-256 as the local files.
-- [ ] Clone from GitHub and repeat the quick start before tagging a release.
+- [x] Cloned `1ab27b0` from GitHub and repeated the quick start. See [local checks for 1.2.0](#local-checks-for-120). Repeat on the exact commit before tagging a release.
 
 ## Windows updater plan for the next release
 
