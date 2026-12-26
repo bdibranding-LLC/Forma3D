@@ -9,6 +9,7 @@
     "mcp": "node server/mcp.mjs",
     "build": "node tools/write_tags.mjs && vite build",
     "test": "node tools/run_tests.mjs",
+    "benchmark": "node tools/benchmark.mjs",
     "test:full": "node --test tests/*.test.mjs"
   },
   "dependencies": {

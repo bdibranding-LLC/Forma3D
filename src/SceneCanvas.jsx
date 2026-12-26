@@ -6,6 +6,7 @@ import {createSceneAssembly,sceneObjectPool} from './Scene.jsx'
 import {usePreferences} from './preferences.jsx'
 import {viewportResolution} from './graphicsSettings.js'
 import {poseGate,sceneFrames} from './sceneFrames.js'
+import {frameStats} from './frameStats.js'
 import {sceneBatches} from './sceneBatches.js'
 import {createStudioLighting,snapshotCamera} from './studioLighting.js'
 import {cameraBox,recallCamera} from './sceneCameras.js'
@@ -67,7 +68,8 @@ function groundGrid() {
 
 function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   const renderer = new THREE.WebGLRenderer({alpha:true, antialias})
-  const frames = sceneFrames(fps,advance,paint)
+  const frames = sceneFrames(fps,(now,changed)=>{frameStats.begin(renderer);return advance(now,changed)},
+    playing=>{try{paint(playing)}finally{frameStats.end(renderer)}})
   // look() redraws for a camera move. draw() also poses the actors again.
   const pose = poseGate(), look = frames.draw
   const draw = () => {pose.invalidate();look()}

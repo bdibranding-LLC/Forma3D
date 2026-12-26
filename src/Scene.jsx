@@ -49,6 +49,7 @@ import { detailFocus,trackDetail } from './scanDetail.js'
 import { rigOverlay } from './walkSkeleton.js'
 import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
+import { frameStats } from './frameStats.js'
 
 export {disposeModel}
 export const sceneObjectPool = () => createSceneObjectPool(loadModel, assetURL)
@@ -505,6 +506,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
         return
       }
       frame = null
+      frameStats.begin(renderer)
       if (state.spinPreview) {
         let active = false
         const elapsed = now - (spinStart ??= now)
@@ -560,6 +562,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
               state.project.source === STUDIO ? sculptFor(state.project) : null) })
         }
       }
+      frameStats.end(renderer)
     })
   }
   function settled() {

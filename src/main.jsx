@@ -32,6 +32,7 @@ import {pinHead} from './headLock'
 import {Settings as SettingsIcon} from 'lucide-react'
 import {Preferences,usePreferences} from './preferences.jsx'
 import AppSettings from './AppSettings.jsx'
+import PerformanceOverlay from './PerformanceOverlay.jsx'
 import ProjectPicker from './ProjectPicker.jsx'
 import StartupRecovery from './StartupRecovery.jsx'
 import {attachGenerated,newAssembly,walkingProject} from './generatedModel.js'
@@ -315,6 +316,7 @@ function App(){
  const common={p,assets,renderRequest,modelRef,update,add,reviewImport,addGenerated,addWalk,addPerformance,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><div className="shell">
+  <PerformanceOverlay/>
   {choosing?<ProjectPicker db={db} choose={switchProject} open={open}/>:
    !missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
   <Header db={db} save={save} saveIssue={saveIssue} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
