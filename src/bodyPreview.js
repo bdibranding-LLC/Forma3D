@@ -1,3 +1,4 @@
+import {frameStats} from './frameStats.js'
 import * as THREE from 'three'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {bodyModel,bodyTriangles,checkBodyMeasurements,checkColor,updateBodyTones,updateOutfitColors} from './bodyModel.js'
@@ -219,7 +220,7 @@ export function previewBody(canvas,quality='auto',status=()=>{}){
   }else if(preview.parameters===next&&expression===pose&&amount===strength&&focus===portrait)return preview.triangles
   if(next.detail!=='portrait')expression='neutral'
   if(redraw&&preview.parameters&&preview.parameters.height!==next.height)resolution.interact()
-  const visible=preview.update(next,expression,amount)
+  const visible=frameStats.time('body rebuild',()=>preview.update(next,expression,amount))
   setPortraitLight(next.detail==='portrait')
   if(active!==visible){
    if(active)scene.remove(active)

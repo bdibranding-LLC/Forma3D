@@ -1,8 +1,10 @@
 // Repeatable viewport benchmark. Run after npm run build:
 //   node tools/benchmark.mjs [--out file.json] [--studio] [--shots folder] [--software] [--runs 5]
 // --studio adds the studio character with groomed hair. It needs the local studio library.
-// It opens three seeded projects in a disposable data folder, orbits each
-// one and prints the time every frame took, including the graphics card.
+// It opens seeded projects in a disposable data folder and prints, for each
+// one, the first and the repeat load with their download size and the time
+// every frame took while orbiting, including the graphics card. It then
+// drags sliders in the local body dialog and times each preview rebuild.
 // Compare results only between runs on the same computer and window size.
 import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises'
 import {once} from 'node:events'
@@ -18,6 +20,7 @@ const args=process.argv.slice(2)
 const option=name=>args.includes(name)?args[args.indexOf(name)+1]:null
 const software=args.includes('--software'),studio=args.includes('--studio'),shots=option('--shots'),runs=Number(option('--runs'))||5,out=option('--out')
 const STEPS=90,WIDTH=1600,HEIGHT=900
+const SLIDERS=['Height','Build','Shoulder width']
 const uuid=()=>crypto.randomUUID()
 const round=value=>Math.round(value*100)/100
 const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)]
@@ -39,7 +42,9 @@ async function seed(base){
  prop.active=key
  let scene=sceneProject('Benchmark scene')
  for(let i=0;i<12;i++)scene={...scene,...addInstance(scene,prop,[(i%4-1.5)*1.2,0,(Math.floor(i/4)-1)*1.2],key)}
- const projects=[person,prop,scene],cases=[['character',person.id],['object',prop.id],['scene of 12 objects',scene.id]]
+ const blank=character('Benchmark body')
+ blank.stage=3
+ const projects=[person,prop,scene,blank],cases=[['character',person.id],['object',prop.id],['scene of 12 objects',scene.id]]
  if(studio){
   const actor=character('Benchmark studio character')
   actor.source='brandon'
@@ -49,31 +54,86 @@ async function seed(base){
   projects.push(actor,cast)
   cases.push(['studio character',actor.id],['scene of 4 studio characters',cast.id])
  }
- return {projects,cases}
+ return {projects,cases,blank:blank.id}
 }
 
-async function measure(browser,base,projects,current,name){
+async function open(browser){
+ const page=await browser.newPage({viewport:{width:WIDTH,height:HEIGHT},deviceScaleFactor:1})
+ const errors=[],network={bytes:0}
+ page.on('pageerror',error=>errors.push(error.message))
+ const session=await page.context().newCDPSession(page)
+ await session.send('Network.enable')
+ session.on('Network.loadingFinished',event=>{network.bytes+=event.encodedDataLength})
+ return {page,errors,network}
+}
+// Loading is finished once the view has stopped redrawing by itself.
+async function load(page,network,start){
+ network.bytes=0
+ const opened=Date.now()
+ await start()
+ await page.waitForFunction(()=>window.forma3dPerformance?.summary().total>0,null,{timeout:120000})
+ let total=-1,last=Date.now()
+ while(Date.now()-last<2000&&Date.now()-opened<180000){
+  await page.waitForTimeout(100)
+  const next=await page.evaluate(()=>window.forma3dPerformance.summary().total)
+  if(next!==total){total=next;last=Date.now()}
+ }
+ return {ms:last-opened,megabytes:round(network.bytes/1024**2)}
+}
+async function serve(base,projects,current){
  await writeFile(join(base,'workspace.json'),JSON.stringify({version:1,revision:uuid(),current,projects}))
  const app=createApp(base,{keys:{status:async()=>({meshy:null,tripo:null})},fetcher:async()=>{throw Error('The benchmark runs offline.')}})
  app.listen(0,'127.0.0.1')
  await once(app,'listening')
- const page=await browser.newPage({viewport:{width:WIDTH,height:HEIGHT},deviceScaleFactor:1})
- const errors=[]
- page.on('pageerror',error=>errors.push(error.message))
+ return app
+}
+// Each arrow key moves a slider one step, as a slow drag does.
+async function rebuilds(browser,base,projects,current){
+ const app=await serve(base,projects,current)
+ const {page,errors}=await open(browser)
  try{
-  const opened=Date.now()
   await page.goto(app.access.launchUrl())
-  await page.waitForFunction(()=>window.forma3dPerformance?.summary().total>0,null,{timeout:120000})
-  const firstFrame=Date.now()-opened
-  // Loading is finished once the view has stopped redrawing by itself.
-  let total=-1,quiet=0
-  for(let i=0;i<360&&quiet<4;i++){
-   await page.waitForTimeout(500)
-   const next=await page.evaluate(()=>window.forma3dPerformance.summary().total)
-   quiet=next===total?quiet+1:0
-   total=next
+  const opened=Date.now()
+  await page.getByRole('button',{name:'Create body locally'}).click()
+  const count=()=>page.evaluate(()=>window.forma3dPerformance.timed('body rebuild').length)
+  await page.waitForFunction(()=>window.forma3dPerformance?.timed('body rebuild').length>0,null,{timeout:120000})
+  const result={openMs:Date.now()-opened,firstBuildMs:round(await page.evaluate(()=>window.forma3dPerformance.timed('body rebuild')[0])),sliders:{}}
+  const frame=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const dialog=page.getByRole('dialog',{name:'Local body'})
+  for(const name of SLIDERS){
+   const slider=dialog.getByRole('slider',{name,exact:true})
+   if(!await slider.count()){result.sliders[name]={missing:true};continue}
+   await slider.focus()
+   await page.evaluate(()=>window.forma3dPerformance.reset())
+   const from=Date.now()
+   for(const key of ['ArrowRight','ArrowLeft'])for(let i=0;i<8;i++){await page.keyboard.press(key);await frame()}
+   // A slider that waits for the drag to settle rebuilds once at the end.
+   let seen=-1,quiet=Date.now()
+   while(Date.now()-quiet<600){
+    await page.waitForTimeout(50)
+    const next=await count()
+    if(next!==seen){seen=next;quiet=Date.now()}
+   }
+   const times=await page.evaluate(()=>window.forma3dPerformance.timed('body rebuild'))
+   result.sliders[name]={steps:16,rebuilds:times.length,rebuildMs:times.length?round(median(times)):0,
+    busyMs:round(times.reduce((sum,ms)=>sum+ms,0)),dragMs:quiet-from}
   }
-  const settled=Date.now()-opened-2000
+  if(errors.length)result.errors=errors
+  return result
+ }finally{
+  await page.close()
+  app.close()
+  app.closeAllConnections?.()
+ }
+}
+
+async function measure(browser,base,projects,current,name){
+ const app=await serve(base,projects,current)
+ const {page,errors,network}=await open(browser)
+ try{
+  const first=await load(page,network,()=>page.goto(app.access.launchUrl()))
+  // The same tab again, as after closing and reopening the editor.
+  const repeat=await load(page,network,()=>page.reload())
   const box=await page.evaluate(()=>{
    const canvas=[...document.querySelectorAll('canvas')].sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]
    const {x,y,width,height}=canvas.getBoundingClientRect()
@@ -100,7 +160,7 @@ async function measure(browser,base,projects,current,name){
   }
   const last=results.at(-1)
   if(shots){await mkdir(shots,{recursive:true});await page.screenshot({path:join(shots,name.replaceAll(' ','-')+'.png')})}
-  return {firstFrameMs:firstFrame,loadedMs:settled,frames:median(results.map(r=>r.frames)),
+  return {firstLoadMs:first.ms,firstLoadMB:first.megabytes,repeatLoadMs:repeat.ms,repeatLoadMB:repeat.megabytes,frames:median(results.map(r=>r.frames)),
    frameMs:round(median(results.map(r=>r.work.median))),slowFrameMs:round(median(results.map(r=>r.work.p95))),
    worstFrameMs:round(Math.max(...results.map(r=>r.work.max))),drawCalls:last.calls,triangles:last.triangles,
    resolution:last.width+'x'+last.height,geometries:last.geometries,textures:last.textures,...(errors.length?{errors}:{})}
@@ -115,7 +175,7 @@ const base=await mkdtemp(join(tmpdir(),'forma-benchmark-'))
 const browser=await chromium.launch({channel:process.env.FORMA_TEST_BROWSER||'msedge',headless:software,
  args:software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--disable-gpu-vsync','--disable-frame-rate-limit']})
 try{
- const {projects,cases}=await seed(base)
+ const {projects,cases,blank}=await seed(base)
  const probe=await browser.newPage()
  const graphics=await probe.evaluate(()=>{
   const gl=document.createElement('canvas').getContext('webgl2'),info=gl?.getExtension('WEBGL_debug_renderer_info')
@@ -128,8 +188,13 @@ try{
   report.cases[name]=await measure(browser,base,projects,id,name)
   const r=report.cases[name]
   console.log(name.padEnd(30)+String(r.frameMs).padStart(8)+' ms per frame, '+String(r.slowFrameMs).padStart(7)+' ms slow frames, '+
-   r.drawCalls+' draw calls, '+r.triangles.toLocaleString('en-US')+' triangles, loaded in '+(r.loadedMs/1000).toFixed(1)+' s')
+   r.drawCalls+' draw calls, '+r.triangles.toLocaleString('en-US')+' triangles')
+  console.log(''.padEnd(30)+'first load '+(r.firstLoadMs/1000).toFixed(1)+' s and '+r.firstLoadMB+' MB, repeat load '+(r.repeatLoadMs/1000).toFixed(1)+' s and '+r.repeatLoadMB+' MB')
  }
+ report.bodyDialog=await rebuilds(browser,base,projects,blank)
+ console.log('local body dialog'.padEnd(30)+'opened in '+(report.bodyDialog.openMs/1000).toFixed(1)+' s, first build '+report.bodyDialog.firstBuildMs+' ms')
+ for(const [name,s] of Object.entries(report.bodyDialog.sliders))console.log(('  '+name).padEnd(30)+(s.missing?'not found':
+  s.rebuilds+' rebuilds in '+s.steps+' steps, '+s.rebuildMs+' ms each, '+s.busyMs+' ms busy'))
  console.log('Graphics: '+graphics)
  if(out){await writeFile(out,JSON.stringify(report,null,1)+'\n');console.log('Saved '+out)}
  else console.log(JSON.stringify(report))

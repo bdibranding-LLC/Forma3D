@@ -12,7 +12,7 @@ function spread(values) {
 }
 
 export function createFrameStats(now = () => performance.now(), size = 600) {
-  let frames = [], started = null, wait = false, scene = null, total = 0
+  let frames = [], started = null, wait = false, scene = null, total = 0, timings = []
   const pixel = new Uint8Array(4)
   function begin(renderer) {
     started = now()
@@ -46,11 +46,22 @@ export function createFrameStats(now = () => performance.now(), size = 600) {
     return {frames: recent.length, total, fps: interval.median ? 1000 / interval.median : 0, interval,
       work: spread(recent.map(frame => frame.work)), waits: wait, ...scene}
   }
+  // Work that is not a frame of the main view, such as rebuilding a body preview.
+  function time(name, work) {
+    const from = now()
+    try { return work() }
+    finally {
+      timings.push({name, ms: now() - from})
+      if (timings.length > size) timings = timings.slice(-size)
+    }
+  }
+  const timed = name => timings.filter(entry => entry.name === name).map(entry => entry.ms)
   function reset() {
     frames = []
+    timings = []
     total = 0
   }
-  return {begin, end, summary, reset, waitForGraphics(value) { wait = !!value }}
+  return {begin, end, summary, reset, time, timed, waitForGraphics(value) { wait = !!value }}
 }
 
 export const frameStats = createFrameStats()
