@@ -51,6 +51,7 @@ import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
 import { modelBytes } from './modelBytes.js'
+import ContextRecovery from './ContextRecovery.jsx'
 
 export {disposeModel}
 export const sceneObjectPool = () => createSceneObjectPool(loadModel, assetURL)
@@ -1285,7 +1286,10 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
 }
 
-export default function Scene({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
+export default function Scene(props) {
+  return <ContextRecovery><SceneView {...props}/></ContextRecovery>
+}
+function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
   const {quality, antialias, shadows, fps} = usePreferences()
   const handle = useRef(null)
   const host = useRef(null)

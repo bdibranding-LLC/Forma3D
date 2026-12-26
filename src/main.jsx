@@ -33,6 +33,7 @@ import {Settings as SettingsIcon} from 'lucide-react'
 import {Preferences,usePreferences} from './preferences.jsx'
 import AppSettings from './AppSettings.jsx'
 import PerformanceOverlay from './PerformanceOverlay.jsx'
+import EditorErrors from './EditorErrors.jsx'
 import ProjectPicker from './ProjectPicker.jsx'
 import StartupRecovery from './StartupRecovery.jsx'
 import {attachGenerated,newAssembly,walkingProject} from './generatedModel.js'
@@ -317,6 +318,8 @@ function App(){
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><div className="shell">
   <PerformanceOverlay/>
+  <EditorErrors language={preferences.language} resetKey={p.id+'|'+choosing} where={(p.mode||'character')+', '+(choosing?'projects':mode||'stage '+p.stage)} flush={flush}
+   undo={timeline(db).past.length?()=>stepBack(false):null} browse={choosing?null:()=>showProjects(true)}>
   {choosing?<ProjectPicker db={db} choose={switchProject} open={open}/>:
    !missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
   <Header db={db} save={save} saveIssue={saveIssue} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
@@ -362,6 +365,7 @@ function App(){
     preferences.language==='es'?'Se crearon '+copies.length+' copias locales.':'Created '+copies.length+' local copies.'
    notify(action==='copy'?kept:t('Loaded the latest workspace.'))
   }}/>}
+  </EditorErrors>
  </div></Preferences.Provider>
 }
 const view=createRoot(document.getElementById('root'))
@@ -369,7 +373,7 @@ async function start(){
  try{
   if(await openEditor()){
    window.removeEventListener('hashchange',start)
-   view.render(<App/>)
+   view.render(<EditorErrors><App/></EditorErrors>)
    return
   }
  }catch{

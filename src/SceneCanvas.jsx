@@ -7,6 +7,7 @@ import {usePreferences} from './preferences.jsx'
 import {viewportResolution} from './graphicsSettings.js'
 import {poseGate,sceneFrames} from './sceneFrames.js'
 import {frameStats} from './frameStats.js'
+import ContextRecovery from './ContextRecovery.jsx'
 import {sceneBatches} from './sceneBatches.js'
 import {createStudioLighting,snapshotCamera} from './studioLighting.js'
 import {cameraBox,recallCamera} from './sceneCameras.js'
@@ -751,6 +752,9 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
 }
 
 export default function SceneCanvas(props) {
+  return <ContextRecovery><SceneCanvasView {...props}/></ContextRecovery>
+}
+function SceneCanvasView(props) {
   const {shot,selection,driving} = props
   const {quality,antialias,shadows,fps} = usePreferences()
   const {project,lighting,wire,grid,playing,cursor=0,duration=0,tool,view,resetKey,controlsRef,onCameraReady,snapping,surface} = props
