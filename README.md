@@ -34,6 +34,8 @@ If the 3D view goes blank after the computer sleeps or the graphics driver resta
 
 If a screen reads **This view stopped working**, your saved projects are intact. Choose **Try again**, **Undo last edit** if the problem followed a change, or **Browse projects** to open another project. **Error details → Copy details** gives the version, the error and where it happened, without project content, for a problem report.
 
+To report a problem, open **Settings → About → Report a problem** and choose **Copy report**. The summary lists the version, browser, graphics card, graphics settings, 3D view measurements and errors from the current tab. It holds no project names, file names or folders, and nothing is sent from the editor. Paste it into a [new issue](https://github.com/bdibranding-LLC/Forma3D/issues/new) with a description of what you were doing.
+
 If the workspace cannot open, choose **Open a backup**, select a readable autosave and choose **Open as a copy**. Forma3D switches to a new folder containing the recovered projects and available media. It leaves the damaged file intact. Forma3D keeps a small index so it can list unchanged backups quickly. Opening a backup always reads the original file. Cancel to keep the current folder. Switching between projects preserves the last selection without using up the autosave history. Scene packages and portable imports wait for pending saves to finish.
 
 The default port is 47831. To change it, run `$env:FORMA_PORT = '8405'` in PowerShell before starting Forma3D in the same window. Use the same port for the optional MCP server. The Windows launcher needs `dist/index.html`.

@@ -1,5 +1,6 @@
 import React from 'react'
 import {errorReport} from './contextRecovery.js'
+import {noteError} from './problemReport.js'
 import {version} from '../package.json'
 import './errorScreen.css'
 
@@ -11,6 +12,7 @@ export default class EditorErrors extends React.Component{
  componentDidCatch(error,info){
   this.setState({stack:info?.componentStack??''})
   console.error(error)
+  noteError(error,'interface')
  }
  componentDidUpdate(previous){
   if(this.state.error&&previous.resetKey!==this.props.resetKey)this.clear()
