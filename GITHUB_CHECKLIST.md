@@ -2,7 +2,7 @@
 
 **25 December 2026 · Forma3D 1.2.0 · Published privately to GitHub**
 
-The repository is **`bdibranding-LLC/Forma3D`**, with **private** visibility. The owner published `main` there from GitHub Desktop on 25 December 2026. The portable editor builds without the private studio library or tracking models. The owner chose on 25 December 2026 to make the repository public and to publish the Windows installer as release `v1.2.0`. Changing the visibility and publishing the release are the owner's steps and are recorded here once done.
+The repository is **`bdibranding-LLC/Forma3D`**, with **public** visibility since 26 December 2026. The owner published `main` there from GitHub Desktop on 25 December 2026. The portable editor builds without the private studio library or tracking models. The owner chose on 25 December 2026 to make the repository public and to publish the Windows installer as release `v1.2.0`. The owner made the repository public and published release `v1.2.0` on 26 December 2026.
 
 ## Before publication
 
@@ -115,7 +115,7 @@ Findings to keep in mind:
 
 ### Windows installer checks for 1.2.0
 
-Built on 25 December 2026 from a fresh clone of `82d5193` with Node 24.14.1 and NSIS. The installer is `Forma3D-Setup-1.2.0-82d5193-x64.exe`, 73,414,396 bytes, SHA-256 starting `bb2462beca4a269b`. It is unsigned and stays local. Nothing is published.
+Built on 25 December 2026 from a fresh clone of `82d5193` with Node 24.14.1 and NSIS. The installer is `Forma3D-Setup-1.2.0-82d5193-x64.exe`, 73,414,396 bytes, SHA-256 starting `bb2462beca4a269b`. It is unsigned. This test build stayed local; the published build is under [Release v1.2.0](#release-v120).
 
 Both runs used Windows Sandbox with networking off. A script pressed the wizard's buttons and saved screenshots.
 
@@ -132,7 +132,20 @@ Fixes needed before 1.2.0 could be packaged:
 - `2258141` bundles `fflate`, which the server's material bake imports.
 - `82d5193` lets setup accept the texture, sample model and upscaler weight bundles added in 1.2.0.
 
-Not checked: an upgrade over an older install, work inside the installed editor beyond opening it, and the SmartScreen warning for an unsigned download. The wizard's side panel shows the stock NSIS picture.
+Not checked on this build: work inside the installed editor beyond opening it, and the SmartScreen warning for an unsigned download. The wizard's side panel shows the stock NSIS picture.
+
+### Release v1.2.0
+
+The published installer was rebuilt on 25 December 2026 from a fresh clone of `a0610a1`, the commit the `v1.2.0` tag points at. It is `Forma3D-Setup-1.2.0-a0610a1-x64.exe`, 73,415,063 bytes, SHA-256 `192c141307fe3a1bf1d3e90efe5fb3a8a85c9bc2f6efc932060e4e6cbb36b8de`. It is unsigned.
+
+| Check | Result |
+| --- | --- |
+| Upgrade from 1.1.0 in Windows Sandbox | The 1.2.0 wizard ran over an installed 1.1.0 (517daf1) and exited 0. The Apps entry changed to 1.2.0 (a0610a1), the 34 old editor bundles were replaced by 101 new ones, and the launcher self-check passed. |
+| Saved project after the upgrade | Setup left the project data unchanged. The project made in 1.1.0 was listed in the 1.2.0 project picker. |
+| CI on the tagged commit | Actions run 9 on `a0610a1` passed. |
+| Published release, checked signed out on 26 December 2026 | The repository reads as public. The tag `v1.2.0` points at `a0610a1`, and `releases/latest` opens it. GitHub reports the installer at 73,415,063 bytes with the SHA-256 above, and the published `SHA256.txt` matches the local file. |
+
+Not checked: a fresh wizard install and an uninstall with the `a0610a1` build, which were checked on `82d5193` only, and a download and run of the published file on another PC.
 
 ## Recheck the exact commit before sharing
 
@@ -162,6 +175,7 @@ Record the tested commit ID and results locally. The original studio build copie
 - [x] Verified GitHub Actions. Run 3 on `5ab084c` passed the install, build, release check, portable suite and clean-checkout steps.
 - [x] Reviewed the pages on GitHub at `2f7dc9b`. All ten Markdown pages render. Their 98 links resolve, including 28 repository targets, every heading anchor and 20 external sites. GitHub detects the MIT license and marks the repository private. The Scout GLB and preview download with the same size and SHA-256 as the local files.
 - [x] Cloned `1ab27b0` from GitHub and repeated the quick start. See [local checks for 1.2.0](#local-checks-for-120). Repeat on the exact commit before tagging a release.
+- [x] The owner made the repository public and published release `v1.2.0` at `a0610a1` on 26 December 2026. See [Release v1.2.0](#release-v120).
 
 ## Windows updater plan for the next release
 
