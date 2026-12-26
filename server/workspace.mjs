@@ -5,6 +5,13 @@ import {isDeepStrictEqual} from 'node:util'
 import {backupStamp,recoveryIndex} from './recoveryIndex.mjs'
 
 const LIMIT=30
+// Dated backups of one editing burst are at least this far apart. The .bak
+// file still holds the state before the latest save.
+const SPACING=60000
+// Tests of retention and recovery save back to back, so they set this to 0.
+function backupSpacing(value=process.env.FORMA_BACKUP_SPACING){
+ return /^\d{1,9}$/.test(value??'')?Number(value):SPACING
+}
 const UUID=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 const validId=id=>typeof id==='string'&&UUID.test(id)
 const backupId=id=>typeof id==='string'&&/^\d{13}-/.test(id)&&(validId(id.slice(14))||/^legacy-[a-f0-9]{64}$/.test(id.slice(14)))
@@ -60,7 +67,7 @@ function serialize(file,operation){
  return result.finally(()=>{if(queues.get(file)===result)queues.delete(file)})
 }
 
-export function createWorkspaceStore(data,limit=LIMIT){
+export function createWorkspaceStore(data,limit=LIMIT,spacing=backupSpacing()){
  const file=resolve(data,'workspace.json'),folder=resolve(data,'revisions')
  const index=recoveryIndex(file+'.summaries',atomicWrite,backupId)
  const dated=id=>join(folder,id+'.json')
@@ -198,9 +205,14 @@ export function createWorkspaceStore(data,limit=LIMIT){
    const last=Number(backups[0]?.slice(0,13)||0)
    // Keep original bytes, including older schema versions, and order even
    // back-to-back saves that have identical filesystem timestamps.
-   const time=Math.max(Math.floor((await stat(file)).mtimeMs),last+1)
+   const savedAt=Math.floor((await stat(file)).mtimeMs),time=Math.max(savedAt,last+1)
    const id=String(time).padStart(13,'0')+'-'+expected
-   if(backups[0]?.slice(14)!==expected){
+   // A burst of autosaves keeps its first state, then one per interval, so
+   // the retained backups span a session. Adding or removing a project
+   // always keeps the state before it.
+   const before=previous.db.projects.map(p=>p.id),after=new Set(content.projects.map(p=>p.id))
+   const due=!backups.length||savedAt-last>=spacing||before.length!==after.size||before.some(id=>!after.has(id))
+   if(due&&backups[0]?.slice(14)!==expected){
     await atomicWrite(dated(id),previous.raw)
     written=id
     backups.unshift(id)

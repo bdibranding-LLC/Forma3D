@@ -22,7 +22,9 @@ The Blender and PNG export dialogs show free space on the work and export drives
 
 ## Auto-save
 
-Choose how long to wait after the last edit. Press **Ctrl+S** to save immediately and wait for **Saved locally** before closing. **Backups to keep** applies to the whole workspace. Lowering it removes older backups on the next project save.
+Choose how long to wait after the last edit. The default is one second. Press **Ctrl+S** to save immediately and wait for **Saved locally** before closing. Forma3D also saves when you switch to another tab or window.
+
+**Backups to keep** applies to the whole workspace. Lowering it removes older backups on the next project save. While you keep editing, Forma3D adds a dated backup about once a minute, so the list covers a working session. It always keeps the state before a project is added or removed. The version before your most recent save is kept separately and is offered at startup if the workspace cannot open.
 
 The indicator beside **Settings** shows save progress even on small screens. If a save fails, keep the tab open. Follow the guidance and choose **Retry save**. For an oversized workspace, undo a large edit or remove unwanted versions first. For connection failures, reconnect to the local server. Pending edits stay in memory until you close or reload the tab.
 

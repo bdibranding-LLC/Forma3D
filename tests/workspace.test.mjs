@@ -6,6 +6,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createApp} from '../server/app.mjs'
 import {character} from '../src/model.js'
+// These cases save back to back and expect one dated backup per content edit.
+process.env.FORMA_BACKUP_SPACING='0'
+
 
 const db={version:1,current:'a',projects:[{id:'a',name:'Brandon'},{id:'b',name:'Second'}]}
 async function fixture(t,folder){
