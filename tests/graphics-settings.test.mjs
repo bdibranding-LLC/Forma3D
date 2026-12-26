@@ -76,3 +76,89 @@ test('export stems follow the selected order and prevent paths, hidden names and
   assert.match(stem,/^[a-zA-Z0-9_-]{1,50}-2026-12-17T120305$/)
  }
 })
+
+test('quality and the FPS cap change in place, so the renderer and its models are kept',async()=>{
+ const {viewportResolution,viewportRatio,frameGate}=await import('../src/graphicsSettings.js')
+ let ratio=1
+ const renderer={getPixelRatio:()=>ratio,setPixelRatio:value=>{ratio=value}}
+ const resolution=viewportResolution(renderer,'low',()=>{})
+ resolution.apply()
+ assert.equal(ratio,1)
+ resolution.setQuality('high')
+ resolution.apply()
+ assert.equal(ratio,viewportRatio('high',globalThis.devicePixelRatio))
+ resolution.dispose()
+ const ready=frameGate(30)
+ assert.equal([0,10,20,30,40].filter(now=>ready(now)).length,2)
+ ready.limit(0)
+ assert.equal([50,51,52].filter(now=>ready(now)).length,3)
+ ready.limit(60)
+ assert.equal([100,105,110,117].filter(now=>ready(now)).length,2)
+ const {sceneFrames}=await import('../src/sceneFrames.js')
+ const queue=[],rendered=[]
+ const frames=sceneFrames(30,(now,changed)=>{changed();return true},()=>rendered.push(1),fn=>queue.push(fn),()=>{})
+ frames.draw()
+ for(const now of [0,10,20])queue.shift()(now)
+ assert.equal(rendered.length,1)
+ frames.limit(0)
+ for(const now of [30,31])queue.shift()(now)
+ assert.equal(rendered.length,3,'the removed cap applies to the running loop')
+ frames.dispose()
+})
+
+test('actors are posed again only when the time changes or a non-camera frame is requested',async()=>{
+ const {poseGate}=await import('../src/sceneFrames.js')
+ const pose=poseGate()
+ assert.equal(pose.due(0,null),true,'the first frame poses the scene')
+ assert.equal(pose.due(0,null),false,'an orbit frame at the same time reuses the pose')
+ assert.equal(pose.due(0,0),true,'starting playback poses again')
+ assert.equal(pose.due(.5,500),true)
+ assert.equal(pose.due(.5,500),false)
+ pose.invalidate()
+ assert.equal(pose.due(.5,500),true,'an edit poses again at the same time')
+ assert.equal(pose.due(.5,500),false)
+})
+
+test('frame statistics count back-to-back frames and ignore pauses in on-demand drawing',async()=>{
+ const {createFrameStats}=await import('../src/frameStats.js')
+ let clock=0,read=0
+ const info={autoReset:true,render:{calls:0,triangles:0},memory:{geometries:3,textures:2},reset(){this.render.calls=0;this.render.triangles=0}}
+ const renderer={info,getPixelRatio:()=>1.65,domElement:{width:1650,height:990},
+  getContext:()=>({RGBA:1,UNSIGNED_BYTE:2,readPixels(){read++;clock+=4}})}
+ const stats=createFrameStats(()=>clock,5)
+ function frame(at,work){
+  clock=at
+  stats.begin(renderer)
+  info.render.calls+=7;info.render.triangles+=1200
+  info.render.calls+=2;info.render.triangles+=300
+  clock+=work
+  stats.end(renderer)
+ }
+ assert.equal(stats.summary().frames,0)
+ assert.equal(stats.summary().fps,0)
+ frame(0,2);frame(20,3);frame(40,4)
+ // The view was still for five seconds, then moved again.
+ frame(5040,6);frame(5060,2)
+ let s=stats.summary()
+ assert.equal(info.autoReset,false)
+ assert.deepEqual([s.frames,s.calls,s.triangles,s.geometries,s.textures,s.ratio,s.width],[5,9,1500,3,2,1.65,1650])
+ assert.equal(s.fps,50)
+ assert.equal(s.interval.max,20,'the pause is not a slow frame')
+ assert.deepEqual([s.work.median,s.work.max],[3,6])
+ assert.equal(stats.summary(5000).frames,2)
+ frame(5080,1)
+ assert.equal(stats.summary().frames,5,'only the newest frames are kept')
+ assert.equal(stats.summary().total,6)
+ stats.end(renderer)
+ assert.equal(stats.summary().total,6,'an end without a begin records nothing')
+ stats.waitForGraphics(true)
+ frame(5100,1)
+ assert.equal(read,1)
+ assert.equal(stats.summary(5100).work.max,5,'waiting for the graphics card is part of the work')
+ assert.equal(stats.time('body rebuild',()=>{clock+=30;return 'built'}),'built')
+ assert.throws(()=>stats.time('body rebuild',()=>{clock+=12;throw Error('failed')}),/failed/)
+ stats.time('other',()=>{clock+=1})
+ assert.deepEqual(stats.timed('body rebuild'),[30,12],'failed work is timed too')
+ stats.reset()
+ assert.deepEqual([stats.summary().frames,stats.summary().total,stats.timed('body rebuild').length],[0,0,0])
+})

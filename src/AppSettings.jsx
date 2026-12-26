@@ -22,7 +22,7 @@ const sections=[
  ['save',Clock3,'Auto-save','Autoguardado',['saveDelay','retention']],
  ['assets',Layers,'Assets','Recursos',['libraryPath','trackingPath']],
  ['general',SlidersHorizontal,'General','General',['startup','language','theme']],
- ['graphics',Monitor,'Graphics','Gráficos',['quality','fps','shadows','antialias']],
+ ['graphics',Monitor,'Graphics','Gráficos',['quality','fps','shadows','antialias','frameStats']],
  ['export',PackageOpen,'Export','Exportar',['exportFormat','renderQuality','naming','prefix']],
  ['game',Gamepad2,'Game Development','Desarrollo de juegos',['handoffPath','gameProfile','gameProfiles','cleanupProfiles']],
  ['privacy',ShieldCheck,'Privacy','Privacidad',['localOnly','integrations']],
@@ -214,6 +214,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
      {picker('fps',s('Frame rate limit','Límite de fotogramas'),[[30,'30 FPS'],[60,'60 FPS'],[0,s('Uncapped','Sin límite')]])}
      {toggle('shadows',s('Shadows','Sombras'),s('Show model shadows in the 3D view.','Mostrar sombras en la vista 3D.'))}
      {toggle('antialias',s('Anti-aliasing','Suavizado'),s('Smooth edges on silhouettes and fine details.','Suavizar bordes y detalles finos.'))}
+     {toggle('frameStats',s('Performance overlay','Panel de rendimiento'),s('Show frame rate, draw calls and resolution over the 3D view.','Mostrar fotogramas por segundo, llamadas de dibujo y resolución sobre la vista 3D.'))}
     </>
    case 'game':{
     const id=p.gameProfile,profile=p.gameProfiles[id]

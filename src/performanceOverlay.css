@@ -1,0 +1,10 @@
+.performanceOverlay{position:fixed;left:.75rem;top:9.5rem;z-index:30;pointer-events:none;min-width:13.5rem;
+ padding:.6rem .75rem;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:inherit;
+ font-size:.82rem;font-variant-numeric:tabular-nums;box-shadow:0 6px 25px #0003;opacity:.94}
+.performanceOverlay strong{display:block;font-size:1rem}
+.performanceOverlay dl{display:grid;grid-template-columns:1fr auto;gap:.15rem .9rem;margin:.35rem 0 0}
+.performanceOverlay dt{color:var(--muted)}
+.performanceOverlay dd{margin:0;text-align:right}
+.performanceOverlay small{color:var(--muted)}
+/* Beside the side panel, below the view switch, clear of the camera controls. */
+@media(min-width:761px){.performanceOverlay{left:21.25rem}}

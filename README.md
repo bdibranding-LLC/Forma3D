@@ -256,6 +256,8 @@ The local build copies `public/` into `dist/` and bundles installed tracking mod
 
 Git ignores new folders by default. When adding a source directory, review its contents and explicitly allow the directory and required file types in [.gitignore](.gitignore). Keep credentials, private libraries, tracking models, game projects, exports and build packages local.
 
+Run `npm run benchmark` after `npm run build` to time the 3D views. It opens sample projects in Microsoft Edge with a disposable data folder. For each one it prints the first and repeat load with their download size, then the time per frame while orbiting, including the graphics card. It also times each preview rebuild while moving sliders in the local body dialog. Add `--out file.json` to keep the result and `--studio` to include the studio character when its library is installed. Compare results only from the same computer.
+
 Run `node tools/check_release.mjs` to check indexed paths against the repository rules, reject links and check local documentation links. In a clean checkout, run `node tools/check_release.mjs --build` after building to check the output and bundled notices too. Review the actual diff and sample metadata before publishing.
 
 ## License and credits

@@ -5,6 +5,9 @@ import {mkdtemp,mkdir,readFile,readdir,rm,stat,unlink,writeFile} from 'node:fs/p
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createWorkspaceStore} from '../server/workspace.mjs'
+// These cases save back to back and expect one dated backup per content edit.
+process.env.FORMA_BACKUP_SPACING='0'
+
 
 async function fixture(t,count=5){
  const data=await mkdtemp(join(tmpdir(),'forma-recovery-index-'))
@@ -84,4 +87,40 @@ test('missing, malformed, tampered and unwritable summary files never block save
  assert.equal((await fresh.recover(items[0].id)).projects[0].name,'Design 5')
  assert.equal((await readdir(join(data,'revisions'))).length,2)
  assert.ok(!(await readdir(data)).some(name=>name.endsWith('.tmp')))
+})
+
+test('a burst of autosaves keeps its first state, then one dated backup per interval',async t=>{
+ const {utimes}=await import('node:fs/promises')
+ const data=await mkdtemp(join(tmpdir(),'forma-backup-spacing-'))
+ t.after(()=>rm(data,{recursive:true,force:true}))
+ const store=createWorkspaceStore(data,30,60000),file=join(data,'workspace.json')
+ const backups=async()=>(await readdir(join(data,'revisions')).catch(()=>[])).length
+ let revision=null,step=0,current=[{id:'one',name:'Design'}]
+ async function save(projects=current){
+  current=projects
+  const writeId=randomUUID(),before=await readFile(file,'utf8').catch(()=>null)
+  await store.save({version:1,current:'one',projects:projects.map(p=>({...p,step:++step})),revision,writeId})
+  revision=writeId
+  if(before!==null)assert.equal(await readFile(file+'.bak','utf8'),before,'the previous state is always the fallback')
+ }
+ await save()
+ assert.equal(await backups(),0)
+ await save()
+ assert.equal(await backups(),1,'the state before a burst is kept')
+ for(let i=0;i<5;i++)await save()
+ assert.equal(await backups(),1,'saves inside the interval add no dated backup')
+ const later=new Date(Date.now()+61000)
+ await utimes(file,later,later)
+ await save()
+ assert.equal(await backups(),2,'a state saved an interval later is kept')
+ await save()
+ assert.equal(await backups(),2)
+ await save([{id:'one',name:'Design'},{id:'two',name:'Added'}])
+ assert.equal(await backups(),3,'adding a project keeps the state before it')
+ await save()
+ assert.equal(await backups(),3)
+ await save([{id:'one',name:'Design'}])
+ assert.equal(await backups(),4,'removing a project keeps the state before it')
+ const listed=await createWorkspaceStore(data,30,60000).list({startup:true})
+ assert.ok(listed.items.length>=4)
 })

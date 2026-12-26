@@ -5,7 +5,8 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {createSceneAssembly,sceneObjectPool} from './Scene.jsx'
 import {usePreferences} from './preferences.jsx'
 import {viewportResolution} from './graphicsSettings.js'
-import {sceneFrames} from './sceneFrames.js'
+import {poseGate,sceneFrames} from './sceneFrames.js'
+import {frameStats} from './frameStats.js'
 import {sceneBatches} from './sceneBatches.js'
 import {createStudioLighting,snapshotCamera} from './studioLighting.js'
 import {cameraBox,recallCamera} from './sceneCameras.js'
@@ -67,10 +68,13 @@ function groundGrid() {
 
 function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   const renderer = new THREE.WebGLRenderer({alpha:true, antialias})
-  const frames = sceneFrames(fps,advance,paint)
-  const {draw} = frames
+  const frames = sceneFrames(fps,(now,changed)=>{frameStats.begin(renderer);return advance(now,changed)},
+    playing=>{try{paint(playing)}finally{frameStats.end(renderer)}})
+  // look() redraws for a camera move. draw() also poses the actors again.
+  const pose = poseGate(), look = frames.draw
+  const draw = () => {pose.invalidate();look()}
   const stopDraft = watchScanDraft(draw)
-  const resolution = viewportResolution(renderer,quality,draw)
+  const resolution = viewportResolution(renderer,quality,look)
   resolution.apply()
   const canvas = renderer.domElement
   Object.assign(canvas.style,{display:'block',width:'100%',height:'100%',cursor:'grab'})
@@ -211,6 +215,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     if (!state || rendering) return false
     if(driver){
       live=driver.advance(now)
+      pose.invalidate()
       seconds=live.time
       samplePose(seconds,seconds*1000,changed)
       callbacks.current.onDriveTime?.(seconds)
@@ -234,7 +239,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       }
     }
     const elapsed = state.playing || state.duration ? seconds * 1000 : null
-    samplePose(seconds, elapsed, changed)
+    if (pose.due(seconds, elapsed)) samplePose(seconds, elapsed, changed)
     if ((state.directed||state.project.atmosphere?.enabled||state.project.atmosphere?.cinema?.enabled) && state.playing) changed()
     // All actors can be holding poses between staggered takes. The playhead
     // and audio must keep advancing until the next take or the scene loop.
@@ -430,7 +435,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     if (state?.shot && !state.directed && !restoring) callbacks.current.onCameraMove?.()
     clearPreview()
     // fit() already applies its orbit change in the current paint.
-    if (!fitPending && !restoring) draw()
+    if (!fitPending && !restoring) look()
   })
   orbit.addEventListener('start',() => {canvas.style.cursor = 'grabbing'})
   orbit.addEventListener('end',cursor)
@@ -736,7 +741,13 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       callbacks.current.onTransform(id,placement)
     }
   }
-  return {update,readCamera,controls,dispose}
+  // Resolution and the frame cap change in place, keeping every loaded model.
+  function setGraphics({quality,fps}) {
+    resolution.setQuality(quality)
+    frames.limit(fps)
+    draw()
+  }
+  return {update,readCamera,controls,setGraphics,dispose}
 }
 
 export default function SceneCanvas(props) {
@@ -754,7 +765,10 @@ export default function SceneCanvas(props) {
       return
     }
     return () => {editor.current.dispose(); editor.current = null}
-  }, [quality,antialias,shadows,fps])
+  }, [antialias,shadows])
+  useLayoutEffect(() => {
+    editor.current?.setGraphics({quality,fps})
+  }, [quality,fps,antialias,shadows])
   useLayoutEffect(() => {
     if (!editor.current) return
     if (controlsRef) controlsRef.current = editor.current.controls
@@ -763,9 +777,9 @@ export default function SceneCanvas(props) {
       if (controlsRef) controlsRef.current = null
       onCameraReady?.(null)
     }
-  }, [controlsRef,onCameraReady,quality,antialias,shadows,fps])
+  }, [controlsRef,onCameraReady,antialias,shadows])
   useLayoutEffect(() => {
     editor.current?.update({project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving})
-  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,quality,antialias,shadows,fps])
+  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias,shadows])
   return <div ref={host} className={'sceneMount'+(shot?' framedCamera':'')} style={{width:'100%',height:'100%',overflow:'hidden'}}/>
 }

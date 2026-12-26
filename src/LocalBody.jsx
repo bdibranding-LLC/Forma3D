@@ -132,7 +132,9 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
   // Rebuild a detailed face once the slider settles. Export always uses
   // the latest settings, even if the preview callback is still pending.
   const previous=preview.current.parameters
+  // Garment design and likeness edits also rebuild the whole body, in either detail mode.
   const pendingDetail=detailed&&['film','nose','complexion','features'].some(key=>settings[key]!==previous?.[key])
+   ||!!previous&&['design','likeness'].some(key=>settings[key]!==previous[key])
   const refresh=()=>{
    try{setTriangles(preview.current.update(settings,portrait,expression,strength/100,true,lens));warn('')}
    catch(e){setTriangles(null);warn(e.message)}

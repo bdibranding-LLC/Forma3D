@@ -7,6 +7,9 @@ import {createSaveQueue} from '../src/saveQueue.js'
 import {randomUUID} from 'node:crypto'
 import {openWorkspace} from '../src/storage.js'
 import {assetURL,renderKey} from '../src/workspaceSession.js'
+// The retention case saves back to back and expects one dated backup per edit.
+process.env.FORMA_BACKUP_SPACING='0'
+
 
 async function fixture(t){
  const temp=join(process.cwd(),'.temp')
