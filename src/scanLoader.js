@@ -1,4 +1,5 @@
 import {editorHeaders} from './editorSession.js'
+import {modelBytes} from './modelBytes.js'
 import {scanPeople} from './scanPortrait.js'
 
 // No models are fetched until an import or a performance edit is confirmed.
@@ -14,9 +15,7 @@ export async function scanAsset(name,motion,s,signal){
   s('The scanned people are not installed in this copy of Forma3D.','Las personas escaneadas no están instaladas en esta copia de Forma3D.')
  async function read(url){
   if(!url)throw Error(unavailable)
-  const response=await fetch(url,{headers:editorHeaders(),mode:'same-origin',redirect:'error',signal})
-  if(!response.ok)throw Error(unavailable)
-  return response.arrayBuffer()
+  return modelBytes(url,{headers:editorHeaders(),signal}).catch(error=>{throw error.status?Error(unavailable):error})
  }
  const [source,atlas]=await Promise.all([read(models['./scans/'+scanPeople[name]+'.glb']),
   motion?read(lids['./scans/'+name+'-lids.jpg']):null])
@@ -31,7 +30,8 @@ export async function scanAsset(name,motion,s,signal){
    worker.onerror=()=>reject(Error(s('Could not animate the scan. Reopen the local editor and try again.',
     'No se pudo animar el escaneo. Vuelve a abrir el editor local e inténtalo de nuevo.')))
    worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.bytes)
-   worker.postMessage({name,motion,source,lids:atlas},[source,atlas])
+   // The scan may be shared with another import, so the worker gets a copy.
+   worker.postMessage({name,motion,source,lids:atlas})
   })
  }finally{
   if(cancel)signal?.removeEventListener('abort',cancel)

@@ -50,6 +50,7 @@ import { rigOverlay } from './walkSkeleton.js'
 import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
+import { modelBytes } from './modelBytes.js'
 
 export {disposeModel}
 export const sceneObjectPool = () => createSceneObjectPool(loadModel, assetURL)
@@ -234,10 +235,11 @@ export async function loadModel(key, signal, pose, lip='previous', onParser) {
     return decodeHair(await response.arrayBuffer(), key)
   }
   const url = key === ORIGINAL ? referencePath : key === STUDIO ? bodyFile(pose,relaxedLips,matched) : assetURL(key)
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error('The mesh file could not be opened.')
+  const unopened = 'The mesh file could not be opened.'
   let root
   if (key.endsWith('.obj')) {
+    const response = await fetch(url, { signal })
+    if (!response.ok) throw new Error(unopened)
     root = new OBJLoader().parse(await response.text())
     root.traverse(node => {
       if (node.isMesh) {
@@ -253,7 +255,10 @@ export async function loadModel(key, signal, pose, lip='previous', onParser) {
       if (!/^(blob:|data:)/i.test(uri)) throw new Error('Embed all textures and buffers inside the GLB.')
       return uri
     })
-    const bytes = await response.arrayBuffer()
+    // Shared with every other view that is loading the same file. Read only.
+    const bytes = await modelBytes(url, { signal }).catch(error => {
+      throw error.status ? new Error(unopened) : error
+    })
     if (key === STUDIO || key === ORIGINAL) await verifyHead(bytes,key === ORIGINAL?'original':pose,relaxedLips,matched)
     signal.throwIfAborted()
     const model = await new GLTFLoader(manager).parseAsync(bytes, '')

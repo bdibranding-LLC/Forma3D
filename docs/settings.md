@@ -54,6 +54,8 @@ Choose English or Spanish, a light or dark theme, or the system theme. **Startup
 
 Turn on **Performance overlay** to see how the 3D view is running. It shows the frame rate, the work per frame, draw calls, triangles and the drawing resolution in the lower-left corner. The 3D view draws only when something changes, so the overlay reads **Idle** until you orbit, edit or play. Include these numbers when reporting a slow view.
 
+Models larger than 8 MB are kept in the browser's storage for the editor's local address, so reopening a project does not read them again. Forma3D keeps the eight most recent and checks each one against the file on disk before using it. Clearing the browser's site data for that address removes them. The next load reads the files again.
+
 For portrait work, select **Lighting → Photo** in the editor and adjust exposure for the current project. The lights follow the camera. The preview generates softbox reflections locally on supported GPUs and uses directional lights on other hardware. **Create body locally → Portrait** uses Photo for its preview automatically. Pick **Game** for a lighter mesh or **Detailed** to return to the original body style.
 
 ## Export
