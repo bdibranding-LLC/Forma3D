@@ -29,3 +29,19 @@ export function sceneFrames(fps, advance, render, request = requestAnimationFram
   }
   return {draw, dispose, limit: fps => ready.limit(fps)}
 }
+
+// Orbiting moves only the camera. Actors are posed again when the scene time
+// changes or when something other than the camera asked for the frame.
+export function poseGate() {
+  let fresh = false, time, elapsed
+  return {
+    invalidate() { fresh = false },
+    due(nextTime, nextElapsed) {
+      if (fresh && nextTime === time && nextElapsed === elapsed) return false
+      fresh = true
+      time = nextTime
+      elapsed = nextElapsed
+      return true
+    }
+  }
+}

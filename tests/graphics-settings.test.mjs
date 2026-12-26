@@ -105,3 +105,16 @@ test('quality and the FPS cap change in place, so the renderer and its models ar
  assert.equal(rendered.length,3,'the removed cap applies to the running loop')
  frames.dispose()
 })
+
+test('actors are posed again only when the time changes or a non-camera frame is requested',async()=>{
+ const {poseGate}=await import('../src/sceneFrames.js')
+ const pose=poseGate()
+ assert.equal(pose.due(0,null),true,'the first frame poses the scene')
+ assert.equal(pose.due(0,null),false,'an orbit frame at the same time reuses the pose')
+ assert.equal(pose.due(0,0),true,'starting playback poses again')
+ assert.equal(pose.due(.5,500),true)
+ assert.equal(pose.due(.5,500),false)
+ pose.invalidate()
+ assert.equal(pose.due(.5,500),true,'an edit poses again at the same time')
+ assert.equal(pose.due(.5,500),false)
+})
