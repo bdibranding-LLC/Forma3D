@@ -105,11 +105,24 @@ async function streamGlbMetadata(res,path){
   throw error
  }
 }
-async function stream(req,res,path){
+// Build output with a content hash in its name never changes, so the browser
+// may keep it. Every other file is revalidated: the access checks above still
+// run on each request, and an unchanged file answers 304 without its bytes.
+const hashedBuildFile=/^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/
+async function stream(req,res,path,{immutable=false}={}){
  const info=await stat(path);demand(info.isFile(),'File not found',404)
- const size=info.size;const headers={'Content-Type':mime[extname(path)]||'application/octet-stream','Accept-Ranges':'bytes','Cache-Control':'no-cache'}
+ const size=info.size,etag='W/"'+size.toString(16)+'-'+Math.round(info.mtimeMs).toString(16)+'"'
+ const headers={'Content-Type':mime[extname(path)]||'application/octet-stream','Accept-Ranges':'bytes',
+  'Cache-Control':immutable?'private, max-age=31536000, immutable':'no-cache','ETag':etag}
+ const known=String(req.headers['if-none-match']||'').split(',').map(tag=>tag.trim())
+ if(known.includes(etag)||known.includes('*')){
+  const {'Content-Type':_,'Accept-Ranges':__,...validators}=headers
+  res.writeHead(304,validators)
+  return res.end()
+ }
  let start=0,end=size-1
- const match=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'')
+ const ranged=req.headers['if-range']===undefined||req.headers['if-range']===etag
+ const match=ranged&&/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'')
  if(match){start=Number(match[1]);if(match[2])end=Math.min(end,Number(match[2]));demand(start<=end,'Invalid range',416);headers['Content-Range']='bytes '+start+'-'+end+'/'+size}
  res.writeHead(match?206:200,{...headers,'Content-Length':end-start+1})
  if(req.method==='HEAD')return res.end()
@@ -688,7 +701,7 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
    if(pack)return await stream(req,res,pack)
    const dist=join(root,'dist'),file=resolve(dist,'.'+(path==='/'?'/index.html':path))
    demand(file.startsWith(dist+sep)&&!file.slice(dist.length).includes(':'),'Not found',404)
-   await stream(req,res,file)
+   await stream(req,res,file,{immutable:hashedBuildFile.test(path)})
   }catch(e){
    if(res.headersSent)return res.destroy()
    const status=e.status||(e.code==='ENOENT'?404:e instanceof SyntaxError?400:500)

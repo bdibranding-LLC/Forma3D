@@ -27,5 +27,5 @@ export function sceneFrames(fps, advance, render, request = requestAnimationFram
     disposed = true
     if (frame != null) cancel(frame)
   }
-  return {draw, dispose}
+  return {draw, dispose, limit: fps => ready.limit(fps)}
 }

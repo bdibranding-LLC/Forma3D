@@ -76,3 +76,32 @@ test('export stems follow the selected order and prevent paths, hidden names and
   assert.match(stem,/^[a-zA-Z0-9_-]{1,50}-2026-12-17T120305$/)
  }
 })
+
+test('quality and the FPS cap change in place, so the renderer and its models are kept',async()=>{
+ const {viewportResolution,viewportRatio,frameGate}=await import('../src/graphicsSettings.js')
+ let ratio=1
+ const renderer={getPixelRatio:()=>ratio,setPixelRatio:value=>{ratio=value}}
+ const resolution=viewportResolution(renderer,'low',()=>{})
+ resolution.apply()
+ assert.equal(ratio,1)
+ resolution.setQuality('high')
+ resolution.apply()
+ assert.equal(ratio,viewportRatio('high',globalThis.devicePixelRatio))
+ resolution.dispose()
+ const ready=frameGate(30)
+ assert.equal([0,10,20,30,40].filter(now=>ready(now)).length,2)
+ ready.limit(0)
+ assert.equal([50,51,52].filter(now=>ready(now)).length,3)
+ ready.limit(60)
+ assert.equal([100,105,110,117].filter(now=>ready(now)).length,2)
+ const {sceneFrames}=await import('../src/sceneFrames.js')
+ const queue=[],rendered=[]
+ const frames=sceneFrames(30,(now,changed)=>{changed();return true},()=>rendered.push(1),fn=>queue.push(fn),()=>{})
+ frames.draw()
+ for(const now of [0,10,20])queue.shift()(now)
+ assert.equal(rendered.length,1)
+ frames.limit(0)
+ for(const now of [30,31])queue.shift()(now)
+ assert.equal(rendered.length,3,'the removed cap applies to the running loop')
+ frames.dispose()
+})

@@ -1267,7 +1267,14 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     }
     return {models, update, prepare, animate, inspect, loaded, expandMotionBounds, dispose}
   }
-  return { update, dispose, readCamera, getModels:()=>loaded()?models:null }
+  // Resolution and the frame cap change in place. Antialiasing and shadows
+  // are fixed when the renderer and its materials are created.
+  function setGraphics({quality,fps}) {
+    resolution?.setQuality(quality)
+    ready.limit(fps)
+    draw()
+  }
+  return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
 }
 
 export default function Scene({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
@@ -1296,20 +1303,23 @@ export default function Scene({ project, view, zoom, onZoomChange, wire, resetKe
       viewer.current.dispose()
       viewer.current = null
     }
-  }, [quality, antialias, shadows, fps])
+  }, [antialias, shadows])
+  useLayoutEffect(() => {
+    viewer.current?.setGraphics({quality, fps})
+  }, [quality, fps, antialias, shadows])
   useLayoutEffect(() => {
     if (!viewer.current || !onCameraReady) return
     onCameraReady(viewer.current.readCamera)
     return () => onCameraReady(null)
-  }, [onCameraReady, quality, antialias, shadows, fps])
+  }, [onCameraReady, antialias, shadows])
   useLayoutEffect(() => {
     if (!modelRef || !viewer.current) return
     modelRef.current = viewer.current.getModels
     return () => { modelRef.current = null }
-  }, [modelRef, quality, antialias, shadows, fps])
+  }, [modelRef, antialias, shadows])
   useLayoutEffect(() => {
     viewer.current?.update({ project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl })
-  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, quality, antialias, shadows, fps])
+  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, antialias, shadows])
   const status=piercingNotice || (piercingControl?.picking?
     'Tap the '+siteNames[piercingControl.piece.site].toLowerCase()+' to place · Drag to orbit':necklaceNotice)
   return <>

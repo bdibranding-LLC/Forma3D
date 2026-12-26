@@ -736,7 +736,13 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       callbacks.current.onTransform(id,placement)
     }
   }
-  return {update,readCamera,controls,dispose}
+  // Resolution and the frame cap change in place, keeping every loaded model.
+  function setGraphics({quality,fps}) {
+    resolution.setQuality(quality)
+    frames.limit(fps)
+    draw()
+  }
+  return {update,readCamera,controls,setGraphics,dispose}
 }
 
 export default function SceneCanvas(props) {
@@ -754,7 +760,10 @@ export default function SceneCanvas(props) {
       return
     }
     return () => {editor.current.dispose(); editor.current = null}
-  }, [quality,antialias,shadows,fps])
+  }, [antialias,shadows])
+  useLayoutEffect(() => {
+    editor.current?.setGraphics({quality,fps})
+  }, [quality,fps,antialias,shadows])
   useLayoutEffect(() => {
     if (!editor.current) return
     if (controlsRef) controlsRef.current = editor.current.controls
@@ -763,9 +772,9 @@ export default function SceneCanvas(props) {
       if (controlsRef) controlsRef.current = null
       onCameraReady?.(null)
     }
-  }, [controlsRef,onCameraReady,quality,antialias,shadows,fps])
+  }, [controlsRef,onCameraReady,antialias,shadows])
   useLayoutEffect(() => {
     editor.current?.update({project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving})
-  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,quality,antialias,shadows,fps])
+  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias,shadows])
   return <div ref={host} className={'sceneMount'+(shot?' framedCamera':'')} style={{width:'100%',height:'100%',overflow:'hidden'}}/>
 }

@@ -20,17 +20,22 @@ export function viewportResolution(renderer,quality,redraw){
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
  }
  function settle(){clearTimeout(settling);settling=null}
- return {interact,apply,settle,dispose:settle}
+ // A quality change keeps the renderer and its loaded models. The caller redraws.
+ function setQuality(next){quality=next;settle()}
+ return {interact,apply,settle,setQuality,dispose:settle}
 }
 
 // Based on RAF time, not the number of display refreshes. Carry ordinary
 // timing drift forward, but reset after a pause rather than catching up.
 export function frameGate(fps){
- const period=fps>0?1000/fps:0
+ let period=fps>0?1000/fps:0
  let next=-Infinity
- return now=>{
+ const ready=now=>{
   if(now+.25<next)return false
   next=(now-next>=period?now:next)+period
   return true
  }
+ // Change the cap in place, so a running loop keeps its gate.
+ ready.limit=fps=>{period=fps>0?1000/fps:0;next=-Infinity}
+ return ready
 }
