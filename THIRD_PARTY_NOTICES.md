@@ -275,7 +275,7 @@ THE SOFTWARE.
 
 ## Compressed model decoders
 
-These decoders ship inside three 0.187.0 and run only when a compressed GLB is imported.
+These decoders ship inside three 0.187.0 and run only when a compressed GLB is imported. The meshoptimizer simplifier, under the same licence as its decoder below, ships with them and runs when you use **Reduce detail**.
 
 The [Draco](https://github.com/google/draco) decoder is © Google and is distributed under the [Apache License 2.0](docs/mediapipe/LICENSE.txt).
 

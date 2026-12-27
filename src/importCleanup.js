@@ -31,3 +31,18 @@ export function attachImport(project,original,copy){
  if(!existing)files.push({...source,enabled:false})
  return {files,active:part.key}
 }
+
+// Files whose triangle count can be reduced in the editor.
+export function reducible(file){
+ return file.type==='glb'&&!file.walkCycle&&!file.videoMotion&&!['Pendant','Piercing'].includes(file.kind)
+}
+
+// A reduced copy replaces the file it was made from on screen. The source
+// stays in the project as the alternate version, like a cleanup copy.
+export function attachReduced(project,source,asset){
+ const current=project.files.find(f=>f.key===source.key)??source
+ const {cleanup,...rest}=current
+ const name=current.name.replace(/\.glb$/i,'').replace(/ \(reduced\)$/,'').slice(0,226)+' (reduced).glb'
+ const part={...rest,key:asset.key,size:asset.size,name,originalKey:current.originalKey||current.key,enabled:true}
+ return {files:setPart(project,part),active:part.key}
+}

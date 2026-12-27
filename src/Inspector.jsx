@@ -26,7 +26,8 @@ import GenerateModel from './GenerateModel.jsx'
 import LocalBody from './LocalBody.jsx'
 import TransformInput from './TransformInput.jsx'
 import CleanupReport from './CleanupReport.jsx'
-import {importKind} from './importCleanup.js'
+import {importKind,reducible} from './importCleanup.js'
+import ReduceDetail from './ReduceDetail.jsx'
 import RigWalk from './RigWalk.jsx'
 import ScanMotion from './ScanMotion.jsx'
 import ArmEditor from './ArmEditor.jsx'
@@ -55,6 +56,7 @@ export function FileList({p,update,files,focus}){
 const partLabel=kind=>kind==='Top'?'Top (shirt)':kind==='Trousers'?'Trousers (pants)':kind
 export function Transform({p,update,file,hair=false,title,reviewImport,loading}){
  const {language}=usePreferences(),t=translator(language)
+ const [reducing,reduce]=useState(false)
  const shoes=!hair&&isFootwear(p,file)
  const slot=hair?null:garmentSlot(p,file)
  const fitted=shoes?isFittedShoe(p,file):Boolean(slot&&isFittedGarment(p,file))
@@ -85,6 +87,9 @@ export function Transform({p,update,file,hair=false,title,reviewImport,loading})
  {report}
  {reviewImport&&importKind(file)&&<button className="outline full" disabled={loading} onClick={()=>reviewImport(file)}>
   {language==='es'?'Limpiar modelo':'Clean up model'}</button>}
+ {reviewImport&&!hair&&!fitted&&reducible(file)&&<button className="outline full" disabled={loading} onClick={()=>reduce(true)}>
+  {language==='es'?'Reducir detalle':'Reduce detail'}</button>}
+ {reducing&&<ReduceDetail file={file} update={update} close={()=>reduce(false)}/>}
  </div>
 }
 function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
