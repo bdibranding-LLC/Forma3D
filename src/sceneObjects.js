@@ -1,4 +1,5 @@
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {sharedTexture} from './sharedModel.js'
 import {cloneObjectMaterial} from './objectPreview.js'
 import {previewDiffusion} from './portraitDiffusion.js'
 import {previewOptics} from './portraitOptics.js'
@@ -23,7 +24,7 @@ export function disposeModel(root, instance = false) {
     }
   })
   for (const resource of resources) {
-    if (resource.isTexture && resource.image?.close) images.add(resource.image)
+    if (resource.isTexture && resource.image?.close && !sharedTexture(resource)) images.add(resource.image)
     resource.dispose()
   }
   for (const image of images) image.close()

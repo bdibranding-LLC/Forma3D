@@ -51,6 +51,7 @@ import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
 import { modelBytes } from './modelBytes.js'
+import { sharedModel } from './sharedModel.js'
 import ContextRecovery from './ContextRecovery.jsx'
 
 export {disposeModel}
@@ -262,8 +263,14 @@ export async function loadModel(key, signal, pose, lip='previous', onParser) {
     })
     if (key === STUDIO || key === ORIGINAL) await verifyHead(bytes,key === ORIGINAL?'original':pose,relaxedLips,matched)
     signal.throwIfAborted()
-    const model = await new GLTFLoader(manager).parseAsync(bytes, '')
-    bindMaterialIndices(model.parser)
+    const parse = async () => {
+      const result = await new GLTFLoader(manager).parseAsync(bytes, '')
+      bindMaterialIndices(result.parser)
+      return result
+    }
+    // The studio body is the same large file for every character in a scene.
+    const model = key === STUDIO ? await sharedModel(bytes, parse) : await parse()
+    signal.throwIfAborted()
     onParser?.(model.parser)
     root = model.scene
     previewDiffusion(root)
