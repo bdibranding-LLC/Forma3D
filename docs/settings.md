@@ -52,6 +52,8 @@ Choose English or Spanish, a light or dark theme, or the system theme. **Startup
 
 **Automatic** temporarily lowers the viewport resolution as you orbit, transform objects or play animation. Stopping restores the original detail. Choose **High detail** for a consistently sharp view or **Performance** for a lower pixel count. You can also adjust frame rate, shadows and anti-aliasing. These settings leave saved camera dimensions, Blender renders and exported models unchanged. Detail, frame rate and shadows apply at once and keep the loaded models. Changing anti-aliasing reloads the 3D view.
 
+In a scene, a dense imported object that is small on screen is drawn from a lighter copy of its mesh, made automatically for objects of 20,000 triangles or more. The copy is accurate to about two pixels and switches back to the full mesh as you move closer. Final renders, exports, selection and snapping always use the full mesh. Characters and animated objects are never replaced.
+
 Turn on **Performance overlay** to see how the 3D view is running. It shows the frame rate, the work per frame, draw calls, triangles and the drawing resolution in the lower-left corner. The 3D view draws only when something changes, so the overlay reads **Idle** until you orbit, edit or play. Include these numbers when reporting a slow view.
 
 Models larger than 8 MB are kept in the browser's storage for the editor's local address, so reopening a project does not read them again. Forma3D keeps the eight most recent and checks each one against the file on disk before using it. Clearing the browser's site data for that address removes them. The next load reads the files again.

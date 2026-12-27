@@ -357,13 +357,16 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       const inner = render
       render = () => assembly.inspect(inner)
     }
+    // Small, distant props are drawn from lighter copies, except in a final render.
+    // Size is judged as it appears on the display, not in the supersampled buffer.
+    const detail = rendering ? null : {camera, height: canvas.clientHeight * Math.min(window.devicePixelRatio || 1, 1.5)}
     const ev=renderer.toneMappingExposure,c=state.project.atmosphere?.cinema
     if(c?.enabled)renderer.toneMappingExposure=ev*2**c.ev
     try{
       if(!rendering && state.scanPortrait && c?.enabled && pose?.aperture>0){
         portraitFocus??=scanFocus(renderer)
-        portraitFocus.render(camera,pose,()=>batches.render(entries,render))
-      }else batches.render(entries,render)
+        portraitFocus.render(camera,pose,()=>batches.render(entries,render,detail))
+      }else batches.render(entries,render,detail)
       finish.apply(c,time)
     }
     finally{renderer.toneMappingExposure=ev}
