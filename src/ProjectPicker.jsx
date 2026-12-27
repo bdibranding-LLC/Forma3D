@@ -33,7 +33,7 @@ export default function ProjectPicker({db,choose,open,busy=false,notice}){
    <button className="outline" disabled={busy} onClick={()=>open('generalSettings')}><Settings/>{t('Settings')}</button>
    <button className="primary" disabled={busy} onClick={()=>open('create')}><Plus/>{t('New project')}</button>
   </header>
-  <section className="projectPicker" aria-labelledby="pickerTitle">
+  <section className="projectPicker" role="main" aria-labelledby="pickerTitle">
    <div className="pickerContent">
     <div className="pickerTitleRow">
      <h1 id="pickerTitle">{s('Open a project','Abrir un proyecto')}</h1>

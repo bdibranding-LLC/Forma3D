@@ -42,6 +42,8 @@ The default port is 47831. To change it, run `$env:FORMA_PORT = '8405'` in Power
 
 The server listens on this computer only. The editor uses WebGL. Blender 5.2 is needed for Blender scenes and still renders. Forma3D detects machine-wide Windows installations across local drives. For portable copies, set `$env:FORMA_BLENDER` to the full path of `blender.exe` before starting the server.
 
+Press **?** for the keyboard shortcuts. The [keyboard guide](docs/keyboard.md) lists them, including orbiting the 3D view with the arrow keys.
+
 Open **Settings** with the gear in the header or **App settings** in the project menu. The [settings guide](docs/settings.md) covers Blender, local storage, recovery, asset libraries, graphics and export defaults.
 
 For a first offline project, [try Scout](#try-the-included-character) or create a local object or environment. You can build and edit projects without the studio library or tracking models.

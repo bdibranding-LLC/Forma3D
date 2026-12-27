@@ -1,0 +1,8 @@
+.shortcuts table{width:100%;border-collapse:collapse;margin:0 0 1.1rem}
+.shortcuts caption{text-align:left;font-weight:600;padding:.2rem 0 .4rem}
+.shortcuts th{text-align:left;font-weight:400;padding:.38rem .8rem .38rem 0}
+.shortcuts td{text-align:right;white-space:nowrap;padding:.38rem 0}
+.shortcuts tr+tr{border-top:1px solid var(--border)}
+.shortcuts kbd{display:inline-block;margin-left:.35rem;padding:.12rem .45rem;border:1px solid rgba(255,255,255,.22);border-radius:.35rem;font:inherit;font-size:.86em}
+.shortcuts p{margin:0;opacity:.8}
+canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useRef} from 'react'
 import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {cameraKeyHint,cameraKeys} from './cameraKeys.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {createSceneAssembly,sceneObjectPool} from './Scene.jsx'
 import {usePreferences} from './preferences.jsx'
@@ -79,7 +80,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   resolution.apply()
   const canvas = renderer.domElement
   Object.assign(canvas.style,{display:'block',width:'100%',height:'100%',cursor:'grab'})
-  canvas.setAttribute('aria-label','3D scene. Select an item, drag to orbit or scroll to zoom.')
+  canvas.setAttribute('aria-label','3D scene. Select an item, drag to orbit or scroll to zoom.'+cameraKeyHint)
   host.append(canvas)
   const scene = new THREE.Scene(), models = new THREE.Group()
   const camera = new THREE.PerspectiveCamera(35, 1, .001, 500)
@@ -441,6 +442,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   orbit.addEventListener('start',() => {canvas.style.cursor = 'grabbing'})
   orbit.addEventListener('end',cursor)
   canvas.addEventListener('wheel',() => {autoFit = false},{passive:true})
+  const releaseKeys = cameraKeys(canvas,camera,orbit,() => {autoFit = false})
   const rayAt = (x,y) => pointerRay(camera,canvas.getBoundingClientRect(),x,y)
   function previewSurface(e) {
     const entry = entries.get(state.project.active)
@@ -617,6 +619,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     batches.dispose()
     for (const id of entries.keys()) remove(id)
     gizmo.dispose()
+    releaseKeys()
     orbit.dispose()
     studio.dispose()
     box.dispose()

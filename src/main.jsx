@@ -45,7 +45,10 @@ import {armProject} from './armProjects.js'
 import {objectFileKind,objectProject,OBJECT_STAGE} from './objectModel.js'
 import ObjectWorkspace from './ObjectWorkspace.jsx'
 import EnvironmentWorkspace from './EnvironmentWorkspace.jsx'
-import {Layers3} from 'lucide-react'
+import {Layers3,Keyboard} from 'lucide-react'
+import Shortcuts from './Shortcuts.jsx'
+import {asksForShortcuts} from './shortcuts.js'
+import {returnDialogFocus} from './dialogFocus.js'
 import SceneWorkspace,{PlaceDialog} from './SceneWorkspace.jsx'
 import {addInstance,libraryProjects,sceneLimit} from './sceneModel.js'
 import {translator,useAppearance} from './locale.js'
@@ -74,7 +77,8 @@ function Header({db,save,saveIssue,choose,open,retry,stepBack,compare,loading,mi
     {db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
     {!missing&&libraryProjects([current]).length>0&&<button className="menuEnd" onClick={()=>{open('place');setShow(false)}}><Layers3/>{t('Add to scene')}</button>}
     {!missing&&<button className="menuEnd" onClick={()=>{open('files');setShow(false)}}><FolderOpen/>{t('Project settings')}</button>}
-    <button onClick={()=>{open('settings');setShow(false)}}><SettingsIcon/>{t('App settings')}</button></div>}
+    <button onClick={()=>{open('settings');setShow(false)}}><SettingsIcon/>{t('App settings')}</button>
+    <button onClick={()=>{open('shortcuts');setShow(false)}}><Keyboard/>{language==='es'?'Atajos de teclado':'Keyboard shortcuts'}</button></div>}
   </div>
   {!missing&&<div className="editBar">
    <button className="icon" aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')} disabled={loading||!timeline(db).past.length} onClick={()=>stepBack(false)}><Undo2/></button>
@@ -169,6 +173,7 @@ function App(){
  }
  useEffect(()=>{
    function shortcut(e){
+    if(db&&!choosing&&!modal&&!conflict&&!document.querySelector('dialog[open]')&&asksForShortcuts(e)){e.preventDefault();open('shortcuts');return}
     if(!db||choosing||missing||modal||conflict||loading||e.defaultPrevented||e.altKey||!(e.ctrlKey||e.metaKey))return
     if(e.target.closest?.('input,textarea,select,[contenteditable],dialog')||document.querySelector('dialog[open]'))return
     const key=e.key.toLowerCase()
@@ -370,6 +375,7 @@ function App(){
   {importResults&&<ImportResults batch={importResults} project={activeProject(db,importResults.id)} retry={importFiles} close={()=>showResults(null)}/>}
   {(modal==='history'||modal==='recovery')&&<HistoryDialog {...common} initialTab={modal==='recovery'?'recovery':'versions'} db={db} setDb={setDb} save={save} switchProject={switchProject}
    restored={entry=>{showRestored(entry.project);notify(t('Restored “{name}”. Your previous version is in History.',{name:entry.name}))}}/>}
+  {modal==='shortcuts'&&<Shortcuts open={open}/>}
   {modal==='create'&&<CreateDialog {...common} projects={db.projects} create={c=>switchProject(c.id,c)}/>}
   {modal==='place'&&<PlaceDialog {...common} projects={db.projects} place={placeInScene} create={c=>switchProject(c.id,c)}/>}
   {modal==='files'&&<FilesDialog {...common} projects={db.projects}/>}
@@ -390,6 +396,7 @@ function App(){
   </EditorErrors>
  </div></Preferences.Provider>
 }
+returnDialogFocus()
 const view=createRoot(document.getElementById('root'))
 async function start(){
  try{

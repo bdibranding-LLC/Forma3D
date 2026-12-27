@@ -6,6 +6,7 @@ import { previewOptics } from './portraitOptics.js'
 import { frameGate, viewportResolution } from './graphicsSettings.js'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { cameraKeyHint, cameraKeys } from './cameraKeys.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { included, isFittedShoe, shoeOffset, garmentSlot, garmentOffset, isFittedGarment } from './model.js'
@@ -370,7 +371,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   // never bound to the editor's shared canvas.
   const canvas = assembly ? document.createElement('div') : renderer.domElement
   Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', cursor: 'grab' })
-  const orbitHint = '3D model. Drag to orbit, scroll to zoom, right-drag to pan.'
+  const orbitHint = '3D model. Drag to orbit, scroll to zoom, right-drag to pan.' + cameraKeyHint
   canvas.setAttribute('aria-label', orbitHint)
   container?.append(canvas)
   const scene = assembly ? null : new THREE.Scene()
@@ -382,6 +383,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     controls.addEventListener('start', () => { canvas.style.cursor = 'grabbing' })
     controls.addEventListener('end', () => { canvas.style.cursor = 'grab' })
   }
+  const releaseKeys = controls ? cameraKeys(canvas, camera, controls) : null
   const models = new THREE.Group()
   scene?.add(models, camera)
   const studio = assembly?.studio ?? createStudioLighting(scene, renderer, shadows)
@@ -1222,6 +1224,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     clearTimeout(dragTimer)
     observer?.disconnect()
     cancelAnimationFrame(frame)
+    releaseKeys?.()
     controls?.dispose()
     piercings.dispose()
     wrists.dispose()
