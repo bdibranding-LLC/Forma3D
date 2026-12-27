@@ -1,13 +1,13 @@
 import React,{useState} from 'react'
-import {Box,Download,Folder,ImagePlus,Layers,Rotate3D,Scan,Square,Play,X} from 'lucide-react'
+import {Box,Download,Folder,ImagePlus,Layers,Rotate3D,Square,Play,X} from 'lucide-react'
 import MaterialEditor from './MaterialEditor.jsx'
+import ModifierStack,{VectorField} from './ModifierStack.jsx'
 import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import {asset} from './storage.js'
 import {included,isMesh,isPhoto} from './model.js'
 import {editObject} from './objectModel.js'
 import {FileList,ImportButton,Transform} from './Inspector.jsx'
-import TransformInput from './TransformInput.jsx'
 import GenerateModel from './GenerateModel.jsx'
 import rockUrl from './scans/Rock-07.glb?url'
 import {editorHeaders} from './editorSession.js'
@@ -50,16 +50,6 @@ function ObjectRail({drawer,open,p,add,t,...props}){
  </aside>
 }
 
-function VectorField({label,value,onChange,min,max}){
- return <div>
-  <small>{label}</small>
-  <div className="vector">{value.map((n,i)=><label key={i}>{'XYZ'[i]}
-   <TransformInput step=".01" min={min} max={max} value={n} aria-label={label+' '+'XYZ'[i]}
-    change={next=>onChange(value.map((v,k)=>i===k?next:v))}/>
-  </label>)}</div>
- </div>
-}
-
 function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading,slots,selection,select}){
  const edits=file.objectEdits||{}
  function change(patch){update(old=>editObject(old,file.key,patch))}
@@ -69,12 +59,7 @@ function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading
   </div>
   <small>{file.type.toUpperCase()} · {(file.size/1048576).toFixed(1)} MB{!file.enabled&&' · '+t('Hidden')}</small>
   <Transform p={p} update={update} file={file} title={t('Transform')} reviewImport={reviewImport} loading={loading}/>
-  <section className="objectGroup">
-   <div className="row"><strong><Scan/>{t('Shape')}</strong>
-    <button className="textButton" disabled={!edits.size} onClick={()=>change({size:undefined})}>{t('Reset shape')}</button>
-   </div>
-   <VectorField label={t('Stretch by axis')} value={edits.size||[1,1,1]} min={.01} max={100} onChange={size=>change({size})}/>
-  </section>
+  <ModifierStack file={file} change={change} t={t}/>
   <MaterialEditor {...{file,update,t,slots,selection,select}}/>
   <section className="objectGroup">
    <div className="row"><strong><Rotate3D/>{t('Pivot & motion')}</strong>

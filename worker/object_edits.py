@@ -208,7 +208,82 @@ def orbit_bounds(root, meshes, axis):
             yield center + extent
 
 
-def apply_edits(scene, root, meshes, part, linear_color, *, animate, slots=None, scene_time=None):
+def _bounds(copies, lo, hi):
+    low, high = [math.inf] * 3, [-math.inf] * 3
+    for scale, offset in copies:
+        for i in range(3):
+            a, b = lo[i] * scale[i] + offset[i], hi[i] * scale[i] + offset[i]
+            low[i], high[i] = min(low[i], a, b), max(high[i], a, b)
+    return low, high
+
+
+def modifier_copies(stack, lo, hi):
+    """Work out each copy's stretch and offset in editor axes. Mirrors src/modifiers.js."""
+    copies = [([1., 1., 1.], [0., 0., 0.])]
+    for step in stack:
+        if step.get('off'):
+            continue
+        kind = step['type']
+        i = 'xyz'.index(step['axis']) if 'axis' in step else 0
+        if kind == 'stretch':
+            size = step['size']
+            copies = [([s * k for s, k in zip(scale, size)], [o * k for o, k in zip(offset, size)])
+                      for scale, offset in copies]
+            continue
+        low, high = _bounds(copies, lo, hi)
+        if kind == 'mirror':
+            plane = {'origin': 0., 'min': low[i], 'max': high[i]}.get(step['at'], (low[i] + high[i]) / 2)
+            mirrored = [([-s if k == i else s for k, s in enumerate(scale)],
+                         [2 * plane - o if k == i else o for k, o in enumerate(offset)])
+                        for scale, offset in copies]
+            copies = copies + mirrored if step['keep'] else mirrored
+        elif kind == 'pattern':
+            distance = high[i] - low[i] + step['gap']
+            copies = [(scale, [o + n * distance if k == i else o for k, o in enumerate(offset)])
+                      for n in range(step['count']) for scale, offset in copies]
+        elif kind == 'align':
+            move = [{'min': -low[k], 'max': -high[k], 'center': -(low[k] + high[k]) / 2}.get(step.get(a), 0.)
+                    for k, a in enumerate('xyz')]
+            copies = [(scale, [o + m for o, m in zip(offset, move)]) for scale, offset in copies]
+    return copies
+
+
+def _copies(scene, root, meshes, created, stack):
+    """Place the import once per copy. Later copies share the mesh data."""
+    bpy.context.view_layer.update()
+    corners = [mesh.matrix_world @ Vector(p) for mesh in meshes for p in mesh.bound_box]
+    # Blender X, Y, Z correspond to editor X, -Z, Y.
+    points = [(p.x, p.z, -p.y) for p in corners]
+    lo, hi = [min(v) for v in zip(*points)], [max(v) for v in zip(*points)]
+    first = None
+    members = [ob for ob in created if ob.type not in {'CAMERA', 'LIGHT'}]
+    for n, ((sx, sy, sz), (x, y, z)) in enumerate(modifier_copies(stack, lo, hi)):
+        holder = _child(scene, root, 'Copy %d' % (n + 1))
+        holder.location = (x, -z, y)
+        holder.scale = (sx, sz, sy)
+        if first is None:
+            first = holder
+            continue
+        twins = {}
+        for ob in members:
+            twin = twins[ob] = ob.copy()
+            for collection in ob.users_collection:
+                collection.objects.link(twin)
+        for ob, twin in twins.items():
+            if ob.parent in twins:
+                twin.parent = twins[ob.parent]
+                twin.matrix_parent_inverse = ob.matrix_parent_inverse.copy()
+            elif ob.parent is None:
+                twin.parent = holder
+            for modifier in twin.modifiers:
+                if getattr(modifier, 'object', None) in twins:
+                    modifier.object = twins[modifier.object]
+            if ob in meshes:
+                meshes.append(twin)
+    return first
+
+
+def apply_edits(scene, root, meshes, part, linear_color, *, animate, slots=None, scene_time=None, created=()):
     edits = part['objectEdits']
     if any(key in edits for key in ('color', 'roughness', 'metalness', 'materials')):
         _finish(meshes, edits, part['file'].lower().endswith('.obj'), linear_color, slots or {})
@@ -228,4 +303,6 @@ def apply_edits(scene, root, meshes, part, linear_color, *, animate, slots=None,
         root.location = -pivot
         sx, sy, sz = edits.get('size', (1, 1, 1))
         root.scale = (sx, sz, sy)
+    if edits.get('modifiers'):
+        root = _copies(scene, root, meshes, created, edits['modifiers'])
     return root

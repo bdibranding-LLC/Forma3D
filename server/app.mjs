@@ -35,6 +35,7 @@ import {inspectionCache} from './inspection.mjs'
 import {glbMetadataLength,objValidator} from './portableStream.mjs'
 import {packageLimit} from '../src/portableProject.js'
 import {validMaterialOverrides} from '../src/objectMaterials.js'
+import {validModifiers} from '../src/modifiers.js'
 import {saveMcpHandoff} from './mcp-game.mjs'
 import {renderGameAsset} from './renderGameAsset.mjs'
 import {chooseLocalPath} from './picker.mjs'
@@ -218,7 +219,8 @@ function checkObjectEdits(edits,source,kind,type){
  demand(source==='import'&&kind==='Prop','Object edits require an imported prop.')
  demand(edits&&typeof edits==='object'&&!Array.isArray(edits),'Check the object edits.')
  const keys=Object.keys(edits)
- demand(keys.every(k=>['size','pivot','color','roughness','metalness','spin','materials'].includes(k)),'Unknown object edit.')
+ demand(keys.every(k=>['size','pivot','color','roughness','metalness','spin','materials','modifiers'].includes(k)),'Unknown object edit.')
+ if(edits.modifiers!==undefined)demand(validModifiers(edits.modifiers),'Check the object modifiers.')
  if(edits.materials!==undefined)demand(type==='glb'&&validMaterialOverrides(edits.materials),'Check the GLB material settings.')
  const {size,pivot,color,spin}=edits
  if(size!==undefined)demand(validVector(size)&&size.every(n=>n>=.01&&n<=100),'Check the object stretch factors.')

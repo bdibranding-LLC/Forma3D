@@ -158,7 +158,7 @@ def add_part(scene, part, alignment=None, *, brandon=False, pose='rest', top_sur
     if part.get('objectEdits'):
         from object_edits import apply_edits, orbit_bounds
         parent = apply_edits(scene, root, meshes, part, linear_color, animate=motion_bounds is not None,
-                             slots=slots, scene_time=scene_time)
+                             slots=slots, scene_time=scene_time, created=created)
     for ob in created:
         if ob.parent is None:
             ob.parent = parent

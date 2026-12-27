@@ -1,4 +1,6 @@
 import { Box3, Color, Group, Material, MathUtils, MeshStandardMaterial, Vector3 } from 'three'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { copyBounds, modifierCopies, validModifiers } from './modifiers.js'
 
 const axes = ['x','y','z']
 const zero = [0,0,0]
@@ -24,7 +26,8 @@ export function cloneObjectMaterial(material) {
 
 export function objectResized(before, after) {
   const a = before.objectEdits?.size ?? unit, b = after.objectEdits?.size ?? unit
-  return (before.scale ?? 1) !== (after.scale ?? 1) || a.some((n, i) => n !== b[i])
+  return (before.scale ?? 1) !== (after.scale ?? 1) || a.some((n, i) => n !== b[i]) ||
+    before.objectEdits?.modifiers !== after.objectEdits?.modifiers
 }
 
 // Fit an elevated view of the entire box, including the edge nearest the camera.
@@ -99,8 +102,13 @@ export function createObjectPreview(group, parser) {
   if (parser) bindMaterialIndices(parser)
   // The imported scene keeps its hierarchy and local transforms. The outer
   // group places the pivot, and rotation runs about that point in local axes.
-  const content = new Group().add(...group.children)
-  const bounds = new Box3().setFromObject(content)
+  // The modifier stack draws the model once per copy. The first copy is the
+  // model itself; the rest share its geometry and follow its materials.
+  const model = new Group().add(...group.children)
+  const content = new Group().add(model)
+  const bounds = new Box3().setFromObject(content), shown = bounds.clone()
+  const box = {min:bounds.min.toArray(), max:bounds.max.toArray()}, copies = []
+  let stack
   const rotor = new Group().add(content)
   group.add(rotor)
   const pivot = new Vector3(), tint = new Color()
@@ -123,6 +131,31 @@ export function createObjectPreview(group, parser) {
     }
   })
   let axis, highlight, timer, edits = {}
+  function build(modifiers) {
+    if (modifiers === stack) return
+    stack = modifiers
+    for (const copy of copies.splice(0)) {
+      content.remove(copy)
+      copy.traverse(node => { if (node.isMesh) meshes.delete(node) })
+    }
+    const sources = []
+    model.traverse(node => { if (node.isMesh) sources.push(node) })
+    const places = validModifiers(modifiers) && !bounds.isEmpty() ? modifierCopies(modifiers, box) : [{scale:unit, offset:zero}]
+    places.forEach((place, i) => {
+      let node = model
+      if (i) {
+        node = clone(model)
+        let n = 0
+        node.traverse(mesh => { if (mesh.isMesh) meshes.set(mesh, meshes.get(sources[n++])) })
+        copies.push(node)
+        content.add(node)
+      }
+      node.position.fromArray(place.offset)
+      node.scale.fromArray(place.scale)
+    })
+    const area = copyBounds(places, box)
+    if (!bounds.isEmpty()) shown.set(new Vector3(...area.min), new Vector3(...area.max))
+  }
   function pick(mesh, materialIndex = 0) {
     const source = meshes.get(mesh)
     return sourceIndices.get(Array.isArray(source) ? source[materialIndex] : source)
@@ -144,6 +177,7 @@ export function createObjectPreview(group, parser) {
   }
   function update(part) {
     edits = part.objectEdits ?? {}
+    build(edits.modifiers)
     const scale = part.scale ?? 1
     pivot.fromArray(edits.pivot ?? zero)
     group.position.fromArray(part.position ?? zero).addScaledVector(pivot, scale)
@@ -165,7 +199,7 @@ export function createObjectPreview(group, parser) {
   // the current frame's bounds would clip them part way through the turn.
   function spinBounds() {
     if (!axis) return null
-    const box = bounds.clone().applyMatrix4(content.matrix)
+    const box = shown.clone().applyMatrix4(content.matrix)
     const radial = axes.filter(k => k !== axis)
     const radius = Math.hypot(...radial.map(k => Math.max(Math.abs(box.min[k]), Math.abs(box.max[k]))))
     for (const k of radial) {
@@ -179,5 +213,5 @@ export function createObjectPreview(group, parser) {
     for (const value of materials.values()) value.restore()
     for (const [mesh, original] of meshes) mesh.material = original
   }
-  return {update, animate, spinBounds, dispose, pick, flash, slots:[...slots.values()].sort((a,b) => a.index - b.index)}
+  return {update, animate, spinBounds, dispose, pick, flash, copies:() => copies.length + 1, slots:[...slots.values()].sort((a,b) => a.index - b.index)}
 }
