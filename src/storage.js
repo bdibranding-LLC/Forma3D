@@ -245,6 +245,11 @@ export function download(blob,name){
 export async function upload(file,kind,stage){
  const type=file.name.split('.').pop().toLowerCase()
  if(file.size>200*1024**2)throw Error('Choose a file under 200 MB.')
+ // Draco and meshopt files are stored uncompressed, so every tool can read them.
+ if(type==='glb'){
+  file=await (await import('./glbImport.js')).plainGLB(file)
+  if(file.size>200*1024**2)throw Error('This model is over 200 MB once uncompressed. Reduce its detail and export it again.')
+ }
  const {key}=await api('assets/'+type,'POST',file)
  const layers=kind==='Top'&&type==='glb'?await topLayers(file):undefined
  return {key,type,kind,stage,name:file.name,size:file.size,enabled:true,scale:1,rotation:[0,0,0],position:[0,0,0],

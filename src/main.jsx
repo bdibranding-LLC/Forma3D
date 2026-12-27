@@ -8,7 +8,7 @@ import {importBatch,runImportBatch} from './importBatch.js'
 import ImportResults from './ImportResults.jsx'
 import mark from './mark.svg?no-inline'
 import {useWorkspace,upload} from './storage'
-import {openEditor} from './editorSession.js'
+import {openEditor,editorHeaders} from './editorSession.js'
 import Viewport from './Viewport'
 import Inspector from './Inspector'
 import Wardrobe from './Wardrobe.jsx'
@@ -35,6 +35,8 @@ import AppSettings from './AppSettings.jsx'
 import PerformanceOverlay from './PerformanceOverlay.jsx'
 import EditorErrors from './EditorErrors.jsx'
 import UpdateNotice from './UpdateNotice.jsx'
+import FirstProject from './FirstProject.jsx'
+import {sampleName,writeGuide} from './firstProject.js'
 import {watchErrors} from './problemReport.js'
 import ProjectPicker from './ProjectPicker.jsx'
 import StartupRecovery from './StartupRecovery.jsx'
@@ -43,7 +45,10 @@ import {armProject} from './armProjects.js'
 import {objectFileKind,objectProject,OBJECT_STAGE} from './objectModel.js'
 import ObjectWorkspace from './ObjectWorkspace.jsx'
 import EnvironmentWorkspace from './EnvironmentWorkspace.jsx'
-import {Layers3} from 'lucide-react'
+import {Layers3,Keyboard} from 'lucide-react'
+import Shortcuts from './Shortcuts.jsx'
+import {asksForShortcuts} from './shortcuts.js'
+import {returnDialogFocus} from './dialogFocus.js'
 import SceneWorkspace,{PlaceDialog} from './SceneWorkspace.jsx'
 import {addInstance,libraryProjects,sceneLimit} from './sceneModel.js'
 import {translator,useAppearance} from './locale.js'
@@ -72,7 +77,8 @@ function Header({db,save,saveIssue,choose,open,retry,stepBack,compare,loading,mi
     {db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
     {!missing&&libraryProjects([current]).length>0&&<button className="menuEnd" onClick={()=>{open('place');setShow(false)}}><Layers3/>{t('Add to scene')}</button>}
     {!missing&&<button className="menuEnd" onClick={()=>{open('files');setShow(false)}}><FolderOpen/>{t('Project settings')}</button>}
-    <button onClick={()=>{open('settings');setShow(false)}}><SettingsIcon/>{t('App settings')}</button></div>}
+    <button onClick={()=>{open('settings');setShow(false)}}><SettingsIcon/>{t('App settings')}</button>
+    <button onClick={()=>{open('shortcuts');setShow(false)}}><Keyboard/>{language==='es'?'Atajos de teclado':'Keyboard shortcuts'}</button></div>}
   </div>
   {!missing&&<div className="editBar">
    <button className="icon" aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')} disabled={loading||!timeline(db).past.length} onClick={()=>stepBack(false)}><Undo2/></button>
@@ -167,6 +173,7 @@ function App(){
  }
  useEffect(()=>{
    function shortcut(e){
+    if(db&&!choosing&&!modal&&!conflict&&!document.querySelector('dialog[open]')&&asksForShortcuts(e)){e.preventDefault();open('shortcuts');return}
     if(!db||choosing||missing||modal||conflict||loading||e.defaultPrevented||e.altKey||!(e.ctrlKey||e.metaKey))return
     if(e.target.closest?.('input,textarea,select,[contenteditable],dialog')||document.querySelector('dialog[open]'))return
     const key=e.key.toLowerCase()
@@ -184,9 +191,24 @@ function App(){
    if(result.summary)return notify(preferences.language==='es'?
     'Los proyectos cambiaron. Revisa la lista actualizada y vuelve a elegir.':
     'Projects changed. Review the updated list and choose again.')
-   if(action)open(action)
+   if(action==='sample')await openSample(result.db.projects)
+   else if(action)open(action)
    else{modeTo(initialView(activeProject(result.db)));window.scrollTo(0,0)}
   }finally{busy(false)}
+ }
+ // Adds Scout as an ordinary character project and starts the guide on it.
+ async function openSample(projects){
+  busy(true);open(null)
+  try{
+   const reply=await fetch('/api/sample',{headers:editorHeaders(),redirect:'error',mode:'same-origin'})
+   if(!reply.ok)throw Error((await reply.json().catch(()=>null))?.error||t('Could not open the Scout sample.'))
+   const mesh=await upload(new File([await reply.blob()],'Scout.glb',{type:'model/gltf-binary'}),'Body',3)
+   const base=character(sampleName(projects))
+   const sample={...base,stage:3,...attachImport(base,mesh,null)}
+   setDb(old=>({...old,current:sample.id,projects:[...old.projects,pinHead(sample)]}))
+   showProjects(false);setWardrobe(false);modeTo('3D model');window.scrollTo(0,0)
+   writeGuide({project:sample.id,done:[],closed:false})
+  }catch(e){notify(e.message)}finally{busy(false)}
  }
  const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} project={db?activeProject(db):null} projects={db?.projects||summary?.projects||[]} save={save} flush={flush} loading={loading}
    close={()=>open(null)} recovery={db?()=>open('recovery'):summary?()=>fromPicker(null,'recovery'):null}
@@ -321,9 +343,11 @@ function App(){
  return <Preferences.Provider value={preferences}><div className="shell">
   <PerformanceOverlay/>
   <UpdateNotice/>
+  {!choosing&&!missing&&<FirstProject project={p} versions={versionsFor(db)} modal={modal} busy={loading}
+   fresh={db.projects.length===1&&!p.files.length} start={()=>openSample(db.projects)}/>}
   <EditorErrors language={preferences.language} resetKey={p.id+'|'+choosing} where={(p.mode||'character')+', '+(choosing?'projects':mode||'stage '+p.stage)} flush={flush}
    undo={timeline(db).past.length?()=>stepBack(false):null} browse={choosing?null:()=>showProjects(true)}>
-  {choosing?<ProjectPicker db={db} choose={switchProject} open={open}/>:
+  {choosing?<ProjectPicker db={db} choose={switchProject} open={action=>action==='sample'?openSample(db.projects):open(action)}/>:
    !missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
   <Header db={db} save={save} saveIssue={saveIssue} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
   {missing?<section className="empty">
@@ -351,6 +375,7 @@ function App(){
   {importResults&&<ImportResults batch={importResults} project={activeProject(db,importResults.id)} retry={importFiles} close={()=>showResults(null)}/>}
   {(modal==='history'||modal==='recovery')&&<HistoryDialog {...common} initialTab={modal==='recovery'?'recovery':'versions'} db={db} setDb={setDb} save={save} switchProject={switchProject}
    restored={entry=>{showRestored(entry.project);notify(t('Restored “{name}”. Your previous version is in History.',{name:entry.name}))}}/>}
+  {modal==='shortcuts'&&<Shortcuts open={open}/>}
   {modal==='create'&&<CreateDialog {...common} projects={db.projects} create={c=>switchProject(c.id,c)}/>}
   {modal==='place'&&<PlaceDialog {...common} projects={db.projects} place={placeInScene} create={c=>switchProject(c.id,c)}/>}
   {modal==='files'&&<FilesDialog {...common} projects={db.projects}/>}
@@ -371,6 +396,7 @@ function App(){
   </EditorErrors>
  </div></Preferences.Provider>
 }
+returnDialogFocus()
 const view=createRoot(document.getElementById('root'))
 async function start(){
  try{

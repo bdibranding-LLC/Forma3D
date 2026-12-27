@@ -42,6 +42,8 @@ The default port is 47831. To change it, run `$env:FORMA_PORT = '8405'` in Power
 
 The server listens on this computer only. The editor uses WebGL. Blender 5.2 is needed for Blender scenes and still renders. Forma3D detects machine-wide Windows installations across local drives. For portable copies, set `$env:FORMA_BLENDER` to the full path of `blender.exe` before starting the server.
 
+Press **?** for the keyboard shortcuts. The [keyboard guide](docs/keyboard.md) lists them, including orbiting the 3D view with the arrow keys.
+
 Open **Settings** with the gear in the header or **App settings** in the project menu. The [settings guide](docs/settings.md) covers Blender, local storage, recovery, asset libraries, graphics and export defaults.
 
 For a first offline project, [try Scout](#try-the-included-character) or create a local object or environment. You can build and edit projects without the studio library or tracking models.
@@ -230,6 +232,10 @@ Open **Create body locally → Portrait → Head → Compare expressions**. Choo
 
 ## Try the included character
 
+The quickest way is the guide. On a new workspace, Forma3D offers **Try the sample**. It adds Scout as a character project and shows four short steps: look around, turn Scout, save a version and open Export. Each step ticks itself when you do it. Close the guide at any time. Afterwards, **Open the Scout sample** in the project list adds a fresh copy. The guide's progress is kept in your browser and nothing about it is written to the project.
+
+To do the same by hand:
+
 1. From a blank character, open **Body & outfit**. Leave **Part or reference** set to **Body**.
 2. Click **Import files** and open [Scout.glb](examples/Scout.glb). Drag to orbit and use the wheel to zoom.
 3. In **Fit part**, set the Y rotation to 18°. Wait for **Saved locally**, then refresh. The character and rotation should return.
@@ -243,7 +249,7 @@ To start over, choose **New project → Character mode**. Use **Project settings
 
 ## Files and privacy
 
-- Import a self-contained, uncompressed GLB or a plain OBJ without an external material library. The editor also accepts PNG, JPEG, WebP, MP4 and WebM references. The upload limit is 200 MB per file.
+- Import a self-contained GLB or a plain OBJ without an external material library. A GLB compressed with Draco or meshopt, or with KTX2 textures, is converted to an ordinary GLB as it is added, so it takes more disk space than the file you chose. KTX2 textures become PNG images at full size, up to 8192 pixels a side. **Reduce detail** in the Transform panel lowers a GLB's triangle count: drag the slider, read the exact count the copy will have, and add it. The original stays in the project, hidden. Vertices that remain keep their exact positions, texture coordinates and skin weights. The editor also accepts PNG, JPEG, WebP, MP4 and WebM references. The upload limit is 200 MB per file.
 - Back up the entire active project folder (initially `data/`) together. It contains the workspace, revisions and uploaded files. Detaching a file leaves its local copy available to older versions.
 - Keep backups private. The installation's `data/` folder can also contain settings and saved Windows credentials. Local-only mode blocks online generation and key checks. Forma3D checks for updates only if you turn on **Settings → Privacy → Check for updates**. It leaves permissions for [connected apps](docs/mcp.md) under **Settings → Privacy → Local app access**. Even a read-only client can access previews and model links. Keep HTTP bridge tokens and terminal captures private.
 - Blender scenes and PNGs go to `exports/` by default. A workflow ZIP includes attached files, including hidden variants. Review it before sharing.

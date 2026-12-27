@@ -115,8 +115,14 @@ export function walkPlayback(root,scene,height=1.78){
  if(clip.name==='Forma Performance')rememberArms(root)
  const mixer=new AnimationMixer(root)
  mixer.clipAction(clip).play()
- const floor=scene?footShadows(root,scene,height,clip.name==='walk_forward_in_place'):null
- floor?.update()
+ let floor=null
+ // The foot shadows follow the Shadows setting without reloading the walk.
+ function castOn(scene){
+  floor?.dispose()
+  floor=scene?footShadows(root,scene,height,clip.name==='walk_forward_in_place')??null:null
+  floor?.update()
+ }
+ castOn(scene)
  // A hand or boot can enter the camera view outside its rest-pose bounds.
  root.traverse(mesh=>{if(mesh.isSkinnedMesh)mesh.frustumCulled=false})
  let lastTime
@@ -131,6 +137,7 @@ export function walkPlayback(root,scene,height=1.78){
   duration:clip.duration,
   get time(){return lastTime},
   seek,
+  castOn,
   // Takes hold their final frame. Seeking to the exact duration would wrap
   // the mixer back to pose zero. Walk cycles intentionally repeat.
   sample(seconds,take){

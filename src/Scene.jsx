@@ -6,6 +6,7 @@ import { previewOptics } from './portraitOptics.js'
 import { frameGate, viewportResolution } from './graphicsSettings.js'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { cameraKeyHint, cameraKeys } from './cameraKeys.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { included, isFittedShoe, shoeOffset, garmentSlot, garmentOffset, isFittedGarment } from './model.js'
@@ -51,6 +52,7 @@ import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
 import { modelBytes } from './modelBytes.js'
+import { sharedModel } from './sharedModel.js'
 import ContextRecovery from './ContextRecovery.jsx'
 
 export {disposeModel}
@@ -262,8 +264,14 @@ export async function loadModel(key, signal, pose, lip='previous', onParser) {
     })
     if (key === STUDIO || key === ORIGINAL) await verifyHead(bytes,key === ORIGINAL?'original':pose,relaxedLips,matched)
     signal.throwIfAborted()
-    const model = await new GLTFLoader(manager).parseAsync(bytes, '')
-    bindMaterialIndices(model.parser)
+    const parse = async () => {
+      const result = await new GLTFLoader(manager).parseAsync(bytes, '')
+      bindMaterialIndices(result.parser)
+      return result
+    }
+    // The studio body is the same large file for every character in a scene.
+    const model = key === STUDIO ? await sharedModel(bytes, parse) : await parse()
+    signal.throwIfAborted()
     onParser?.(model.parser)
     root = model.scene
     previewDiffusion(root)
@@ -363,7 +371,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   // never bound to the editor's shared canvas.
   const canvas = assembly ? document.createElement('div') : renderer.domElement
   Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', cursor: 'grab' })
-  const orbitHint = '3D model. Drag to orbit, scroll to zoom, right-drag to pan.'
+  const orbitHint = '3D model. Drag to orbit, scroll to zoom, right-drag to pan.' + cameraKeyHint
   canvas.setAttribute('aria-label', orbitHint)
   container?.append(canvas)
   const scene = assembly ? null : new THREE.Scene()
@@ -375,6 +383,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     controls.addEventListener('start', () => { canvas.style.cursor = 'grabbing' })
     controls.addEventListener('end', () => { canvas.style.cursor = 'grab' })
   }
+  const releaseKeys = controls ? cameraKeys(canvas, camera, controls) : null
   const models = new THREE.Group()
   scene?.add(models, camera)
   const studio = assembly?.studio ?? createStudioLighting(scene, renderer, shadows)
@@ -1024,6 +1033,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       applySettings(group, entry.part, state, entry.object)
       if (state.onWalkReady && entry.part?.walkCycle) {
         const walk = entry.walk = walkPlayback(group.children[0], shadows && scene, entry.part.bodySettings?.height)
+        entry.footShadows = true
         state.onWalkReady({
           duration: walk.duration,
           seek(time) {
@@ -1054,7 +1064,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       entry.failed=true
       syncClothes()
       const label = isHair(key) ? 'Hair' : entry.part?.name || 'Brandon'
-      const detail = /DRACO|meshopt/i.test(error.message) ? 'Export an uncompressed GLB to preview this mesh.' : error.message
+      const detail = /DRACO|meshopt/i.test(error.message) ? 'This GLB was added compressed by an earlier version. Import the file again and Forma3D will convert it.' : error.message
       report(label + ' — ' + detail)
       if (assembly) draw()
     }).finally(() => {
@@ -1214,6 +1224,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     clearTimeout(dragTimer)
     observer?.disconnect()
     cancelAnimationFrame(frame)
+    releaseKeys?.()
     controls?.dispose()
     piercings.dispose()
     wrists.dispose()
@@ -1276,11 +1287,16 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     }
     return {models, update, prepare, animate, inspect, loaded, expandMotionBounds, dispose}
   }
-  // Resolution and the frame cap change in place. Antialiasing and shadows
-  // are fixed when the renderer and its materials are created.
-  function setGraphics({quality,fps}) {
+  // Resolution, the frame cap and shadows change in place. Antialiasing is
+  // fixed when the renderer is created.
+  function setGraphics({quality,fps,shadows:next=shadows}) {
     resolution?.setQuality(quality)
     ready.limit(fps)
+    if (next !== shadows && !assembly) {
+      shadows = next
+      studio.setShadows(next)
+      for (const entry of entries.values()) if (entry.footShadows) entry.walk?.castOn(next && scene)
+    }
     draw()
   }
   return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
@@ -1315,23 +1331,23 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
       viewer.current.dispose()
       viewer.current = null
     }
-  }, [antialias, shadows])
+  }, [antialias])
   useLayoutEffect(() => {
-    viewer.current?.setGraphics({quality, fps})
+    viewer.current?.setGraphics({quality, fps, shadows})
   }, [quality, fps, antialias, shadows])
   useLayoutEffect(() => {
     if (!viewer.current || !onCameraReady) return
     onCameraReady(viewer.current.readCamera)
     return () => onCameraReady(null)
-  }, [onCameraReady, antialias, shadows])
+  }, [onCameraReady, antialias])
   useLayoutEffect(() => {
     if (!modelRef || !viewer.current) return
     modelRef.current = viewer.current.getModels
     return () => { modelRef.current = null }
-  }, [modelRef, antialias, shadows])
+  }, [modelRef, antialias])
   useLayoutEffect(() => {
     viewer.current?.update({ project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl })
-  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, antialias, shadows])
+  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, antialias])
   const status=piercingNotice || (piercingControl?.picking?
     'Tap the '+siteNames[piercingControl.piece.site].toLowerCase()+' to place · Drag to orbit':necklaceNotice)
   return <>

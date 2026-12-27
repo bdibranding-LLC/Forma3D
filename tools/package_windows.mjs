@@ -65,6 +65,8 @@ for(const path of tracked){
  if(/^server\/[^/]+\.mjs$/.test(path))trace(path)
 }
 for(const name of bridges)trace('tools/'+name+'.mjs')
+// The KTX2 texture decoder is read as a file, not imported, so name it here.
+for(const name of ['basis_transcoder.js','basis_transcoder.wasm'])take(three+'examples/jsm/libs/basis/'+name)
 for(const path of walk('dist'))take(path)
 for(const name of ['@hono/node-server','@modelcontextprotocol/core','@modelcontextprotocol/server','@modelcontextprotocol/node','@opentelemetry/api','fflate','hono','zod','react','scheduler','three']){
  const base='node_modules/'+name

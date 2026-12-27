@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useRef} from 'react'
 import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {cameraKeyHint,cameraKeys} from './cameraKeys.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {createSceneAssembly,sceneObjectPool} from './Scene.jsx'
 import {usePreferences} from './preferences.jsx'
@@ -79,7 +80,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   resolution.apply()
   const canvas = renderer.domElement
   Object.assign(canvas.style,{display:'block',width:'100%',height:'100%',cursor:'grab'})
-  canvas.setAttribute('aria-label','3D scene. Select an item, drag to orbit or scroll to zoom.')
+  canvas.setAttribute('aria-label','3D scene. Select an item, drag to orbit or scroll to zoom.'+cameraKeyHint)
   host.append(canvas)
   const scene = new THREE.Scene(), models = new THREE.Group()
   const camera = new THREE.PerspectiveCamera(35, 1, .001, 500)
@@ -356,13 +357,16 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       const inner = render
       render = () => assembly.inspect(inner)
     }
+    // Small, distant props are drawn from lighter copies, except in a final render.
+    // Size is judged as it appears on the display, not in the supersampled buffer.
+    const detail = rendering ? null : {camera, height: canvas.clientHeight * Math.min(window.devicePixelRatio || 1, 1.5)}
     const ev=renderer.toneMappingExposure,c=state.project.atmosphere?.cinema
     if(c?.enabled)renderer.toneMappingExposure=ev*2**c.ev
     try{
       if(!rendering && state.scanPortrait && c?.enabled && pose?.aperture>0){
         portraitFocus??=scanFocus(renderer)
-        portraitFocus.render(camera,pose,()=>batches.render(entries,render))
-      }else batches.render(entries,render)
+        portraitFocus.render(camera,pose,()=>batches.render(entries,render,detail))
+      }else batches.render(entries,render,detail)
       finish.apply(c,time)
     }
     finally{renderer.toneMappingExposure=ev}
@@ -441,6 +445,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   orbit.addEventListener('start',() => {canvas.style.cursor = 'grabbing'})
   orbit.addEventListener('end',cursor)
   canvas.addEventListener('wheel',() => {autoFit = false},{passive:true})
+  const releaseKeys = cameraKeys(canvas,camera,orbit,() => {autoFit = false})
   const rayAt = (x,y) => pointerRay(camera,canvas.getBoundingClientRect(),x,y)
   function previewSurface(e) {
     const entry = entries.get(state.project.active)
@@ -617,6 +622,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     batches.dispose()
     for (const id of entries.keys()) remove(id)
     gizmo.dispose()
+    releaseKeys()
     orbit.dispose()
     studio.dispose()
     box.dispose()
@@ -742,10 +748,19 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       callbacks.current.onTransform(id,placement)
     }
   }
-  // Resolution and the frame cap change in place, keeping every loaded model.
-  function setGraphics({quality,fps}) {
+  // Resolution, the frame cap and shadows change in place, keeping every
+  // loaded model.
+  function setGraphics({quality,fps,shadows:next=shadows}) {
     resolution.setQuality(quality)
     frames.limit(fps)
+    if(next!==shadows){
+      shadows=next
+      studio.setShadows(next)
+      if(!next)for(const entry of entries.values()){
+        entry.contact?.dispose()
+        entry.contact=null
+      }
+    }
     draw()
   }
   return {update,readCamera,controls,setGraphics,dispose}
@@ -769,9 +784,9 @@ function SceneCanvasView(props) {
       return
     }
     return () => {editor.current.dispose(); editor.current = null}
-  }, [antialias,shadows])
+  }, [antialias])
   useLayoutEffect(() => {
-    editor.current?.setGraphics({quality,fps})
+    editor.current?.setGraphics({quality,fps,shadows})
   }, [quality,fps,antialias,shadows])
   useLayoutEffect(() => {
     if (!editor.current) return
@@ -781,9 +796,9 @@ function SceneCanvasView(props) {
       if (controlsRef) controlsRef.current = null
       onCameraReady?.(null)
     }
-  }, [controlsRef,onCameraReady,antialias,shadows])
+  }, [controlsRef,onCameraReady,antialias])
   useLayoutEffect(() => {
     editor.current?.update({project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving})
-  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias,shadows])
+  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias])
   return <div ref={host} className={'sceneMount'+(shot?' framedCamera':'')} style={{width:'100%',height:'100%',overflow:'hidden'}}/>
 }
