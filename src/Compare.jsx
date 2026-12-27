@@ -152,7 +152,7 @@ export default function Compare({p,update,close,versions,reference,open,save,not
    <div className="compareModes">{modes.map(([mode,Icon,label])=><button key={mode} title={t(label)} aria-label={t(label)} aria-pressed={layout===mode}
     onClick={()=>{setLayout(mode);mark(null)}}><Icon/><span>{t(label)}</span></button>)}</div>
    <span className="spacer"/>
-   <small className="compareSaved">{save}</small>
+   <small className="compareSaved">{t(save)}</small>
    <button className="icon" aria-label={t('Version history')} title={t('Version history')} onClick={()=>open('history')}><History/></button>
   </div>
   <div className="compareLayout">

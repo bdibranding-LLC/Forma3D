@@ -1,15 +1,13 @@
 import {useText} from './preferences.jsx'
 import React,{lazy,Suspense,useMemo,useState,useEffect,useRef} from 'react'
 import {Search,ChevronLeft,ChevronRight,X,Check,Focus,Tag,RotateCcw,Box,Images,Star} from 'lucide-react'
-import {matchStyle,hairValue,selectedHair,families,types,lengths,presentations} from './hair'
+import {matchStyle,hairValue,selectedHair,styleName,families,types,lengths,presentations} from './hair'
 import HairColor from './HairColor.jsx'
 import HairFavorite,{useFavorites} from './HairFavorite.jsx'
 import HairlineEditor,{HairlineButton} from './HairlineEditor'
 import {hairlinePatch,getHairline} from './hairline'
 const Scene=lazy(()=>import('./Scene'))
 const perPage=36
-// Style names are a collection and a number; only the collection is translated.
-const styleName=(t,{label,base})=>base&&label.startsWith(base.family+' ')?t(base.family)+label.slice(base.family.length):label
 const initial={presentation:'',type:'',q:'',length:'',family:'',shape:'',favorites:false}
 function Select({name,options,value,set,all}){
  const t=useText()
@@ -68,7 +66,7 @@ function CutPreview({item,p,edit,color,setColor,adjust}){
   <div className="cutInfo">
    <div className="row cutSheet"><h2>{name}</h2><HairlineButton compact p={project} onClick={adjust}/><button onClick={edit} className="textButton"><Tag/>{s('Edit tags')}</button></div>
    <div className="cutTags">{[...new Set([item.presentation,item.length,...item.types,...item.tags])].map(t=><span key={t}>{s(t)}</span>)}</div>
-   <small>{s('{count} strands',{count:item.strands.toLocaleString()})}{item.approx?' '+s('· Some widths estimated'):''}{item.incomplete?' '+s('· Hair pieces only'):''}{item.unverified?' '+s('· Check attachment'):''}</small>
+   <small>{s('{count} strands',{count:item.strands.toLocaleString(document.documentElement.lang||undefined)})}{item.approx?' '+s('· Some widths estimated'):''}{item.incomplete?' '+s('· Hair pieces only'):''}{item.unverified?' '+s('· Check attachment'):''}</small>
   </div>
   <HairColor value={color} onChange={next=>{show(false);setColor(next)}}/>
  </div>

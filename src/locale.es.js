@@ -2989,4 +2989,6 @@ export default {
  'Hairline adjustment. Locked front view.':'Ajuste de la línea del pelo. Vista frontal bloqueada.',
  'Front view with body centerline':'Vista frontal con la línea central del cuerpo',
  '3D scene. Select an item, drag to orbit or scroll to zoom.':'Escena 3D. Selecciona un elemento, arrastra para orbitar o usa la rueda para acercar.',
+ 'Swept':'Barrido',
+ 'Studio long':'Largo de estudio',
 }

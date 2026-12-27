@@ -12,7 +12,7 @@ import {faceSettings} from './sculpt.js'
 import {api,buildCharacter,download,readable} from './storage'
 import {activeScope} from './workspaceSession.js'
 import {Budget,FileList,Transform} from './Inspector'
-import {selectedHair} from './hair'
+import {selectedHair,styleName} from './hair'
 import {colorName,hasGroom,parseHairColor} from './hairColor'
 import {skinName} from './skinTone.js'
 import {editedLine,getHairline} from './hairline'
@@ -166,10 +166,10 @@ export function ExportDialog({p,open,update,job,onJob,notify,moves,library,asset
   if(format==='png'&&!empty)modeTo('3D model')
  },[format,empty,modeTo])
  const hairInfo=cut?{label:cut.label,tags:[...new Set([cut.family,cut.presentation,cut.length,...cut.types,...cut.tags])]}:undefined
- const hairName=cut?.label||(base?hairStyles.find(([id])=>id===p.hair)?.[1]:null)
+ const preset=base&&hairStyles.find(([id])=>id===p.hair)?.[1],hairName=cut?styleName(t,cut):preset?t(preset):null
  const beard=exportBeard(p)
  const {mustache,beardColor,sculpt}=faceSettings(p)
- const beardName=beardStyles.find(style=>style.id===beard)?.label
+ const beardLabel=beardStyles.find(style=>style.id===beard)?.label,beardName=beardLabel&&t(beardLabel)
  const hairColor=hasGroom(p)?parseHairColor(p.hairColor):null
  const hairline=editedLine(p)?getHairline(p):null
  const [space,setSpace]=useState(null),[check,recheck]=useState(0)

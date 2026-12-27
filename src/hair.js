@@ -46,6 +46,8 @@ export const families=Object.values(cuts).map(x=>x[0]).sort()
 export const types=[...new Set(['Straight','Wavy','Curly','Braided','Dreadlocks','Twisted','Coily',...Object.values(cuts).map(x=>x[2])])]
 export const defaultFit={position:[0,0,0],rotation:[0,0,0],scale:1}
 export const hairValue=(style,source)=>source==='brandon'?style.id:style.root
+// Style names are a collection and a number; only the collection is translated.
+export const styleName=(t,{label,base})=>base&&label.startsWith(base.family+' ')?t(base.family)+label.slice(base.family.length):label
 export const selectedHair=(library,p)=>library.find(s=>hairValue(s,p.source)===p.hair)
 const synonyms={locs:'Dreadlocks',dreads:'Dreadlocks',locks:'Dreadlocks',braid:'Braided',braids:'Braided',curls:'Curly',waves:'Wavy',twists:'Twisted',unisex:'Neutral',mid:'Medium',pigtails:'Twin tails',lob:'Long bob',combover:'Side sweep',spiky:'Spiked crop'}
 const normalize=value=>value.toLowerCase().replace(/[^a-z0-9\p{L}]+/gu,' ').trim()

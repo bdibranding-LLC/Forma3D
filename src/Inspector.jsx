@@ -3,7 +3,7 @@ import {ArrowUpRight,Check,ChevronRight,CirclePlay,Copy,Eye,EyeOff,FileImage,Rot
 import {steps,hairStyles,chapter,clock,isMesh,isPhoto,promptFor,isFootwear,isFittedShoe,shoeOffset,
  garmentSlot,isFittedGarment,garmentOffset,setPart} from './model'
 import {asset,readable} from './storage'
-import {defaultFit,selectedHair} from './hair'
+import {defaultFit,selectedHair,styleName} from './hair'
 import HairColor from './HairColor.jsx'
 import PaintTool from './PaintTool.jsx'
 import OutfitColors,{resetOutfitColors} from './OutfitColors.jsx'
@@ -99,14 +99,14 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
  const {favorites,defaults}=quickPicks(library,p.source,keys)
  const [expanded,expand]=useState(false)
  const preset=base&&hairStyles.find(([id])=>id===p.hair)
- const label=preset?.[1]||current?.label
+ const label=preset?t(preset[1]):current&&styleName(t,current)
  const currentKey=current?.root||(preset&&library.length?'preset:'+p.hair:null)
  function pick(hair){
   update({hair,active:null})
   if(mode!=='3D model')modeTo(typeof hair==='string'||beardStyle(p)!=='full'||p.mustache===false||p.beardColor||p.sculpt||p.pose||p.lighting||hair&&(p.hairColor||editedLine({...p,hair}))?'3D model':'Portrait')
  }
- function tile({hair,label,key,alias},saved){
-  const catalog=typeof hair==='string'
+ function tile({hair,key,style,...item},saved){
+  const catalog=typeof hair==='string',named=style&&styleName(t,style),label=item.preset?t(item.label):named||item.label,alias=item.preset&&named
   return <div className="pickTile" key={key}>
    <button aria-label={label} title={alias?label+' · '+alias:label} aria-pressed={hair===p.hair} onClick={()=>pick(hair)}>
     <div className={'thumb'+(catalog?' pickPortrait':'')}>
@@ -120,7 +120,7 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
  return <div className="hair">
   {base&&<HairColor skin value={p.sculpt?.skinTone} onChange={skinTone=>{update({sculpt:{...sculptFor(p),skinTone},active:null});modeTo('3D model')}}/>}
   {assets.hair&&<button className="browseCuts" disabled={!library.length} onClick={()=>open('hair')}><Scissors/><span>{t('GTA6 hairstyles')}<small>{t(catalogError?'Library unavailable · reload Forma3D':library.length?'{count} styles · Browse library':'Loading styles…',{count:library.length})}</small></span><ChevronRight/></button>}
-  {currentKey&&<div className="currentCut"><span><strong>{label}</strong>{current&&!preset&&<small>{[current.presentation,current.length,...current.types].join(' · ')}</small>}</span>
+  {currentKey&&<div className="currentCut"><span><strong>{label}</strong>{current&&!preset&&<small>{[current.presentation,current.length,...current.types].map(x=>t(x)).join(' · ')}</small>}</span>
    <HairFavorite id={currentKey} label={label} saved={keys.includes(currentKey)}/>
    {!base&&<button className="textButton" onClick={()=>update({hair:0,hairFit:null})}>{t('Remove')}</button>}</div>}
   {temporary&&<small role="status" className="warning">{t('Browser storage is unavailable. Favorites will last until you reload.')}</small>}
