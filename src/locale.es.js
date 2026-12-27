@@ -3034,4 +3034,6 @@ export default {
  'Drop one model file at a time.':'Suelta un solo archivo de modelo cada vez.',
  'Enter an avatar name and an author.':'Escribe un nombre para el avatar y un autor.',
  'This body needs a full skeleton: hips, spine, head, arms and legs.':'Este cuerpo necesita un esqueleto completo: cadera, columna, cabeza, brazos y piernas.',
+ 'VRM 1.0 holds the body and its skeleton as an avatar, resting with arms out. Movement is left out.':'VRM 1.0 guarda el cuerpo y su esqueleto como avatar, en reposo con los brazos extendidos. El movimiento no se incluye.',
+ 'The body file is missing.':'Falta el archivo del cuerpo.',
 }

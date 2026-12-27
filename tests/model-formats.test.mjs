@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {AnimationClip,Box3,BoxGeometry,Mesh,MeshStandardMaterial,Scene,VectorKeyframeTrack} from 'three'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {readGLB} from '../src/expandGLB.js'
-import {glbToVRM,humanBones,missingBones,vrmToGLB,writeGLB} from '../src/vrm.js'
+import {glbToVRM,humanBones,missingBones,restInTPose,vrmToGLB,writeGLB} from '../src/vrm.js'
 import {glbToUSDZ,usdToGLB,usdToGroup} from '../src/usd.js'
 import {convertModel,converted,storedName} from '../src/modelFormats.js'
 import {checkAsset} from '../server/app.mjs'
@@ -75,6 +75,36 @@ test('a rigged body becomes a VRM 1.0 avatar without its animation',()=>{
  assert.equal(json.animations,undefined)
  assert.ok(json.extensionsUsed.includes('VRMC_vrm'))
  checkAsset('glb',Buffer.from(vrm))
+})
+
+test('lowered arms are raised to a T-pose under a turned parent, and nothing else moves',async()=>{
+ const {Bone,Vector3}=await import('three')
+ const json=rig(formaBones),node=name=>json.nodes.find(n=>n.name===name)
+ const link=(a,b)=>{(node(a).children??=[]).push(json.nodes.indexOf(node(b)))}
+ node('Chest').rotation=[0,0,Math.sin(.2),Math.cos(.2)];node('Chest').translation=[0,1.3,0]
+ for(const [side,x] of [['Left',1],['Right',-1]]){
+  link('Chest',side+'Shoulder');link(side+'Shoulder',side+'UpperArm');link(side+'UpperArm',side+'LowerArm');link(side+'LowerArm',side+'Hand')
+  node(side+'Shoulder').translation=[x*.1,.1,0];node(side+'UpperArm').translation=[x*.1,0,0]
+  node(side+'LowerArm').translation=[x*.15,-.2,.02];node(side+'Hand').translation=[x*.1,-.22,.05]
+  // One arm is stored as matrices, the way some exporters write bones.
+  if(x<0)for(const part of ['UpperArm','LowerArm']){const n=node(side+part),[a,b,c]=n.translation;delete n.translation;n.matrix=[1,0,0,0,0,1,0,0,0,0,1,0,a,b,c,1]}
+ }
+ const pose=()=>{
+  const bones=json.nodes.map(n=>{const b=new Bone();if(n.matrix){b.matrix.fromArray(n.matrix);b.matrix.decompose(b.position,b.quaternion,b.scale)}else{b.position.fromArray(n.translation??[0,0,0]);b.quaternion.fromArray(n.rotation??[0,0,0,1])}return b})
+  json.nodes.forEach((n,i)=>n.children?.forEach(c=>bones[i].add(bones[c])))
+  bones[json.nodes.indexOf(node('Chest'))].updateMatrixWorld(true)
+  return name=>bones[json.nodes.indexOf(node(name))].getWorldPosition(new Vector3())
+ }
+ const before=pose()
+ restInTPose(json)
+ const after=pose()
+ for(const [side,x] of [['Left',1],['Right',-1]]){
+  const [a,b,c]=['UpperArm','LowerArm','Hand'].map(part=>after(side+part))
+  assert.ok(a.distanceTo(before(side+'UpperArm'))<1e-6,'the shoulder joint moved')
+  for(const p of [b,c]){assert.ok(Math.abs(p.y-a.y)<1e-6&&Math.abs(p.z-a.z)<1e-6,'an arm is not level')}
+  assert.ok(x*(c.x-b.x)>0&&x*(b.x-a.x)>0)
+  assert.ok(Math.abs(a.distanceTo(b)-before(side+'UpperArm').distanceTo(before(side+'LowerArm')))<1e-6,'a bone changed length')
+ }
 })
 
 test('bones named by other tools are recognised, and an incomplete rig is refused',()=>{

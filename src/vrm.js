@@ -1,3 +1,4 @@
+import { Matrix4, Quaternion, Vector3 } from 'three'
 import { readGLB } from './expandGLB.js'
 
 // A VRM file is a GLB with an avatar description added. Reading one keeps
@@ -67,6 +68,42 @@ export function missingBones(json) {
   return required.filter(name => !bones[name])
 }
 
+// VRM expects the avatar to rest with its arms straight out to the sides.
+// Only the resting angles of the arm bones change; the surface and its
+// weights stay as they are, so the arms follow the bones to the new pose.
+export function restInTPose(json, bones = humanBones(json)) {
+  const nodes = json.nodes, parent = new Map()
+  nodes.forEach((node, i) => node.children?.forEach(child => parent.set(child, i)))
+  const local = i => {
+    const n = nodes[i]
+    return n.matrix ? new Matrix4().fromArray(n.matrix) : new Matrix4().compose(
+      new Vector3(...(n.translation ?? [0, 0, 0])), new Quaternion(...(n.rotation ?? [0, 0, 0, 1])), new Vector3(...(n.scale ?? [1, 1, 1])))
+  }
+  const world = i => i === undefined ? new Matrix4() : world(parent.get(i)).multiply(local(i))
+  const place = i => new Vector3().setFromMatrixPosition(world(i))
+  const turn = m => new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m))
+  for (const [side, x] of [['left', 1], ['right', -1]]) {
+    for (const [from, to] of [['UpperArm', 'LowerArm'], ['LowerArm', 'Hand']]) {
+      const bone = bones[side + from]?.node, child = bones[side + to]?.node
+      if (bone === undefined || child === undefined) continue
+      if (nodes[bone].matrix) {
+        // Some files store a bone as one matrix. Split it so its angle can change.
+        const t = new Vector3(), r = new Quaternion(), k = new Vector3()
+        local(bone).decompose(t, r, k)
+        delete nodes[bone].matrix
+        Object.assign(nodes[bone], { translation: t.toArray(), rotation: r.toArray(), scale: k.toArray() })
+      }
+      const along = place(child).sub(place(bone))
+      if (along.lengthSq() < 1e-10) continue
+      const swing = new Quaternion().setFromUnitVectors(along.normalize(), new Vector3(x, 0, 0))
+      const above = turn(world(parent.get(bone)))
+      const rest = above.clone().invert().multiply(swing).multiply(above).multiply(new Quaternion(...(nodes[bone].rotation ?? [0, 0, 0, 1])))
+      nodes[bone].rotation = rest.normalize().toArray()
+    }
+  }
+  return json
+}
+
 // Adds a VRM 1.0 avatar description to a rigged GLB. Movement is left out:
 // a VRM file holds the avatar, and the program that opens it supplies motion.
 export function glbToVRM(input, { name, author }) {
@@ -75,6 +112,7 @@ export function glbToVRM(input, { name, author }) {
   if (!name || !author) throw Error('Enter an avatar name and an author.')
   if (missingBones(json).length) throw Error('This body needs a full skeleton: hips, spine, head, arms and legs.')
   delete json.animations
+  restInTPose(json)
   json.extensionsUsed = [...new Set([...(json.extensionsUsed ?? []), 'VRMC_vrm'])]
   json.extensions = {
     ...json.extensions,

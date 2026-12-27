@@ -6,6 +6,7 @@ import {included} from './model.js'
 import {gameAssets,profileNames} from './gameProfiles.js'
 import {usePreferences} from './preferences.jsx'
 import {PropClipChoice,usePropClips} from './PropClipChoice.jsx'
+import VrmDownload from './VrmDownload.jsx'
 
 const AssetInspector=React.lazy(()=>import('./AssetInspector.jsx'))
 
@@ -29,23 +30,16 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
  const profile=settings?.preferences.gameProfile
  const options=settings?.preferences.gameProfiles[profile]
  const extra=settings?.preferences.cleanupProfiles?.[profile]
- const [author,sign]=useState(()=>{try{return localStorage.getItem('forma3d-author')||''}catch{return ''}})
  // USDZ and VRM copies are made in the browser and saved like any download.
- async function other(format){
+ async function other(){
   if(busy||!item)return
   setBusy(true);warn('');done(null)
   try{
    await flush()
    const bytes=new Uint8Array(await create())
    const name=(item.name||project.name||'Model').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,80)||'Model'
-   if(format==='vrm'){
-    const {glbToVRM}=await import('./vrm.js')
-    try{localStorage.setItem('forma3d-author',author.trim())}catch{}
-    download(new Blob([glbToVRM(bytes,{name,author})],{type:'model/gltf-binary'}),name+'.vrm')
-   }else{
-    const {glbToUSDZ}=await import('./usd.js')
-    download(new Blob([await glbToUSDZ(bytes)],{type:'model/vnd.usdz+zip'}),name+'.usdz')
-   }
+   const {glbToUSDZ}=await import('./usd.js')
+   download(new Blob([await glbToUSDZ(bytes)],{type:'model/vnd.usdz+zip'}),name+'.usdz')
    notify(s('File saved to your downloads.'))
   }catch(e){warn(s(e.message))}finally{setBusy(false)}
  }
@@ -115,15 +109,9 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
    <small>{s('Creates a local GLB and a matching .forma.json. No upload.')}</small>
    <div className="otherFormats">
     <h3>{s('Other formats')}</h3>
-    <button className="outline full" onClick={()=>other('usdz')} disabled={busy||clips.blocked}><Download/>{s('Download USDZ')}</button>
+    <button className="outline full" onClick={other} disabled={busy||clips.blocked}><Download/>{s('Download USDZ')}</button>
     <small>{s(item.body?'USDZ holds the body standing still, without its skeleton or movement.':'USDZ opens in Apple, Pixar and Omniverse tools. Parts keep their materials and movement.')}</small>
-    {item.body&&<>
-     <label className="field">{s('Author (required in a VRM file)')}
-      <input value={author} maxLength={80} disabled={busy} onChange={e=>sign(e.target.value)}/>
-     </label>
-     <button className="outline full" onClick={()=>other('vrm')} disabled={busy||!author.trim()}><Download/>{s('Download VRM')}</button>
-     <small>{s('VRM 1.0 holds the body and its skeleton as an avatar. The walk or take is left out.')}</small>
-    </>}
+    {item.body&&<VrmDownload file={item.body} name={item.name||project.name} disabled={busy} s={s}/>}
    </div>
   </>}
   {result&&<div className="result" role="status">

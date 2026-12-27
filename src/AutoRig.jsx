@@ -1,4 +1,5 @@
 import {translator} from './locale.js'
+import VrmDownload from './VrmDownload.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {Download,X} from 'lucide-react'
 import * as T from 'three'
@@ -205,7 +206,8 @@ export default function AutoRig({p,loading,...props}){
  if(!file)return null
  if(file.autoRig)return <div className="genJob"><strong>{s('Rigged body')} · {file.boneCount??22} {s('bones')}</strong>
   <a className="textButton" href={asset(file)} download={file.name}><Download/>{s('Download rigged GLB')}</a>
-  <small>{s('Add this character to a scene to record a video take.')}</small></div>
+  <small>{s('Add this character to a scene to record a video take.')}</small>
+  <VrmDownload file={file} name={p.name} disabled={loading} s={s}/></div>
  return <>
   <button className="outline full" disabled={loading} onClick={()=>setOpen(true)}>{s('Auto-rig body')}</button>
   {open&&<RigDialog key={file.key} {...props} file={file} s={s} close={()=>setOpen(false)}/>}
