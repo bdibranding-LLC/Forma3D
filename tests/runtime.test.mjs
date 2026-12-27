@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmdirSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {execFile,spawnSync} from 'node:child_process'
 import {promisify} from 'node:util'
-import {listenForReopen,reopenFolder} from '../server/reopen.mjs'
+import {listenForReopen,reopenFolder,requestReopen} from '../server/reopen.mjs'
 import {createServer} from 'node:net'
 import {once} from 'node:events'
 import {dirname,join,resolve} from 'node:path'
@@ -239,4 +239,37 @@ test('the source and installed launchers verify the configured loopback address'
   assert.equal(result.status,0,result.stderr||result.error?.message)
   assert.match(result.stdout,/Forma3D verified/)
  }
+})
+
+test('a reopen request is honoured when Windows drops or garbles the folder notification',async t=>{
+ const root=fixture(t)
+ const {EventEmitter}=await import('node:events')
+ async function listen(name,watch,every){
+  const folder=join(root,name),app=new EventEmitter()
+  let opens=0
+  listenForReopen(app,()=>opens++,folder,{watch,every})
+  t.after(()=>{app.emit('close');rmSync(folder,{recursive:true,force:true})})
+  return {folder,app,opens:()=>opens}
+ }
+ // No notification ever arrives. The timer finds the request.
+ const silent=await listen('silent',()=>new EventEmitter().on('error',()=>{})&&Object.assign(new EventEmitter(),{close(){}}),40)
+ assert.equal(await requestReopen(0,silent.folder,1500),true)
+ assert.equal(silent.opens(),1)
+ // The notification arrives as a change with no file name.
+ let notify
+ const vague=await listen('vague',(folder,options,changed)=>{notify=changed;return Object.assign(new EventEmitter(),{close(){}})},60000)
+ const asked=requestReopen(0,vague.folder,1500)
+ notify('change',null)
+ notify('change',null)
+ assert.equal(await asked,true)
+ assert.equal(vague.opens(),1,'one request opens one tab, however many notifications arrive')
+ // Anything else in the folder is left alone.
+ mkdirSync(join(vague.folder,'open-not-a-request'))
+ notify('rename','open-not-a-request')
+ assert.equal(vague.opens(),1)
+ assert.equal(existsSync(join(vague.folder,'open-not-a-request')),true)
+ // After the server closes, nothing claims a request.
+ silent.app.emit('close')
+ assert.equal(await requestReopen(0,silent.folder,200),false)
+ assert.equal(silent.opens(),1)
 })

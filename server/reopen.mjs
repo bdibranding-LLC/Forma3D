@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process'
 import {createHash,randomUUID} from 'node:crypto'
-import {existsSync,mkdirSync,rmdirSync,watch} from 'node:fs'
+import {existsSync,mkdirSync,readdirSync,rmdirSync,watch as watchFolder} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -12,20 +12,30 @@ export function reopenFolder(port,root=import.meta.dirname){
  return join(tmpdir(),'forma3d-reopen-'+install+'-'+port)
 }
 
-export function listenForReopen(app,open,folder=reopenFolder(app.address().port)){
- let watcher
+export function listenForReopen(app,open,folder=reopenFolder(app.address().port),{watch=watchFolder,every=500}={}){
+ let watcher,timer
  const unavailable=()=>console.warn('Use Enter in this terminal to reopen Forma3D.')
+ // Windows can drop a folder notification or deliver it without a name, so
+ // every notification lists the folder, and a slow timer covers a missed one.
+ function claim(){
+  let names
+  try{names=readdirSync(folder)}catch{return}
+  for(const name of names){
+   if(!/^open-[0-9a-f-]{36}$/.test(name))continue
+   // Claim once, even if Windows delivers multiple notifications.
+   try{rmdirSync(join(folder,name))}catch{continue}
+   open(app)
+  }
+ }
+ const stop=()=>{clearInterval(timer);watcher?.close()}
  try{
   mkdirSync(folder,{recursive:true,mode:0o700})
-  watcher=watch(folder,{persistent:false},(event,name)=>{
-   if(event!=='rename'||!/^open-[0-9a-f-]{36}$/.test(name))return
-   // Claim once, even if Windows delivers multiple notifications.
-   try{rmdirSync(join(folder,name))}catch{return}
-   open(app)
-  })
+  watcher=watch(folder,{persistent:false},claim)
  }catch{return unavailable()}
- watcher.on('error',()=>{watcher.close();unavailable()})
- app.once('close',()=>watcher.close())
+ timer=setInterval(claim,every)
+ timer.unref()
+ watcher.on('error',()=>{stop();unavailable()})
+ app.once('close',stop)
 }
 
 export async function requestReopen(port,folder=reopenFolder(port),timeout=2000){
