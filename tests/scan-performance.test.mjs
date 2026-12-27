@@ -296,6 +296,12 @@ for(const [name,id] of Object.entries(scanPeople)){
   const stage=new Group(),player=walkPlayback(root,stage)
   assert.equal(player.duration,8)
   assert.equal(stage.children.length,1)
+  // The Shadows setting adds and removes the foot shadows without reloading the walk.
+  player.castOn(null)
+  assert.equal(stage.children.length,0)
+  player.castOn(stage)
+  player.castOn(stage)
+  assert.equal(stage.children.length,1)
   const lids=root.getObjectByName('Eyelids'),face=root.getObjectByName('Expression')
   const rim=root.getObjectByName('OralRim'),bite=root.getObjectByName('OralInterior')
   assert(rim?.isSkinnedMesh&&bite?.isSkinnedMesh)

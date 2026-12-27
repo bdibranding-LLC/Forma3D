@@ -742,10 +742,19 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       callbacks.current.onTransform(id,placement)
     }
   }
-  // Resolution and the frame cap change in place, keeping every loaded model.
-  function setGraphics({quality,fps}) {
+  // Resolution, the frame cap and shadows change in place, keeping every
+  // loaded model.
+  function setGraphics({quality,fps,shadows:next=shadows}) {
     resolution.setQuality(quality)
     frames.limit(fps)
+    if(next!==shadows){
+      shadows=next
+      studio.setShadows(next)
+      if(!next)for(const entry of entries.values()){
+        entry.contact?.dispose()
+        entry.contact=null
+      }
+    }
     draw()
   }
   return {update,readCamera,controls,setGraphics,dispose}
@@ -769,9 +778,9 @@ function SceneCanvasView(props) {
       return
     }
     return () => {editor.current.dispose(); editor.current = null}
-  }, [antialias,shadows])
+  }, [antialias])
   useLayoutEffect(() => {
-    editor.current?.setGraphics({quality,fps})
+    editor.current?.setGraphics({quality,fps,shadows})
   }, [quality,fps,antialias,shadows])
   useLayoutEffect(() => {
     if (!editor.current) return
@@ -781,9 +790,9 @@ function SceneCanvasView(props) {
       if (controlsRef) controlsRef.current = null
       onCameraReady?.(null)
     }
-  }, [controlsRef,onCameraReady,antialias,shadows])
+  }, [controlsRef,onCameraReady,antialias])
   useLayoutEffect(() => {
     editor.current?.update({project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving})
-  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias,shadows])
+  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias])
   return <div ref={host} className={'sceneMount'+(shot?' framedCamera':'')} style={{width:'100%',height:'100%',overflow:'hidden'}}/>
 }

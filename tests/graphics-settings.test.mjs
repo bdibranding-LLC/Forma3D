@@ -29,6 +29,42 @@ test('shadows off disables the depth pass and the contact plane but keeps the st
  lights.dispose()
 })
 
+test('shadows switch on and off in place, keeping the lights and the studio floor target',()=>{
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(28)
+ const renderer={extensions:{has:()=>true},capabilities:{maxTextureSize:2048},shadowMap:{}}
+ const models=new THREE.Group()
+ for(const name of ['Shoe_L','Shoe_R']){
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.1,.3,.2))
+  shoe.name=name
+  models.add(shoe)
+ }
+ const lights=createStudioLighting(scene,renderer,false)
+ const lamps=scene.children.filter(o=>o.isDirectionalLight),floor=scene.children.find(o=>o.isMesh)
+ lights.setStudio(models)
+ lights.track(camera,models)
+ const state=()=>[renderer.shadowMap.enabled,lamps.filter(l=>l.castShadow).length,floor.visible,renderer.shadowMap.needsUpdate]
+ assert.deepEqual(state(),[false,0,false,false])
+ lights.setShadows(true)
+ lights.track(camera,models)
+ assert.deepEqual(state(),[true,1,true,true],'the weather sun reads the renderer switch, so it follows too')
+ assert.deepEqual(scene.children.filter(o=>o.isDirectionalLight),lamps,'the same lights, not new ones')
+ let released=0
+ lamps[0].shadow.map={dispose(){released++}}
+ lights.setShadows(false)
+ lights.track(camera,models)
+ assert.deepEqual(state(),[false,0,false,false])
+ assert.equal(released,1,'the shadow texture is released while shadows are off')
+ lights.setShadows(false)
+ assert.equal(released,1)
+ // A character opened while shadows are off still gets its floor when they come back.
+ lights.setStudio(null)
+ lights.setStudio(models)
+ assert.equal(floor.visible,false)
+ lights.setShadows(true)
+ assert.equal(floor.visible,true)
+ lights.dispose()
+})
+
 test('viewport resolution responds to quality and remains bounded on high-DPI displays',async()=>{
  const {viewportRatio}=await import('../src/graphicsSettings.js')
  assert.equal(viewportRatio('low',3),1)

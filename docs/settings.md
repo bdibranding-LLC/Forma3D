@@ -50,7 +50,7 @@ Choose English or Spanish, a light or dark theme, or the system theme. **Startup
 
 ## Graphics
 
-**Automatic** temporarily lowers the viewport resolution as you orbit, transform objects or play animation. Stopping restores the original detail. Choose **High detail** for a consistently sharp view or **Performance** for a lower pixel count. You can also adjust frame rate, shadows and anti-aliasing. These settings leave saved camera dimensions, Blender renders and exported models unchanged.
+**Automatic** temporarily lowers the viewport resolution as you orbit, transform objects or play animation. Stopping restores the original detail. Choose **High detail** for a consistently sharp view or **Performance** for a lower pixel count. You can also adjust frame rate, shadows and anti-aliasing. These settings leave saved camera dimensions, Blender renders and exported models unchanged. Detail, frame rate and shadows apply at once and keep the loaded models. Changing anti-aliasing reloads the 3D view.
 
 Turn on **Performance overlay** to see how the 3D view is running. It shows the frame rate, the work per frame, draw calls, triangles and the drawing resolution in the lower-left corner. The 3D view draws only when something changes, so the overlay reads **Idle** until you orbit, edit or play. Include these numbers when reporting a slow view.
 

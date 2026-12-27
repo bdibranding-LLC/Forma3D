@@ -334,7 +334,24 @@ export function createStudioLighting(scene, renderer, shadows = true) {
   }
 
   configure()
-  return { uniforms, configure, track, placement, setStudio(root) { if (shadows) floor.position(root) },
+  let studioRoot = null
+  return { uniforms, configure, track, placement,
+    setStudio(root) {
+      studioRoot = root
+      if (shadows) floor.position(root)
+    },
+    // The key light changes with the renderer switch, which makes every lit
+    // material pick the change up on its next draw. The weather sun reads
+    // the renderer switch. Nothing reloads.
+    setShadows(value) {
+      if (value === shadows) return
+      shadows = value
+      renderer.shadowMap.enabled = value
+      key.castShadow = value
+      floor.position(value ? studioRoot : null)
+      if (!value) shadow.dispose()
+      dirty = true
+    },
     invalidate() {
       dirty = true
       if (placements) placements = new WeakMap()
