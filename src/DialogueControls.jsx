@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {speechAudio} from './speechAudio.js'
 import {cueLabels,dialogueDefaults} from './dialogueSettings.js'
@@ -92,7 +93,7 @@ export default function DialogueControls({prepared,preview,save,s,linkedAudio}){
    if(!result?.some(sample=>sample.energy>0)||result.length!==Math.ceil(duration*dialogueFps-1e-6))
     throw Error(s('No usable speech detected. Check the trim or use a WAV recording.'))
    setLevels(result)
-  }catch(e){if(!signal.aborted)fail(e.message)}
+  }catch(e){if(!signal.aborted)fail(say(e.message))}
   finally{if(!signal.aborted)wait(false)}
  }
  function slider(label,key,max,min=0){

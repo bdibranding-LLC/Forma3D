@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import {useEffect,useState} from 'react'
 import {api} from './storage'
@@ -39,7 +40,7 @@ export function UpdateCheck({s}){
  async function check(){
   setBusy(true)
   try{set(await api('updates','POST',{manual:true}))}
-  catch(error){set({error:error.message})}
+  catch(error){set({error:say(error.message)})}
   finally{setBusy(false)}
  }
  return <div className="prefLine updateCheck"><span><b>{s('Updates')}</b>

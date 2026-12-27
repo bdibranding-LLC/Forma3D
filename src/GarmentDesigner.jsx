@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useState} from 'react'
 import GarmentControls from './GarmentControls.jsx'
@@ -33,7 +34,7 @@ export default function GarmentDesigner({file,on,update,modeTo,p}){
     s('Possible clipping in {found} of {sampled} samples',{found:intersections,sampled})+
       ' · '+result.areas.map(k=>s(...areas[k])).join(', '):
     s('No clipping detected in {sampled} samples.',{sampled}))
-  }catch(error){status(error.message)}
+  }catch(error){status(say(error.message))}
   finally{wait(false)}
  }
  return <GarmentControls value={file.design} onChange={change} s={s}>

@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {localNumber,translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Download,LoaderCircle,RotateCcw} from 'lucide-react'
@@ -63,7 +64,7 @@ export default function CinematicHead({project,head,busy,setBusy,connected,flush
    if(scope!==activeScope||revision!==savedRevision(project))throw Error(s(...cinematicErrors.changed))
    download(zip,exportStem(project.name,preferences)+'-Cinematic.zip')
   }catch(e){
-   if(!request.signal.aborted)warn(e.message)
+   if(!request.signal.aborted)warn(say(e.message))
   }finally{controller.current=null;setBusy(false)}
  }
  return <div className="exportBlock">

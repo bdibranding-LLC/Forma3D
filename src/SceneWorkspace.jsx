@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{lazy,Suspense,useCallback,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {ArrowDownToLine,Box,Camera,Check,ChevronDown,Copy,Eye,EyeOff,Focus,Folder,FolderOpen,Grid2X2,Grid3X3,Mountain,
  Layers3,Library,Maximize2,Minimize2,Move3D,Orbit,Pencil,Play,Plus,RefreshCw,Rotate3D,Scan,Search,
@@ -360,7 +361,7 @@ function SceneInspector({p,update,open,select,controls,projects,choose,disabled,
  },[p.active])
  function refresh(){
   try{update(refreshInstance(p,item.id,source));notify(t('Updated from the library.'))}
-  catch(e){notify(e.message)}
+  catch(e){notify(say(e.message))}
  }
  return <aside className="inspector sceneInspector">
   <div className="scroll">
@@ -503,7 +504,7 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
    if(!visible.length&&source.mode==='environment')setView('Overview')
    open(null)
   }
-  catch(e){notify(e.message)}
+  catch(e){notify(say(e.message))}
  }
  function allowDrop(e){
   const types=e.dataTransfer.types

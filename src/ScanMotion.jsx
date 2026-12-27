@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Download,LoaderCircle,Play} from 'lucide-react'
@@ -82,7 +83,7 @@ export default function ScanMotion({file,update,itemId,mode,modeTo,loading,trail
    check()
    update(old=>replacePerformance(old,itemId,file.key,{key,size:bytes.byteLength},value))
    if(!itemId)modeTo(value?'Motion':'3D model')
-  }catch(e){if(!controller.signal.aborted)warn(e.message)}
+  }catch(e){if(!controller.signal.aborted)warn(say(e.message))}
   finally{if(!controller.signal.aborted){setBusy(false);pending.current=null}}
  }
  return <div className="scanEditor">

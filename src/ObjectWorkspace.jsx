@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useState} from 'react'
 import {Box,Download,Folder,ImagePlus,Layers,Rotate3D,Square,Play,X} from 'lucide-react'
 import MaterialEditor from './MaterialEditor.jsx'
@@ -26,7 +27,7 @@ function ObjectRail({drawer,open,p,add,t,...props}){
    if(!r.ok)throw Error('Could not load Rock 07.')
    const file=new File([await r.blob()],'Rock-07.glb',{type:'model/gltf-binary'})
    open(null);await add([file])
-  }catch(e){fail(e.message)}finally{fetchScan(false)}
+  }catch(e){fail(say(e.message))}finally{fetchScan(false)}
  }
  const groups=[
   [Layers,'Objects',p.files.filter(isMesh),'Import model',modelFiles],

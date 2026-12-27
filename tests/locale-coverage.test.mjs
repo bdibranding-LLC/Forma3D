@@ -113,3 +113,42 @@ test('no part of the editor asks which language is chosen in order to pick its w
  })
  assert.deepEqual(found,[])
 })
+
+// Messages raised by the editor's logic and the local server reach the screen
+// through say(). The tools for connected AI apps (server/mcp*) answer in English.
+test('every message the editor or the local server can raise has a translation',()=>{
+ const server=readdirSync('server').filter(f=>f.endsWith('.mjs')&&!f.startsWith('mcp'))
+  .map(name=>{const code=readFileSync('server/'+name,'utf8');return {name:'server/'+name,code,ast:parseAst(code)}})
+ const raised=new Set(['Error','TypeError','RangeError','demand','check','fail','requireValue','verify','refuse','reject','bad','invalid'])
+ const called=node=>/^(Call|New)Expression$/.test(node.type)&&raised.has(node.callee.name??node.callee.property?.name)
+ const missing=[]
+ let seen=0
+ for(const {name,code,ast} of [...sources,...server])walk(ast,(node,parents)=>{
+  const text=string(node)?node.value:node.type==='TemplateLiteral'&&!node.expressions.length?node.quasis[0].value.cooked:null
+  if(text==null||!/^[A-Z][a-z]/.test(text)||!text.includes(' ')||text.length<10)return
+  // Anywhere inside the arguments: a message is often chosen with ?: or built with +.
+  if(!parents.some((parent,i)=>called(parent)&&parents[i+1]!==parent.callee&&(parents[i+1]??node)!==parent.callee))return
+  seen++
+  for(const [language,{messages}] of Object.entries(languages))
+   if(language!=='en'&&!Object.hasOwn(messages,text))missing.push(name+':'+line(code,node)+' '+language+': '+text)
+ })
+ assert.ok(seen>500,'the scan still finds the messages')
+ assert.deepEqual(missing,[])
+})
+
+test('say shows a raised message in the language on screen, and by its opening when a name follows',async()=>{
+ const {say,speak}=await import('../src/languages.js')
+ try{
+  speak('es')
+  assert.equal(say('Choose a GLB file.'),'Elige un archivo GLB.')
+  assert.equal(say('Missing file: jacket.glb'),'Falta el archivo: jacket.glb')
+  assert.equal(say('Damaged file: a b.glb'),'Archivo dañado: a b.glb')
+  assert.equal(say('Something nobody wrote down'),'Something nobody wrote down')
+  assert.equal(say(undefined),'')
+  assert.equal(say(say('Choose a GLB file.')),'Elige un archivo GLB.')
+  speak('en')
+  assert.equal(say('Choose a GLB file.'),'Choose a GLB file.')
+  speak('zz')
+  assert.equal(say('Missing file: x'),'Missing file: x')
+ }finally{speak('en')}
+})

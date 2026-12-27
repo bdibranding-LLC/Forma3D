@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useContext,useEffect,useRef,useState} from 'react'
 import {Download,FolderOpen,LoaderCircle,PackagePlus} from 'lucide-react'
 import {translator} from './locale.js'
@@ -145,7 +146,7 @@ function Open({t,presets,materials,setMaterials,busy,setBusy,check,titles,p,upda
     }else setMaterials(await api('material-library?'+new URLSearchParams({action:'save',kind:tile.kind}),'POST',new Blob([item.bytes])))
     added++
    }catch(e){
-    if(e.message===t('The workspace changed. Reopen asset packs.')){warn(e.message);break}
+    if(e.message===t('The workspace changed. Reopen asset packs.')){warn(say(e.message));break}
     failed.push(name+' · '+t(e.message))
    }
   }

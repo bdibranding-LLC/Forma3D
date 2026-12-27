@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowUpRight,Box,CheckCircle2,ChevronDown,Circle, CircleDot,Download,Folder,FolderOpen,Image as Picture, Menu,Mountain,PlaySquare,Plus,Shirt,UserRound,Bone,PersonStanding,ScanFace,X,Check} from 'lucide-react'
@@ -218,7 +219,7 @@ function App(){
    setDb(old=>({...old,current:sample.id,projects:[...old.projects,pinHead(sample)]}))
    showProjects(false);setWardrobe(false);modeTo('3D model');window.scrollTo(0,0)
    writeGuide({project:sample.id,done:[],closed:false})
-  }catch(e){notify(e.message)}finally{busy(false)}
+  }catch(e){notify(say(e.message))}finally{busy(false)}
  }
  const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} project={db?activeProject(db):null} projects={db?.projects||summary?.projects||[]} save={save} flush={flush} loading={loading}
    close={()=>open(null)} recovery={db?()=>open('recovery'):summary?()=>fromPicker(null,'recovery'):null}
@@ -301,7 +302,7 @@ function App(){
     update(old=>attachImport(old,item,copy))
     modeTo('3D model')
    }
-  }catch(e){notify(e.message)}finally{busy(false)}
+  }catch(e){notify(say(e.message))}finally{busy(false)}
  }
  function compare(entry=null){showProjects(false);notify('');setReference(entry);open('compare')}
  function showRestored(project){
@@ -350,7 +351,7 @@ function App(){
     return {...next,projects:[...next.projects,source]}
    })
    open(null)
-  }catch(e){notify(e.message)}finally{busy(false)}
+  }catch(e){notify(say(e.message))}finally{busy(false)}
  }
  const common={p,assets,renderRequest,modelRef,update,add,reviewImport,addGenerated,addWalk,addPerformance,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p

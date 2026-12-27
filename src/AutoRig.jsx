@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import VrmDownload from './VrmDownload.jsx'
 import React,{useEffect,useRef,useState} from 'react'
@@ -104,7 +105,7 @@ function RigDialog({file,update,modeTo,close,s}){
    viewer.current=preview(canvas.current)
    change(initialGuides(model));load(model)
   }
-  fetchModel().catch(e=>{if(!signal.aborted)warn(e.message)})
+  fetchModel().catch(e=>{if(!signal.aborted)warn(say(e.message))})
   return ()=>{
    alive.current=false;controller.abort();viewer.current?.dispose()
    if(model)disposeModel(model)
@@ -115,7 +116,7 @@ function RigDialog({file,update,modeTo,close,s}){
   if(!source)return
   const timer=setTimeout(()=>{
    try{showCount(viewer.current.show(source,opt,pose));setReady(opt);warn('')}
-   catch(e){setReady(null);warn(e.message)}
+   catch(e){setReady(null);warn(say(e.message))}
   },90)
   return ()=>clearTimeout(timer)
  },[opt,source,pose])
@@ -131,7 +132,7 @@ function RigDialog({file,update,modeTo,close,s}){
    if(!alive.current)return
    update(p=>attachRig(p,file,{key,size:blob.size,boneCount}))
    modeTo('3D model');close()
-  }catch(e){if(alive.current)warn(e.message)}
+  }catch(e){if(alive.current)warn(say(e.message))}
   finally{if(alive.current)wait(false)}
  }
  return <dialog className="bodyDialog" ref={dialog} aria-label={s('Auto-rig body')}

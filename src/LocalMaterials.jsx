@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {api} from './storage.js'
 import {editorHeaders} from './editorSession.js'
@@ -137,7 +138,7 @@ export default function LocalMaterials({s}){
   setBusy(true)
   setError('')
   setNotice('')
-  try{await task()}catch(e){setError(e.message)}finally{setBusy(false)}
+  try{await task()}catch(e){setError(say(e.message))}finally{setBusy(false)}
  }
  async function refresh(){
   checkWorkspace()

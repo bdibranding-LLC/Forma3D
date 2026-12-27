@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {activeScope} from './workspaceSession.js'
@@ -47,7 +48,7 @@ export function PortableExport({project,busy,setBusy}){
  const pending=useRef(null)
  useEffect(()=>()=>pending.current?.abort(),[])
  let content,problem
- try{content=portableContent(project,{hidden,references})}catch(e){problem=e.message}
+ try{content=portableContent(project,{hidden,references})}catch(e){problem=say(e.message)}
  const estimate=content&&portableEstimate(content)
  const empty=content&&(project.mode==='scene'?!content.project.instances.length:project.files.length&&!content.files.size)
  async function save(){
@@ -70,7 +71,7 @@ export function PortableExport({project,busy,setBusy}){
    })
    check()
    download(blob,exportStem(project.name,preferences)+'.forma3d')
-  }catch(e){if(!controller.signal.aborted)warn(e.message)}finally{pending.current=null;setBusy(false)}
+  }catch(e){if(!controller.signal.aborted)warn(say(e.message))}finally{pending.current=null;setBusy(false)}
  }
  return <div className="exportBlock portable">
   <h2>{s('Portable project')}</h2>
@@ -102,7 +103,7 @@ export function OpenPortable({busy,setBusy,importPortable,opened,save}){
   try{
    const result=await previewPortable(file)
    if(selected.current===file)show(result)
-  }catch(e){if(selected.current===file)warn(e instanceof SyntaxError?s('Invalid project.'):e.message)}
+  }catch(e){if(selected.current===file)warn(e instanceof SyntaxError?s('Invalid project.'):say(e.message))}
  }
  async function load(){
   setBusy(true);warn('')
@@ -113,7 +114,7 @@ export function OpenPortable({busy,setBusy,importPortable,opened,save}){
     file=await scanPackage(scan,s)
    }
    opened(await importPortable(file))
-  }catch(e){warn(e.message)}finally{setBusy(false)}
+  }catch(e){warn(say(e.message))}finally{setBusy(false)}
  }
  return <div className="exportBlock portable">
   <div className="portableChoices" role="group" aria-label={s('Import source')}>

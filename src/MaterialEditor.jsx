@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {Palette,Scan,ImagePlus} from 'lucide-react'
@@ -33,7 +34,7 @@ function TexturePicker({file,slot,update,select,s}){
    if(!input.current||scope!==activeScope)return
    update(old=>addTexturedCopy(old,file.key,{key,size:bytes.length}))
    select({key,index:slot.index})
-  }catch(e){warn(e.message)}
+  }catch(e){warn(say(e.message))}
   finally{setBusy(false)}
  }
  if(!slot.uv)return <small>{s('A base color texture requires UVs on every surface.')}</small>

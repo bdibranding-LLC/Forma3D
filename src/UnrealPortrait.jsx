@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Download,LoaderCircle} from 'lucide-react'
@@ -31,7 +32,7 @@ export default function UnrealPortrait({project,body,busy,setBusy,connected,flus
    request.signal.throwIfAborted()
    if(scope!==activeScope||revision!==savedRevision(project))throw Error(s('Character changed. Reopen Export.'))
    download(zip,exportStem(project.name,preferences)+'-Unreal.zip')
-  }catch(e){if(!request.signal.aborted)warn(e.message)}finally{setBusy(false)}
+  }catch(e){if(!request.signal.aborted)warn(say(e.message))}finally{setBusy(false)}
  }
  return <div className="exportBlock">
   <h2>{s('Unreal character')}</h2>

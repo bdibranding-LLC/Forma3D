@@ -64,3 +64,21 @@ test('accept only local known hairstyles, with finite bounded transforms',()=>{
  assert.throws(()=>checkHair({source:'import',hair:2,parts:[]}))
  for(const bad of [{...fit,position:[0,0]},{...fit,scale:0},{...fit,scale:'1'},{}])assert.throws(()=>checkHair({source:'import',hair,hairFit:bad,parts:[]}))
 })
+
+test('search matches the words shown in the chosen language, with or without accents',async()=>{
+ const {translator}=await import('../src/languages.js')
+ const es=translator('es'),en=translator('en')
+ const count=(q,t)=>library.filter(s=>matchStyle(s,{q},t)).length
+ for(const [english,spanish] of [['curly',es('Curly')],['braided',es('Braided')],['long',es('Long')],['female',es('Female')]]){
+  assert.notEqual(spanish.toLowerCase(),english,english+' has a Spanish word')
+  assert.ok(count(english)>0)
+  // Two English terms can share one Spanish word, so Spanish may find more.
+  assert.ok(count(spanish,es)>=count(english),spanish)
+  assert.equal(count(spanish.normalize('NFD').replace(/\p{M}+/gu,'').toUpperCase(),es),count(spanish,es),'no accents: '+spanish)
+  assert.equal(count(english,es),count(english),'English words still work in Spanish')
+ }
+ assert.ok(count(es('Curly')+' '+es('Long'),es)>=count('curly long')&&count('curly long')>0)
+ assert.equal(count(es('Braided'),es),count('braided'))
+ assert.equal(count('curly',en),count('curly'))
+ assert.equal(count(es('Braided')),0,'without a language only English words match')
+})

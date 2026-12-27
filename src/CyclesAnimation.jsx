@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Clapperboard,Download,LoaderCircle} from 'lucide-react'
 import {api,download} from './storage.js'
@@ -45,7 +46,7 @@ export default function CyclesAnimation({s,project,connected,busy,blocked,save,p
     if(!active)return
     if(e.status===404){sessionStorage.removeItem(key);update(null)}
     else update({...job})
-    warn(e.message)
+    warn(say(e.message))
    }
   },job.frames?1100:150)
   return ()=>{active=false;clearTimeout(timer)}
@@ -70,7 +71,7 @@ export default function CyclesAnimation({s,project,connected,busy,blocked,save,p
  }
  async function cancel(){
   try{update(await api('build/'+job.id+'/cancel','POST',{}))}
-  catch(e){warn(e.message)}
+  catch(e){warn(say(e.message))}
  }
  async function webm(mode='original'){
   const request=abort.current=new AbortController(),{signal}=request
@@ -107,7 +108,7 @@ export default function CyclesAnimation({s,project,connected,busy,blocked,save,p
    const blob=await encoder.finish()
    signal.throwIfAborted()
    download(blob,exportStem(project.name,prefs)+'-Cycles'+(wan?'-Wan.zip':ai?'-AI-2x.webm':'.webm'))
-  }catch(e){if(!signal.aborted)warn(e.message)}
+  }catch(e){if(!signal.aborted)warn(say(e.message))}
   finally{ai?.dispose();encoder?.close();abort.current=null;report(null)}
  }
  const frameInput=(field,label)=><label className="field" style={{flex:1}}>{label}

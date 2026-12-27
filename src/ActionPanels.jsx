@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {defaultBehavior,defaultCleanup,defaultPair,defaultTransfer,defaultPhysics} from './choreography.js'
 
@@ -41,7 +42,7 @@ export function CleanupPanel({item,controls,update,now,seek,s,Field,Vector}){
    controller.signal.throwIfAborted()
    show(diagnoseMotion(models,item,selected))
   }catch(error){
-   if(!controller.signal.aborted)warn(error.message)
+   if(!controller.signal.aborted)warn(say(error.message))
   }finally{if(!controller.signal.aborted)setBusy(false)}
  }
  function insertPin(next){

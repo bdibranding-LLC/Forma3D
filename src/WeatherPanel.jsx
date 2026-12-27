@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useState} from 'react'
 import {CloudSun,ChevronDown} from 'lucide-react'
@@ -16,7 +17,7 @@ export default function WeatherPanel({p,update,controls,notify}){
    if(!controls.current)return
    await controls.current.hdri(file)
    set(file?.name??'')
-  }catch(e){notify(e.message)}
+  }catch(e){notify(say(e.message))}
  }
  const c=a.cinema??cinemaDefaults
  const film=patch=>change({cinema:{...c,...patch}})

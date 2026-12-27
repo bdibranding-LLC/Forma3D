@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useState,useEffect,useRef} from 'react'
 import {ArrowUp,ArrowDown,ChevronDown,Clapperboard,Wind,Film,Trash2,Plus,Download} from 'lucide-react'
 import {Modal} from './Panels.jsx'
@@ -50,7 +51,7 @@ function Movie({p,duration,sequence,audio,controls,close}){
     report(t('Render complete. Download started.'))
    }
   }catch(e){
-   report(signal.aborted?t(cache?'Stopped. Render again with the same settings to resume.':'Render stopped.'):e.message)
+   report(signal.aborted?t(cache?'Stopped. Render again with the same settings to resume.':'Render stopped.'):say(e.message))
   }finally{job.current=null;lock(false)}
  }
  async function clear(){
@@ -59,7 +60,7 @@ function Movie({p,duration,sequence,audio,controls,close}){
    const {clearMovieCache}=await import('./movieRender.js')
    await clearMovieCache(p.id)
    report(t('Saved frames cleared for this scene.'))
-  }catch(e){report(e.message)}
+  }catch(e){report(say(e.message))}
   finally{lock(false)}
  }
  return <Modal title={t('Render movie')} open={()=>{job.current?.abort();close()}}>

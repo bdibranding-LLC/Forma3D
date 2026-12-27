@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {PresetBar,attempt} from './Presets.jsx'
 import {poseData} from './assetPack.js'
 import {translator} from './locale.js'
@@ -64,7 +65,7 @@ function Performance({p,file,itemId,clock,getModels,modelRef,loading,mode,modeTo
     if(!itemId)modeTo('Motion')
    }
   }catch(e){
-   if(!signal.aborted)warn(e.message)
+   if(!signal.aborted)warn(say(e.message))
   }finally{
    if(!signal.aborted){pending.current=null;setBusy(false)}
   }

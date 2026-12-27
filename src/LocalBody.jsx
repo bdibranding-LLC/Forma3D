@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {LoaderCircle,RotateCcw,Undo2,UserRoundPlus,X,ZoomIn,ZoomOut} from 'lucide-react'
@@ -123,7 +124,7 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
    if(!live)return
    preview.current=previewBody(canvas.current,quality,setResolution)
    setReady(true)
-  }).catch(e=>{if(live)warn(e.message)})
+  }).catch(e=>{if(live)warn(say(e.message))})
   return ()=>{live=false;preview.current?.dispose();element.close()}
  },[])
  useEffect(()=>{
@@ -136,7 +137,7 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
    ||!!previous&&['design','likeness'].some(key=>settings[key]!==previous[key])
   const refresh=()=>{
    try{setTriangles(preview.current.update(settings,portrait,expression,strength/100,true,lens));warn('')}
-   catch(e){setTriangles(null);warn(e.message)}
+   catch(e){setTriangles(null);warn(say(e.message))}
   }
   if(pendingDetail){
    const timer=setTimeout(refresh,115)
@@ -153,7 +154,7 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
    const {key}=await api('assets/glb','POST',new Blob([bytes],{type:'model/gltf-binary'}))
    addGenerated({stage:3,provider:'local',bodySettings:settings,asset:{key,size:bytes.byteLength}})
    close()
-  }catch(e){warn(e.message);save(false)}
+  }catch(e){warn(say(e.message));save(false)}
  }
  function slider(key,title,min,max,unit){
   return <label className="bodySlider">
@@ -250,7 +251,7 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
         try{
          preview.current.update(settings,portrait,expression,strength/100,true,lens)
          compare(true)
-        }catch(e){warn(e.message)}
+        }catch(e){warn(say(e.message))}
        }}>
         {s('Compare expressions')}
        </button>

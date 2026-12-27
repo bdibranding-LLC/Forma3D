@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Paintbrush,X} from 'lucide-react'
@@ -36,7 +37,7 @@ function Studio({file,update,index,s,close}){
    studio.current.orbit(brush.tool==='orbit')
    setLayers(result.layers);projection(result.projected)
    choose(result.layers.length-1);select(i);mark(false)
-  }catch(e){warn(e.message);setLayers([])}
+  }catch(e){warn(say(e.message));setLayers([])}
   finally{lock(false)}
  }
  useEffect(()=>{
@@ -53,7 +54,7 @@ function Studio({file,update,index,s,close}){
    studio.current=view;list(view.slots)
    await change(view.slots.find(v=>v.i===Number(index))?.i??view.slots[0].i)
   }
-  start().catch(e=>{if(!signal.aborted){warn(e.message);lock(false)}})
+  start().catch(e=>{if(!signal.aborted){warn(say(e.message));lock(false)}})
   return ()=>{controller.abort();studio.current?.dispose();d.close()}
  },[])
  function commit(next){
@@ -99,7 +100,7 @@ function Studio({file,update,index,s,close}){
    const id=await studio.current.decal(file)
    selectDecal(id);studio.current.orbit(false)
    set({...brush,tool:'decal'})
-  }catch(e){warn(e.message)}finally{lock(false)}
+  }catch(e){warn(say(e.message))}finally{lock(false)}
  }
  async function save(){
   const scope=activeScope
@@ -117,7 +118,7 @@ function Studio({file,update,index,s,close}){
     return {files:setPart(old,part),active:key}
    })
    close()
-  }catch(e){warn(e.message)}
+  }catch(e){warn(say(e.message))}
   finally{lock(false)}
  }
  return <dialog className="paintStudio" ref={dialog} aria-label={s('Paint in 3D')} onCancel={e=>{e.preventDefault();if(!busy)exit()}}>

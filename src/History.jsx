@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {AlertCircle,ArrowRight,Bookmark,Check,ChevronRight,Clock3,Copy,GitBranch,History,Images,LockKeyhole,RotateCcw,Save,Trash2,X} from 'lucide-react'
 import {activeProject,addVersion,deleteVersion,undoVersionDeletion,makeVersion,restoreVersion,variantOf,versionsFor} from './versions'
@@ -41,7 +42,7 @@ export function Conflict({resolve,copies}){
  const [error,issue]=useState(''),[waiting,busy]=useState(false)
  async function act(action){
   busy(true)
-  try{await resolve(action)}catch(e){issue(e.message);busy(false)}
+  try{await resolve(action)}catch(e){issue(say(e.message));busy(false)}
  }
  return <Dialog label={t('Save conflict')} styleName="saveConflict">
   <div className="historyTitle"><AlertCircle/><h1>{t('Another tab saved changes')}</h1></div>
@@ -68,7 +69,7 @@ export default function HistoryDialog({p,db,setDb,save,open,library,compare,swit
   if(tab!=='recovery')return
   let live=true
   api('recovery').then(({items})=>{if(live)backups(items.filter(v=>v.projectIds.includes(p.id)))})
-   .catch(e=>{if(live)issue(e.message)})
+   .catch(e=>{if(live)issue(say(e.message))})
   return()=>{live=false}
  },[p.id,tab,save])
  function checkpoint(e){
@@ -90,7 +91,7 @@ export default function HistoryDialog({p,db,setDb,save,open,library,compare,swit
    if(!project)throw Error(t('This backup does not contain this project.'))
    const entry={...item,kind:'automatic',name:t('Autosave')+' · '+date(item.savedAt,language),createdAt:item.savedAt,project:snapshotHead(restoreOutfit(project))}
    setPending({entry,action:'review'})
-  }catch(e){issue(e.message)}finally{setFetching(null)}
+  }catch(e){issue(say(e.message))}finally{setFetching(null)}
  }
  function commit(){
   const {action,entry}=pending
