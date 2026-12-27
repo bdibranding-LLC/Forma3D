@@ -6,14 +6,79 @@ import {parsePiercingMesh,mountImportedPiece} from './piercingImport.js'
 import {prepareLighting} from './studioLighting.js'
 import {preparePiercingGroom,withPiercingGroom} from './piercingGroom.js'
 import {prepareEarClearance} from './earClearance.js'
+import {addNodeEdit} from './nodeEdits.js'
 
 function surfaces(entry){
   return {head:entry.head,body:entry.group.getObjectByName('Torso')}
 }
 
+// The WebGPU versions of the three finishes below. Keep the numbers in step
+// with the shaders. They share the view direction, blur and light panels.
+const studioLights=new WeakMap()
+function studioNodes(t,material,surface){
+  const u=studioLights.get(material),light=name=>t.uniform(u[name].value)
+  const eye=t.positionViewDirection,normal=t.normalView
+  const blur=surface.roughness.mul(surface.roughness)
+  function panel(reflected,dir,size,blurred){
+    const tangent=t.cross(t.vec3(0,1,0),dir).normalize(),bitangent=t.cross(dir,tangent)
+    const xy=t.vec2(t.dot(reflected,tangent),t.dot(reflected,bitangent)).abs()
+    const edge=t.smoothstep(size.sub(.04),size.add(.04).add(blurred),xy)
+    return edge.x.oneMinus().mul(edge.y.oneMinus()).mul(t.smoothstep(.4,.8,t.dot(reflected,dir)))
+  }
+  return {light,eye,normal,blur,panel}
+}
+function polishNodes(material,uniforms){
+  studioLights.set(material,uniforms)
+  addNodeEdit(material,{stage:'surface',light(t,lit,surface){
+    const {light,eye,normal,blur,panel}=studioNodes(t,material,surface)
+    const reflected=t.reflect(eye.negate(),normal)
+    let spec=t.mix(t.vec3(.11),surface.rgb,surface.metalness)
+    spec=t.mix(spec,t.vec3(1),t.dot(normal,eye).clamp(0,1).oneMinus().pow(5))
+    const studio=t.mix(light('groundLight'),light('skyLight'),reflected.y.mul(.5).add(.5))
+    const highlights=light('keyLight').mul(panel(reflected,light('keyDirection'),t.vec2(.33,.48),blur))
+      .add(light('fillLight').mul(1.7).mul(panel(reflected,light('fillDirection'),t.vec2(.16,.49),blur)))
+      .add(light('rimLight').mul(panel(reflected,light('rimDirection'),t.vec2(.19,.57),blur)))
+    return lit.add(spec.mul(studio.add(highlights.mul(2.3).div(blur.mul(10).add(1)))))
+  }})
+}
+function discNodes(material,diameter){
+  addNodeEdit(material,{stage:'surface',light(t,lit,surface){
+    const {light,eye,normal,blur}=studioNodes(t,material,surface)
+    // normalMatrix * offset, without the normalising that transformNormalToView adds.
+    const flat=t.vec3(t.positionGeometry.xy.div(diameter*.0005),0)
+    const offset=t.cameraViewMatrix.mul(t.vec4(t.modelNormalMatrix.mul(flat),0)).xyz
+    const rolled=t.reflect(eye.negate(),normal.add(offset.mul(.16)).normalize())
+    const stripe=t.dot(rolled,t.vec3(-.6,.8,0))
+    const box=t.smoothstep(.01,blur.add(.19),stripe.sub(.56).abs()).oneMinus()
+    return lit.add(box.mul(.18).add(.036).mul(light('keyLight').mul(.4).add(light('fillLight')))
+      .mul(t.smoothstep(0,.6,rolled.z)).div(blur.mul(8).add(1)))
+  }})
+}
+function gemNodes(material){
+  addNodeEdit(material,{stage:'surface',light(t,lit,surface){
+    const {light,eye,normal,panel}=studioNodes(t,material,surface)
+    const local=t.attribute('gemPoint','vec3')
+    const right=t.modelViewMatrix.mul(t.vec4(1,0,0,0)).xyz.normalize()
+    const up=t.modelViewMatrix.mul(t.vec4(0,1,0,0)).xyz.normalize()
+    const ray=t.refract(eye.negate(),normal,1/2.42)
+    const hit=local.xy.add(t.vec2(t.dot(ray,right),t.dot(ray,up)).mul(local.z.add(.46)))
+    const sector=Math.PI/8
+    const index=t.atan(hit.y,hit.x.add(1e-6)).div(sector).floor()
+    const a=index.add(.5).mul(sector)
+    const facet=right.mul(a.cos()).add(up.mul(a.sin()))
+    const beam=facet.add(eye.mul(t.mod(index,2).mul(.76).add(.32))).normalize()
+    const lights=light('keyLight').mul(panel(beam,light('keyDirection'),t.vec2(.42,.53),.03))
+      .add(light('fillLight').mul(panel(beam,light('fillDirection'),t.vec2(.42,.62),.03)))
+      .add(light('rimLight').mul(panel(beam,light('rimDirection'),t.vec2(.29,.52),.03)))
+    const bounce=t.mix(light('groundLight'),light('skyLight').mul(2),beam.y.mul(.5).add(.5)).add(lights.mul(2.6))
+    return lit.mul(.68).add(surface.rgb.mul(bounce))
+  }})
+}
+
 // Directional lights give tiny facets a point highlight. Reflect the
 // footprint of the studio softboxes as well, using the live light preset.
-function polish(material,uniforms){
+export function polish(material,uniforms){
+  polishNodes(material,uniforms)
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
     shader.fragmentShader=`
@@ -43,7 +108,8 @@ function polish(material,uniforms){
 
 // Even a black polished disc reflects the strip light across its face.
 // The small radial change models the roll of the polish at the outer rim.
-function discFinish(material,diameter){
+export function discFinish(material,diameter){
+  discNodes(material,diameter)
   const applyPolish=material.onBeforeCompile
   material.customProgramCacheKey=()=>'forma-disc-finish'
   material.onBeforeCompile=shader=>{
@@ -67,7 +133,8 @@ function discFinish(material,diameter){
 // Approximate the return from the facets below the flat table. A refracted
 // view ray selects a pavilion facet and samples the same studio lights as the
 // metal. The highlights follow the camera, even on a sub-millimetre stone.
-function cutStone(material){
+export function cutStone(material){
+  gemNodes(material)
   const applyPolish=material.onBeforeCompile
   material.customProgramCacheKey=()=>'forma-cut-stone'
   material.onBeforeCompile=shader=>{

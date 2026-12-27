@@ -2,44 +2,71 @@
 // nodeEdits.js. Loaded only when WebGPU is in use.
 import {MeshStandardNodeMaterial,MeshPhysicalNodeMaterial} from 'three/webgpu'
 import * as t from 'three/tsl'
-import {nodeEdits,stages} from './nodeEdits.js'
+import {nodeEdits,stages,linkNodeMaterial} from './nodeEdits.js'
 
 export function nodeMaterial(source){
  const list=nodeEdits(source)
  const material=source.isMeshPhysicalMaterial?new MeshPhysicalNodeMaterial():new MeshStandardNodeMaterial()
  material.copy(source)
  material.name=source.name
+ linkNodeMaterial(material,source)
  if(!list.length)return material
  const shared=new Map(list.map(edit=>[edit,{}]))
+ const has=part=>list.some(edit=>edit[part])
  // A later onBeforeCompile wrapper inserts its code ahead of the earlier
- // ones in the same shader chunk, so within a stage the newest edit runs first.
+ // ones in the same shader chunk, so within a stage the newest edit runs
+ // first. 'surface' edits sit in a later chunk and always run after the rest.
  const newestFirst=[...list].reverse()
+ const early=newestFirst.filter(edit=>edit.stage!=='surface'),late=newestFirst.filter(edit=>edit.stage==='surface')
+
+ if(has('position')){
+  let local=t.positionLocal
+  for(const edit of newestFirst)if(edit.position)local=edit.position(t,local,shared.get(edit))
+  material.positionNode=local
+ }
 
  const base=t.vec4(t.materialColor)
  let rgb=base.rgb,alpha=base.a
  for(const stage of stages){
   if(stage==='color'&&source.vertexColors){
-   // Three multiplies the vertex colours after colorNode. The 'color' and
-   // 'dye' edits need them first, so the multiply happens here instead.
+   // Three multiplies the vertex colours after colorNode. The later stages
+   // need them first, so the multiply happens here instead.
    const vertex=t.vertexColor()
    rgb=rgb.mul(vertex.rgb)
    alpha=alpha.mul(vertex.a)
    material.vertexColors=false
   }
-  for(const edit of newestFirst)if(edit.stage===stage&&edit.color)rgb=edit.color(t,rgb,shared.get(edit))
+  if(stage==='surface'&&late.some(edit=>edit.alpha)){
+   // By this point the WebGL shader has already applied the opacity.
+   alpha=alpha.mul(t.materialOpacity)
+   material.opacityNode=t.float(1)
+  }
+  for(const edit of newestFirst)if(edit.stage===stage){
+   if(edit.color)rgb=edit.color(t,rgb,shared.get(edit))
+   if(edit.alpha)alpha=edit.alpha(t,alpha,shared.get(edit))
+  }
  }
- material.colorNode=t.vec4(rgb,alpha)
+ if(has('color')||has('alpha'))material.colorNode=t.vec4(rgb,alpha)
+ else if(source.vertexColors)material.vertexColors=true
 
- if(list.some(edit=>edit.roughness)){
-  let value=t.materialRoughness
-  for(const edit of newestFirst)if(edit.roughness)value=edit.roughness(t,value,shared.get(edit))
-  material.roughnessNode=value
+ let roughness=t.materialRoughness
+ if(has('roughness')){
+  for(const edit of [...early,...late])if(edit.roughness)roughness=edit.roughness(t,roughness,shared.get(edit))
+  material.roughnessNode=roughness
  }
- if(list.some(edit=>edit.normal)){
+ if(has('normal')){
   // Inside normalNode, normalView is the surface normal before the normal map.
   let mapped=t.materialNormal
   for(const edit of newestFirst)if(edit.normal)mapped=edit.normal(t,mapped,t.normalView,shared.get(edit))
   material.normalNode=mapped
+ }
+ if(has('light')){
+  // These sit just before the end of the WebGL shader, where a later wrapper
+  // adds its code after the earlier ones: oldest first.
+  const surface={rgb,roughness,metalness:t.materialMetalness}
+  let lit=t.output.rgb
+  for(const edit of list)if(edit.light)lit=edit.light(t,lit,surface,shared.get(edit))
+  material.outputNode=t.vec4(lit,t.output.a)
  }
  return material
 }

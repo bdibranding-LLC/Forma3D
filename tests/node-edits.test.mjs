@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import * as THREE from 'three'
-import {addNodeEdit,nodeEdits,copyNodeEdits} from '../src/nodeEdits.js'
+import {addNodeEdit,removeNodeEdit,nodeEdits,copyNodeEdits,sourceMaterial} from '../src/nodeEdits.js'
+import {polish,discFinish,cutStone} from '../src/piercingPreview.js'
+import {previewOptics,setEyeColor} from '../src/portraitOptics.js'
+import {surfaceWeather} from '../src/weatherSurfaces.js'
 import {createHairDye} from '../src/strandColor.js'
 import {lightUniforms,prepareLighting} from '../src/studioLighting.js'
 import {prepareMeshyReference} from '../src/meshyReferenceMaterial.js'
@@ -88,11 +91,73 @@ test('hair, beard, reference skin and scalp shading each describe a WebGPU versi
  assert.equal(head.material,original)
 })
 
+test('surface edits run last, can change position, opacity and the lit colour, and can be removed',async()=>{
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const source=standard({name:'Glass',transparent:true,opacity:.4}),order=[]
+ const rain=addNodeEdit(source,{stage:'surface',
+  position:(t,local)=>{order.push('position');return local},
+  alpha:(t,value)=>{order.push('alpha');return value},
+  roughness:(t,value)=>{order.push('rough rain');return value},
+  light:(t,lit,surface)=>{order.push('light rain '+Object.keys(surface));return lit}})
+ addNodeEdit(source,{stage:'map',roughness:(t,value)=>{order.push('rough skin');return value},light:(t,lit)=>{order.push('light skin');return lit.mul(.5)}})
+ const material=nodeMaterial(source)
+ assert.deepEqual(order,['position','alpha','rough skin','rough rain','light rain rgb,roughness,metalness','light skin'])
+ assert.ok(material.positionNode&&material.colorNode&&material.outputNode&&material.opacityNode)
+ assert.equal(sourceMaterial(material),source)
+ assert.equal(sourceMaterial(source),source)
+ removeNodeEdit(source,rain)
+ assert.equal(nodeEdits(source).length,1)
+ const dry=nodeMaterial(source)
+ assert.equal(dry.positionNode,null)
+ assert.equal(dry.opacityNode,null)
+})
+
+test('jewelry finishes, eye optics and rain each describe a WebGPU version that builds',async()=>{
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const metal=standard({name:'Metal',metalness:1}),gem=standard({name:'Gem'}),lights=lightUniforms()
+ polish(metal,lights);discFinish(metal,8)
+ polish(gem,lights);cutStone(gem)
+ assert.equal(nodeEdits(metal).length,2)
+ assert.ok(nodeMaterial(metal).outputNode)
+ assert.ok(nodeMaterial(gem).outputNode)
+
+ const eye=new THREE.Group()
+ for(const name of ['Pupil','Sclera']){
+  const material=standard({name});material.userData={formaOptics:'eye-v1',formaIrisTint:[.3,.2,.1]}
+  eye.add(new THREE.Mesh(new THREE.SphereGeometry(1,8,6),material))
+ }
+ previewOptics(eye)
+ const [pupil,sclera]=eye.children.map(mesh=>mesh.material)
+ const seen=nodeMaterial(pupil)
+ assert.ok(seen.colorNode)
+ assert.ok(nodeMaterial(sclera).roughnessNode)
+ // The colour reaches the shared tint when the mesh carries the WebGPU material.
+ eye.children[0].material=seen
+ previewOptics(eye)
+ assert.equal(nodeEdits(seen).length,0,'the WebGPU material is not prepared a second time')
+ setEyeColor(eye,'#204060')
+ setEyeColor(new THREE.Group().add(new THREE.Mesh(new THREE.SphereGeometry(1,8,6),pupil)),'#204060')
+ assert.deepEqual(seen.userData.formaIrisTint,new THREE.Color('#204060').toArray())
+
+ const scene=new THREE.Group(),names={glass:'Window glass',ground:'Asphalt road',leaf:'Tree leaves',cloth:'Denim jacket'}
+ for(const name of Object.values(names)){const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),standard({name}));mesh.name=name;scene.add(mesh)}
+ const weather=surfaceWeather(),rain={enabled:true,response:true,weather:'rain',amount:1,seconds:2,breeze:.4}
+ weather.update(scene,rain,3)
+ const built=Object.fromEntries(Object.entries(names).map(([kind,name])=>[kind,nodeMaterial(scene.getObjectByName(name).material)]))
+ assert.ok(built.glass.colorNode&&built.glass.normalNode&&built.glass.roughnessNode&&built.glass.opacityNode)
+ assert.ok(built.ground.colorNode&&built.ground.normalNode&&built.ground.roughnessNode)
+ assert.ok(built.leaf.positionNode&&built.leaf.colorNode)
+ assert.equal(built.cloth.normalNode,null)
+ weather.update(scene,{...rain,enabled:false},3)
+ for(const mesh of scene.children)assert.equal(nodeEdits(mesh.material).length,0,mesh.name+' is dry again')
+})
+
 // A new onBeforeCompile on a studio material would silently do nothing under
 // WebGPU. Each file that edits a shader must say how it is handled.
 test('every file that edits a WebGL shader is either ported to nodes or listed as still to do',()=>{
- const ported=['cheekShading.js','lowerLip.js','meshyReferenceMaterial.js','strandColor.js','scalpShading.js','studioLighting.js','irisColor.js']
- const pending=['piercingPreview.js','portraitDiffusion.js','portraitInspect.js','portraitOptics.js','weatherSurfaces.js','Motion.jsx']
+ const ported=['cheekShading.js','lowerLip.js','meshyReferenceMaterial.js','strandColor.js','scalpShading.js','studioLighting.js','irisColor.js',
+  'piercingPreview.js','portraitOptics.js','weatherSurfaces.js']
+ const pending=['portraitDiffusion.js','portraitInspect.js','Motion.jsx']
  const found=readdirSync(new URL('../src/',import.meta.url)).filter(name=>/\.jsx?$/.test(name)&&
   /\.onBeforeCompile\s*=/.test(readFileSync(new URL('../src/'+name,import.meta.url),'utf8')))
  assert.deepEqual(found.sort(),[...ported,...pending].sort())
