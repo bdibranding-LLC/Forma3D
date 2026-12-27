@@ -167,7 +167,16 @@ The installer was then rebuilt from a local clone of `dcaca38`, the merge of pul
 | Silent install and uninstall | Both exited 0. The silent install passed the launcher self-check and read the project saved earlier. As designed, it adds no shortcuts and no Apps entry. |
 | Upgrade from 1.2.0 | The 1.3.0 wizard ran over an installed 1.2.0 (a0610a1). The Apps entry changed to 1.3.0 (dcaca38), 101 editor bundles became 114, and all files matched the payload digests. Setup left the project data unchanged, and the project made in 1.2.0 was listed in the 1.3.0 project picker. |
 
-Not checked for 1.3.0: a download and run of the published file on another PC, and Windows SmartScreen, which needs a downloaded file.
+### Release v1.3.0
+
+The published installer is the `dcaca38` build checked above. The annotated tag `v1.3.0` points at `dcaca38`.
+
+| Check | Result |
+| --- | --- |
+| CI on the merged commit | "Portable build and tests" passed on pull request 8 before the merge. |
+| Published release, checked signed out on 27 December 2026 | `releases/latest` opens `v1.3.0`, published and not a pre-release. GitHub reports the installer at 74,016,408 bytes with the SHA-256 above, and its digest for the published `SHA256.txt` matches the local file. |
+
+Not checked: a download and run of the published file on another PC, and Windows SmartScreen, which needs a downloaded file.
 
 Fix needed before 1.3.0 could be packaged:
 
