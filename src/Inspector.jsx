@@ -32,6 +32,7 @@ import RigWalk from './RigWalk.jsx'
 import ScanMotion from './ScanMotion.jsx'
 import ArmEditor from './ArmEditor.jsx'
 import {scanFile} from './scanPerformance.js'
+import {modelFiles} from './modelFormats.js'
 const AutoRig=React.lazy(()=>import('./AutoRig.jsx'))
 
 export function ImportButton({label,accept,kind,add,loading}){
@@ -156,7 +157,7 @@ function StageTools(props){
  const files=p.files.filter(f=>f.stage===i),selected=files.find(f=>f.key===p.active&&isMesh(f))
  const scan=!brandon&&[3,4,5].includes(i)&&scanFile(p)
  if(i===2&&brandon)return <Hair {...props}/>
- const accept=i===0?'.jpg,.jpeg,.webp,.png':i===5?'.mp4,.webm':i===7?'.webm,.mp4,.jpg,.png,.jpeg,.webp':i===1?'.glb,.obj':'.glb,.obj,.png,.jpg,.jpeg,.webp'
+ const accept=i===0?'.jpg,.jpeg,.webp,.png':i===5?'.mp4,.webm':i===7?'.webm,.mp4,.jpg,.png,.jpeg,.webp':i===1?modelFiles:modelFiles+',.png,.jpg,.jpeg,.webp'
  const mesh=accept.includes('.glb')
  return <div className="stageTools">
  {scan&&<ScanMotion key={scan.key} file={scan} {...{update,modeTo}} mode={props.mode} loading={props.loading}/>}
@@ -177,7 +178,7 @@ function StageTools(props){
  {i===5&&brandon&&moves.length>0&&<label className="field">{t('Blender action')}<select aria-label={t('Blender action')} value={p.move} onChange={e=>{update({move:+e.target.value,active:null});modeTo('Motion')}}>{moves.map(m=><option key={m.id} value={m.id}>{m.id}. {readable(m.name)}</option>)}</select><small>30 fps · {moves.find(m=>m.id===p.move)?.frames} {t('frames. The rig preview shows joint motion.')}{assets.reel&&' '+t('The studio reel is a separate recording.')}</small></label>}
  {kinds[i].length>1&&<label className="field">{t(i===1?'Head source':'Part or reference')}<select value={kind} onChange={e=>{setKind(e.target.value);if(i===3)update({partLabel:e.target.value})}}>{kinds[i].map(k=><option key={k} value={k}>{t(partLabel(k))}</option>)}</select></label>}
  <div><ImportButton {...props} label={i===0?t('Add concept images'):i===5?t('Add motion video'):i===1?t('Import head mesh'):i===7?t('Add review capture'):t('Import files')} accept={accept} kind={kind}/>
- <small>{mesh?t('Self-contained GLB or plain OBJ')+(i===1?'':' · '+t('images for reference')):t(i===5?'MP4 or WebM':i===7?'Images or video':'PNG, JPEG or WebP')}</small></div>
+ <small>{mesh?t('GLB, OBJ, VRM or USD')+(i===1?'':' · '+t('images for reference')):t(i===5?'MP4 or WebM':i===7?'Images or video':'PNG, JPEG or WebP')}</small></div>
  {i===5&&<small>{translator(language)('Videos added here are references. To capture motion, add a rigged character in Scene mode and create a video take. Set up tracking in Settings → Assets.')}</small>}
  {files.length>0&&<FileList {...props} files={files}/>}
  {selected&&<Transform {...props} file={selected}/>}

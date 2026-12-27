@@ -30,6 +30,7 @@ import {followsPortrait} from './scanPeople.js'
 import ScanMotion from './ScanMotion.jsx'
 import ArmEditor from './ArmEditor.jsx'
 import {scanFile,scanLoop} from './scanPerformance.js'
+import {modelFiles} from './modelFormats.js'
 
 const SceneCanvas=lazy(()=>import('./SceneCanvas.jsx'))
 const dragType='application/x-forma-project'
@@ -151,8 +152,8 @@ function ImportAsset({initial,close,submit}){
    <button aria-pressed={kind==='character'} onClick={()=>select('character')}><UserRound/>{t('Character')}</button>
    <button aria-pressed={kind==='object'} onClick={()=>select('object')}><Box/>{t('Object')}</button>
   </div>
-  <label className="field">{t('Self-contained GLB or plain OBJ')}
-   <input type="file" accept=".glb,.obj" onChange={e=>pick(e.target.files[0])}/>
+  <label className="field">{t('GLB, OBJ, VRM or USD')}
+   <input type="file" accept={modelFiles} onChange={e=>pick(e.target.files[0])}/>
   </label>
   {file&&<strong className="instanceTitle">{file.name}</strong>}
   <p>{t('Creates a reusable project in this workspace and places a copy in your scene.')}</p>
@@ -523,7 +524,7 @@ export default function SceneWorkspace({p,projects,assets,update,choose,drawer,o
     place(source,source?.mode==='environment'?controls.current?.dropPoint(e.clientX,e.clientY,true):point,fileKey)
    }catch{notify(t('Choose a library asset.'))}
   }else if(e.dataTransfer.files.length===1)askImport({file:e.dataTransfer.files[0],point})
-  else notify(t('Drop one GLB or OBJ file at a time.'))
+  else notify(t('Drop one model file at a time.'))
  }
  useEffect(()=>{
   function shortcut(e){

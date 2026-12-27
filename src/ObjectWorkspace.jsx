@@ -13,6 +13,7 @@ import rockUrl from './scans/Rock-07.glb?url'
 import {editorHeaders} from './editorSession.js'
 import Viewport from './Viewport.jsx'
 import './object.css'
+import {modelFiles} from './modelFormats.js'
 
 function ObjectRail({drawer,open,p,add,t,...props}){
  const [fetching,fetchScan]=useState(false)
@@ -28,7 +29,7 @@ function ObjectRail({drawer,open,p,add,t,...props}){
   }catch(e){fail(e.message)}finally{fetchScan(false)}
  }
  const groups=[
-  [Layers,'Objects',p.files.filter(isMesh),'Import model','.glb,.obj'],
+  [Layers,'Objects',p.files.filter(isMesh),'Import model',modelFiles],
   [ImagePlus,'Reference photos',p.files.filter(isPhoto),'Add photos','.png,.jpg,.jpeg,.webp']
  ]
  return <aside className={'rail objectRail'+(drawer?' drawer':'')}>
@@ -125,8 +126,8 @@ export default function ObjectWorkspace(props){
      <GenerateModel {...props} primary/>
       <small>{t('Meshy and Tripo3D require an API key and credits. Review your photos before sending.')}</small>
       <div className="objectOffline"><strong>{t('Already have a model?')}</strong>
-       <ImportButton label={t('Import a 3D object')} accept=".glb,.obj" add={add} loading={loading}/>
-       <small>{t('Self-contained GLB or plain OBJ')} · {t('up to 200 MB')}</small>
+       <ImportButton label={t('Import a 3D object')} accept={modelFiles} add={add} loading={loading}/>
+       <small>{t('GLB, OBJ, VRM or USD')} · {t('up to 200 MB')}</small>
       </div>
     </div>}
    </div>

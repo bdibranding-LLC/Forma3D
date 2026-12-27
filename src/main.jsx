@@ -55,6 +55,7 @@ import {translator,useAppearance} from './locale.js'
 import './appearance.css'
 import './settings.css'
 import SaveStatus from './SaveStatus.jsx'
+import {convertModel} from './modelFormats.js'
 
 const icons=[Picture,ScanFace,UserRound,Shirt,Bone,PersonStanding,Mountain,Box]
 const settingsTabs={settings:'blender',reportProblem:'about',apiKeys:'keys',gameSettings:'game',generalSettings:'general',storageSettings:'storage'}
@@ -259,9 +260,12 @@ function App(){
   showResults(null)
   busy(true)
   try{
+   let missing=0
    const result=await runImportBatch(batch,async file=>{
+    file=await convertModel(file)
+    missing+=file.missingPictures||0
     const type=batch.mode==='object'?objectFileKind(file.name):batch.kind
-    if(!type)throw Error(t('Choose a GLB, OBJ, PNG, JPEG or WebP file.'))
+    if(!type)throw Error(t('Choose a GLB, OBJ, VRM, USD, PNG, JPEG or WebP file.'))
     const item=await upload(file,type,batch.stage)
     const copy=await inspect(item)
     const current=currentDb.current,project=activeProject(current,batch.id)
@@ -273,7 +277,7 @@ function App(){
     },time))
     if(current.current===batch.id&&project.stage===batch.stage)modeTo(isPhoto(item)?'Portrait':isVideo(item)?'Motion':'3D model')
    },replacement)
-   if(result.rows.length===1&&result.rows[0].added)notify(t('File added to {name}.',{name:batch.name}))
+   if(result.rows.length===1&&result.rows[0].added)notify(missing?t('File added. Pictures stored outside the file were left out.'):t('File added to {name}.',{name:batch.name}))
    else showResults(result)
   }finally{busy(false)}
  }
@@ -316,7 +320,8 @@ function App(){
   if(!file||loading||p.instances.length>=sceneLimit)return
   busy(true)
   try{
-   if(objectFileKind(file.name)!=='Prop')throw Error(t('Choose a self-contained GLB or plain OBJ.'))
+   file=await convertModel(file)
+   if(objectFileKind(file.name)!=='Prop')throw Error(t('Choose a GLB, OBJ, VRM or USD file.'))
    const object=kind==='object'
    const mesh=await upload(file,object?'Prop':'Body',object?OBJECT_STAGE:3)
    const stem=file.name.replace(/\.[^.]+$/,'').trim().slice(0,54)||t('Model')

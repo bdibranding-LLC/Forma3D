@@ -12,6 +12,7 @@ import {frameGate} from './graphicsSettings.js'
 import {lightingFor} from './renderSettings'
 import {scanHasHands,scanLoop,scanName} from './scanPerformance.js'
 import {connectScanPlayer} from './scanPreview.js'
+import {modelFiles} from './modelFormats.js'
 const Scene=lazy(()=>import('./Scene'))
 const Motion=lazy(()=>import('./Motion'))
 const tabs=[['Portrait',Picture],['3D model',Box],['Motion',Play]]
@@ -147,9 +148,9 @@ export default function Viewport({p,preview=p,update,add,mode,modeTo,loading,mov
   choose(view==='Portrait'?'Front':view)
  }
  const empty=portrait?!brandon&&!image:model?!hasModel:!source
- const inputType=portrait?'.png,.jpeg,.jpg,.webp':object?'.glb,.obj,.png,.jpeg,.jpg,.webp':model?'.glb,.obj':'.mp4,.webm'
+ const inputType=portrait?'.png,.jpeg,.jpg,.webp':object?modelFiles+',.png,.jpeg,.jpg,.webp':model?modelFiles:'.mp4,.webm'
  const emptyLabel=object?(portrait?'Add a reference photo':'Drop a photo or model here'):portrait?'Add concept art':model?'Import a 3D part':'Add a motion reference'
- const hint=portrait?'PNG, JPEG or WebP':object?'PNG, JPEG, WebP, GLB, OBJ':model?'Self-contained GLB or plain OBJ':'MP4 or WebM'
+ const hint=portrait?'PNG, JPEG or WebP':object?'PNG, JPEG, WebP, GLB, OBJ, VRM, USD':model?'GLB, OBJ, VRM or USD':'MP4 or WebM'
  return <section className={'viewport'+(expanded?' expanded':'')+(portrait&&!image&&brandon?' studio':'')+(model&&!empty?' modelStage':'')+((model&&!empty||walk)?' lit-'+lighting.preset:'')+(model&&brandon&&view!=='Portrait'?' bodyFrame':'')} aria-label={t(object?'Object preview':'Character preview')}>
   <div className="tabs float">{(object?tabs.slice(0,2):tabs).map(([name,Icon])=><button key={name} aria-pressed={mode===name} onClick={()=>modeTo(name)}><Icon/>{t(object&&name==='Portrait'?'Reference':name)}</button>)}</div>
   {empty?<div className="empty"><div className="emptyIcon">{portrait?<Picture/>:model?<Box/>:<Video/>}</div><h2>{t(emptyLabel)}</h2><p>{t(hint)} · {t('up to 200 MB')}</p>

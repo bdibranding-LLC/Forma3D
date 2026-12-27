@@ -3,10 +3,11 @@ import {AlertCircle,CheckCircle2,RefreshCw,Upload} from 'lucide-react'
 import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import './importResults.css'
+import {converted,modelFiles} from './modelFormats.js'
 
 function formatHint(mode,name){
- if(mode==='object')return '.glb,.obj,.png,.jpg,.jpeg,.webp'
- if(/\.(obj|glb)$/i.test(name))return '.glb,.obj'
+ if(mode==='object')return modelFiles+',.png,.jpg,.jpeg,.webp'
+ if(/\.(obj|glb)$/i.test(name)||converted(name))return modelFiles
  if(/\.(mp4|webm)$/i.test(name))return '.mp4,.webm'
  if(/\.(png|jpe?g|webp)$/i.test(name))return '.png,.jpg,.jpeg,.webp'
 }
