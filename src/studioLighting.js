@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { addNodeEdit } from './nodeEdits.js'
 import { createPhotoEnvironment } from './photoEnvironment.js'
 
 // Directions are expressed in camera space to match the softboxes in
@@ -109,6 +110,8 @@ export function prepareLighting(root, studio, uniforms, beardDye=null, nodes=nul
     if (material.name === 'Beard') {
       // Match the exported material's soft shoulder on pale scan patches.
       // Preserve hue, the underlying facial occlusion and the darker whiskers.
+      addNodeEdit(material, { stage: 'color', color: (t, rgb) =>
+        rgb.div(t.max(1, t.dot(rgb, t.vec3(.2126,.7152,.0722)).mul(1.25).add(.825))) })
       material.onBeforeCompile = shader => {
         shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
           #include <color_fragment>
@@ -120,6 +123,10 @@ export function prepareLighting(root, studio, uniforms, beardDye=null, nodes=nul
     if (beardDye && (material.name === 'Beard' || material.name === 'BeardUndercoat')) {
       const previous=material.onBeforeCompile
       const key=material.customProgramCacheKey()
+      addNodeEdit(material,{stage:'dye',color(t,rgb){
+        const dyed=t.uniform(beardDye.hairDye.value).mul(t.max(t.dot(rgb,t.vec3(.2126,.7152,.0722)),.0001).div(.13).pow(.4).clamp(.4,1.7))
+        return t.mix(rgb,dyed,t.reference('value','bool',beardDye.hasHairDye).toFloat())
+      }})
       material.onBeforeCompile=function(shader,renderer){
         previous.call(this,shader,renderer)
         shader.uniforms.hasFacialDye=beardDye.hasHairDye

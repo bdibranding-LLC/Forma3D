@@ -1,4 +1,5 @@
 import {BufferAttribute,Vector3} from 'three'
+import {addNodeEdit} from './nodeEdits.js'
 import {repairCornerAtlas} from './cornerAtlas.js'
 import {cornerWeight} from './mouthCorners.js'
 
@@ -15,7 +16,16 @@ export function lowerLipWeight(x,y,z){
  return ramp(22,14,side)*ramp(95,104,z)*ramp(1565,1571,y)*ramp(stop,stop-4,y)
 }
 
-function blendAtlas(material,cleanMap){
+// Exported for the WebGL and WebGPU comparison.
+export function blendAtlas(material,cleanMap){
+ // The same blend for WebGPU. Keep the numbers in step with the shader below.
+ const lip=t=>t.attribute('lipUV','vec3')
+ addNodeEdit(material,{
+  stage:'map',
+  color:(t,rgb)=>t.mix(rgb,t.texture(cleanMap,lip(t).xy).rgb,lip(t).z),
+  roughness:(t,value)=>t.mix(value,.62,lip(t).z),
+  normal:(t,mapped,surface)=>t.mix(mapped,surface,lip(t).z).normalize()
+ })
  const previous=material.onBeforeCompile
  const key=material.customProgramCacheKey()
  material.onBeforeCompile=function(shader,renderer){

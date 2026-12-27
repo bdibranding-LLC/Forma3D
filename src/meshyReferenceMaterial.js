@@ -1,3 +1,5 @@
+import { addNodeEdit } from './nodeEdits.js'
+
 // Reproduce the v31 Blender skin cleanup graph on the reference only.
 // The material samples the original maps. The two mask channels are stored
 // in the GLB, independently of Forma's editable head and groom materials.
@@ -6,6 +8,20 @@ export function prepareMeshyReference(group) {
     if (!node.isMesh || node.material.name !== 'Head_Meshy') return
     if (!node.geometry.getAttribute('_skin_cleanup')) throw Error('Missing Meshy skin mask.')
     const material = node.material
+    // The same cleanup for WebGPU. Keep the numbers in step with the shader below.
+    addNodeEdit(material, {
+      stage: 'map',
+      color(t, src, shared) {
+        const mask = t.attribute('_skin_cleanup', 'vec2')
+        const warmth = src.r.sub(src.g).sub(.01).div(.055).clamp(0, 1)
+        shared.tint = mask.x.mul(warmth).mul(src.r.sub(.18).div(.16).clamp(0, 1))
+          .mul(src.g.sub(.09).div(.08).clamp(0, 1))
+        const value = t.max(src.r, t.max(src.g, src.b))
+        const skin = t.mix(src, t.vec3(value), mask.y.mul(.37))
+        return t.mix(skin, t.vec3(.60382748, .30498734, .19120172), shared.tint)
+      },
+      normal: (t, mapped, surface, shared) => t.mix(mapped, surface, shared.tint.mul(.15)).normalize(),
+    })
     material.onBeforeCompile = shader => {
       shader.vertexShader = `
         attribute vec2 _skin_cleanup;

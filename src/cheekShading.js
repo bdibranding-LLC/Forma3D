@@ -1,4 +1,5 @@
 import { BufferAttribute, MathUtils, Vector3 } from 'three'
+import { addNodeEdit } from './nodeEdits.js'
 
 // On the verified Brandon preview two slivers at the jaw have downward
 // normals. Higher up, two different skin bakes meet at the cheek.
@@ -73,6 +74,14 @@ export function prepareCheekShading(mesh) {
   if (!mesh || !['Head', 'BareHead'].includes(mesh.name) || mesh.geometry.hasAttribute('cheekBlend')) return
   smoothCheeks(mesh.geometry)
   const material = mesh.material
+  // The same three changes for WebGPU. Keep the numbers in step with the shader below.
+  const cheek = t => t.attribute('cheekBlend', 'float')
+  addNodeEdit(material, {
+    stage: 'map',
+    color: (t, rgb) => t.mix(rgb, t.vec3(.47, .255, .20), cheek(t).mul(.62)),
+    roughness: (t, value) => t.mix(value, .62, cheek(t).mul(.88)),
+    normal: (t, mapped, surface) => t.mix(mapped, surface, cheek(t).mul(.92)).normalize(),
+  })
   const original = material.onBeforeCompile, key = material.customProgramCacheKey()
   material.customProgramCacheKey = () => key + '-cheeks'
   material.onBeforeCompile = function (shader, renderer) {

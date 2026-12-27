@@ -3621,4 +3621,5 @@ export default {
  'Windows could not open this saved key. Re-enter it under your Windows account.':'Windows no pudo abrir esta clave guardada. Vuelve a introducirla con tu cuenta de Windows.',
  'Missing files: ':'Faltan archivos: ',
  'Unverified files: ':'Archivos sin verificar: ',
+ 'Unknown shader stage.':'Etapa de sombreador desconocida.',
 }
