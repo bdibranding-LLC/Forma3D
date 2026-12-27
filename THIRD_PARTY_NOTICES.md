@@ -275,9 +275,11 @@ THE SOFTWARE.
 
 ## Compressed model decoders
 
-Both decoders ship inside three 0.187.0 and run only when a compressed GLB is imported.
+These decoders ship inside three 0.187.0 and run only when a compressed GLB is imported.
 
 The [Draco](https://github.com/google/draco) decoder is © Google and is distributed under the [Apache License 2.0](docs/mediapipe/LICENSE.txt).
+
+The [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder, which reads KTX2 textures, is © Binomial LLC and is distributed under the [Apache License 2.0](docs/mediapipe/LICENSE.txt). It runs in the local server.
 
 The [meshoptimizer](https://github.com/zeux/meshoptimizer) decoder is distributed under the MIT License:
 

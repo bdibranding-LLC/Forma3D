@@ -217,7 +217,7 @@ test('files Forma3D cannot convert are refused with a reason',async()=>{
  const base={asset:{version:'2.0'},buffers:[{byteLength:4}],bufferViews:[{buffer:0,byteOffset:0,byteLength:4}]}
  const texture={...base,extensionsRequired:['KHR_texture_basisu'],images:[{bufferView:0,mimeType:'image/ktx2'}],textures:[{extensions:{KHR_texture_basisu:{source:0}}}]}
  assert.equal(compression(texture).textures,true)
- await assert.rejects(expandGLB(glb(texture,new Uint8Array(4)),decoders),/KTX2 textures.*PNG or JPEG/)
+ // KTX2 textures are converted; tests/glb-ktx2.test.mjs covers them.
  const outside={...base,buffers:[{byteLength:4,uri:'mesh.bin'}]}
  await assert.rejects(expandGLB(glb(outside,new Uint8Array(4)),decoders),/another file.*single GLB/)
  const short={...base,bufferViews:[{buffer:0,byteOffset:2,byteLength:40}]}

@@ -1,6 +1,7 @@
 import http from 'node:http'
 import {localMaterials,previewMaterial,bakeForGame} from './materialLibrary.mjs'
 import {maxTileBytes} from '../src/localTiles.js'
+import {ktx2ToPNG} from './ktx2.mjs'
 import {tmpdir} from 'node:os'
 import {validPose} from '../src/poses.js'
 import {sceneLimit,validPlacement} from '../src/sceneModel.js'
@@ -591,6 +592,11 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
    }
    if(req.method==='POST'){
     await mkdir(assets,{recursive:true})
+    if(path==='/api/texture/ktx2'){
+     const png=await ktx2ToPNG(await body(req,64*1024*1024))
+     res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store','Content-Length':png.length})
+     return res.end(png)
+    }
     if(path.startsWith('/api/assets/')){
      const type=path.slice(12);const b=await body(req,200*1024*1024)
      demand(scope===settings.active.scope,'The workspace changed. Reload Forma.',409)

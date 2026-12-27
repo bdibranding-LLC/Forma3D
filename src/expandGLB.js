@@ -69,7 +69,6 @@ function attributeBytes(array, itemSize) {
 export async function expandGLB(input, decoders) {
   const { json, bin } = readGLB(input)
   const needs = compression(json)
-  if (needs.textures) throw Error('This GLB uses KTX2 textures, which Forma3D cannot open yet. Export it with PNG or JPEG textures.')
   const sources = (json.buffers ?? []).map((buffer, i) => {
     if (typeof buffer?.uri === 'string') return buffer.uri.startsWith('data:') ? dataURI(buffer.uri) : null
     return i === 0 ? bin : null
@@ -152,6 +151,30 @@ export async function expandGLB(input, decoders) {
   }
   // A stream that decoded to nothing still needs a valid view in its slot.
   for (const index of free) place(index, new Uint8Array(4))
+  // KTX2 textures become PNG images in the same image slots. A texture that
+  // already names an ordinary fallback image keeps it.
+  const converted = new Set()
+  for (const texture of json.textures ?? []) {
+    const index = texture?.extensions?.[BASIS]?.source
+    if (index === undefined) continue
+    const image = json.images?.[index]
+    if (!image) throw invalid()
+    if (!converted.has(index)) {
+      converted.add(index)
+      let source
+      if (typeof image.uri === 'string') {
+        if (!image.uri.startsWith('data:')) throw Error('This GLB refers to data in another file. Export it as a single GLB.')
+        source = dataURI(image.uri)
+      } else source = parts[image.bufferView]
+      if (!source) throw invalid()
+      const png = await decoders.texture(source)
+      if (typeof image.uri === 'string') { delete image.uri; image.bufferView = place(undefined, png) }
+      else { parts[image.bufferView] = png; delete views[image.bufferView].byteStride; delete views[image.bufferView].target }
+      image.mimeType = 'image/png'
+    }
+    texture.source ??= index
+    drop(texture, BASIS)
+  }
   let total = 0
   for (const [i, bytes] of parts.entries()) {
     if (!bytes) throw invalid()
@@ -164,7 +187,7 @@ export async function expandGLB(input, decoders) {
   if (!total) delete json.buffers
   for (const list of ['extensionsUsed', 'extensionsRequired']) {
     if (!Array.isArray(json[list])) continue
-    json[list] = json[list].filter(name => name !== DRACO && !MESHOPT.includes(name))
+    json[list] = json[list].filter(name => name !== DRACO && name !== BASIS && !MESHOPT.includes(name))
     if (!json[list].length) delete json[list]
   }
   const text = new TextEncoder().encode(JSON.stringify(json))
