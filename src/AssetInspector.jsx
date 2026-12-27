@@ -40,7 +40,7 @@ function InspectionPlayback({player,s}){
 }
 
 export default function AssetInspector({preview,kind,profile,scale,close}){
- const {language}=usePreferences(),s=translator(language)
+ const {language,webgpu}=usePreferences(),s=translator(language)
  const [view,change]=useState(initialView)
  const [viewer,show]=useState(null),[error,warn]=useState('')
  const stats=viewer?.stats,player=viewer?.players[view.role]
@@ -49,7 +49,7 @@ export default function AssetInspector({preview,kind,profile,scale,close}){
   const controller=new AbortController(),{signal}=controller
   let loaded
   show(null);warn('');change(initialView)
-  inspectionViewer(host.current,preview,signal).then(value=>{
+  inspectionViewer(host.current,preview,signal,{webgpu}).then(value=>{
    if(signal.aborted)return value.dispose()
    loaded=value
    const pending=new Set(value.roles),failed=[]
@@ -67,7 +67,7 @@ export default function AssetInspector({preview,kind,profile,scale,close}){
    }
   }).catch(e=>{if(!signal.aborted)warn(e.message)})
   return ()=>{controller.abort();loaded?.dispose()}
- },[preview])
+ },[preview,webgpu])
  useEffect(()=>{viewer?.update(view)},[viewer,view])
  const info=stats?.[view.role],saved=!!preview.result
  const pending=viewer?.pending??[],failed=viewer?.failed??[]
@@ -104,6 +104,7 @@ export default function AssetInspector({preview,kind,profile,scale,close}){
   <div className="inspectionBody">
    <div>
     <div className="inspectionCanvas" ref={host}/>
+    {viewer?.kind==='webgpu'&&<small className="rendererTag">{s('Drawn with WebGPU')}</small>}
     {info&&<div className="inspectionActions">
      <select aria-label={s('View mode')} value={view.style} onChange={e=>change({...view,style:e.target.value})}>
       <option value="lit">{s('Shaded')}</option><option value="wire">{s('Wireframe')}</option><option value="normal">{s('Normals')}</option>

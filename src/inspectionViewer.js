@@ -6,6 +6,7 @@ import {measureAsset} from './gameInspection.js'
 import {inspectionClips} from './inspectionClips.js'
 import {activeScope} from './workspaceSession.js'
 import {editorHeaders} from './editorSession.js'
+import {createRenderer,releaseRenderer} from './gpuRenderer.js'
 
 async function readLevel(id,role,signal,scope){
  if(scope!==activeScope)throw Error('Workspace changed. Reopen the inspector.')
@@ -15,7 +16,7 @@ async function readLevel(id,role,signal,scope){
  return res.arrayBuffer()
 }
 
-export async function inspectionViewer(host,preview,signal){
+export async function inspectionViewer(host,preview,signal,{webgpu=false}={}){
  const models={},stats={},players={},scope=activeScope
  const resources=[]
  let disposed=false
@@ -52,13 +53,15 @@ export async function inspectionViewer(host,preview,signal){
   // Before/after cleanup comparisons deliberately share a fit to both files.
   if(levels)await read('clean')
   signal.throwIfAborted()
-  const renderer=new T.WebGLRenderer({antialias:true})
-  resources.push(()=>{renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()})
+  const {renderer,kind}=await createRenderer({webgpu,antialias:true})
+  resources.push(()=>releaseRenderer(renderer))
+  signal.throwIfAborted()
+  if(disposed)throw Error('Workspace changed. Reopen the inspector.')
   host.append(renderer.domElement)
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.setClearColor(0x191c23)
   renderer.autoClear=false
-  const scene=new T.Scene(),overlay=new T.Scene(),helpers=new T.Scene()
+  const scene=new T.Scene(),overlay=new T.Scene(),helpers=new T.Scene(),floor=new T.Scene()
   scene.add(new T.HemisphereLight(0xffffff,0xa4acc1,1.8))
   const sun=new T.DirectionalLight(0xfff4e4,2.7)
   sun.position.set(3,6,4)
@@ -77,7 +80,9 @@ export async function inspectionViewer(host,preview,signal){
   overlay.overrideMaterial=outline
   const grid=new T.GridHelper(radius*4,20,0x787d89,0x393f49)
   grid.position.set(center.x,0,center.z)
-  if(!stats.clean)scene.add(grid)
+  // The grid has its own pass so the wireframe and normals views leave it
+  // alone, and it looks the same under WebGL and WebGPU.
+  if(!stats.clean)floor.add(grid)
   const axes=new T.AxesHelper(radius*.48)
   helpers.add(axes)
   resources.push(()=>{grid.dispose();axes.dispose()})
@@ -86,6 +91,7 @@ export async function inspectionViewer(host,preview,signal){
    if(disposed)return
    renderer.clear()
    renderer.render(scene,camera)
+   renderer.render(floor,camera)
    if(showBox&&models.collision)renderer.render(overlay,camera)
    if(showOrigin){renderer.clearDepth();renderer.render(helpers,camera)}
   }
@@ -129,6 +135,6 @@ export async function inspectionViewer(host,preview,signal){
     if(showBox)draw()
    }else bindPlayer(role)
   }
-  return {stats,players,roles,load,update,dispose,reset:()=>controls.reset()}
+  return {stats,players,roles,load,update,dispose,kind,reset:()=>controls.reset()}
  }catch(error){dispose();throw error}
 }

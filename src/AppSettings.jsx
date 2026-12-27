@@ -24,7 +24,7 @@ const sections=[
  ['save',Clock3,'Auto-save',['saveDelay','retention']],
  ['assets',Layers,'Assets',['libraryPath','trackingPath']],
  ['general',SlidersHorizontal,'General',['startup','language','theme']],
- ['graphics',Monitor,'Graphics',['quality','fps','shadows','antialias','frameStats']],
+ ['graphics',Monitor,'Graphics',['quality','fps','shadows','antialias','frameStats','webgpu']],
  ['export',PackageOpen,'Export',['exportFormat','renderQuality','naming','prefix']],
  ['game',Gamepad2,'Game Development',['handoffPath','gameProfile','gameProfiles','cleanupProfiles']],
  ['privacy',ShieldCheck,'Privacy',['localOnly','integrations','updateCheck']],
@@ -216,6 +216,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
      {toggle('shadows',s('Shadows'),s('Show model shadows in the 3D view.'))}
      {toggle('antialias',s('Anti-aliasing'),s('Smooth edges on silhouettes and fine details.'))}
      {toggle('frameStats',s('Performance overlay'),s('Show frame rate, draw calls and resolution over the 3D view.'))}
+     {toggle('webgpu',s('WebGPU (experimental)'),s('Draw the model inspector with WebGPU when this computer supports it. The main 3D view still uses WebGL.'))}
     </>
    case 'game':{
     const id=p.gameProfile,profile=p.gameProfiles[id]

@@ -36,7 +36,7 @@ function validate(input){
  for(const [key,allowed] of Object.entries(options))requireSetting(allowed.includes(p[key]),'Unsupported '+key+' option.')
  for(const field of paths)requireSetting(localPath(p[field]),'Choose an absolute local path for '+field+'.')
  requireSetting(!/[{}#]/.test(p.exportPath),'Choose a folder without Blender frame or template characters (#, {, }).')
- for(const key of ['localOnly','shadows','antialias','frameStats','updateCheck'])requireSetting(typeof p[key]==='boolean','Check '+key+'.')
+ for(const key of ['localOnly','shadows','antialias','frameStats','updateCheck','webgpu'])requireSetting(typeof p[key]==='boolean','Check '+key+'.')
  requireSetting(text(p.device)&&/^(auto|cpu|(OPTIX|CUDA|HIP|METAL|ONEAPI):[a-f0-9]{16})$/.test(p.device),'Unknown render device.')
  requireSetting(text(p.startup)&&p.startup.trim().length>0&&p.startup.length<=128,'Select a startup project.')
  requireSetting(text(p.prefix)&&p.prefix.length<=40&&!/[<>:"/\\|?*{}#]/.test(p.prefix)&&(p.naming!=='custom'||p.prefix.trim()),'Enter a filename prefix of up to 40 characters without path symbols.')
