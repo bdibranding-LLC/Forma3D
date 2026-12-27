@@ -7,5 +7,5 @@ export const preferenceDefaults=Object.freeze({
  quality:'auto',shadows:true,antialias:true,fps:60,frameStats:false,
  exportFormat:'blend',renderQuality:'final',naming:'character',prefix:'Forma3D',
  handoffPath:'',gameProfile:'unreal',gameProfiles:profileDefaults,cleanupProfiles:cleanupDefaults,
- localOnly:true,integrations:'enabled'
+ localOnly:true,integrations:'enabled',updateCheck:false
 })

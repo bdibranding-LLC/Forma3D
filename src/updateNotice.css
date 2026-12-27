@@ -1,0 +1,7 @@
+/* Floats over the lower edge of the 3D view, above the camera controls,
+   so the header and panels keep their layout. */
+.updateNotice{position:fixed;left:50%;bottom:5.4rem;transform:translateX(-50%);z-index:30;display:flex;flex-wrap:wrap;
+ align-items:center;justify-content:center;gap:.4rem 1rem;max-width:min(40rem,100% - 2rem);padding:.55rem .6rem .55rem 1rem;
+ border:1px solid var(--border);border-radius:9px;background:var(--bg);box-shadow:0 6px 25px #0003;font-size:.9rem}
+.updateNotice a{font-weight:600}
+.updateCheck a{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
