@@ -51,9 +51,9 @@ export function createFavoriteStore(browser,storageKey=favoritesKey,accepts=vali
 export function quickPicks(library,source,keys){
  const presets=source==='brandon'?hairStyles.map(([hair,label])=>{
   const entry=library.find(s=>s.id===hair)
-  return {hair,label,key:entry?.root||'preset:'+hair,alias:entry?.label}
+  return {hair,label,preset:true,key:entry?.root||'preset:'+hair,style:entry}
  }):[]
- const byKey=new Map(library.map(s=>[s.root,{key:s.root,hair:hairValue(s,source),label:s.label}]))
+ const byKey=new Map(library.map(s=>[s.root,{key:s.root,hair:hairValue(s,source),label:s.label,style:s}]))
  for(const preset of presets)byKey.set(preset.key,preset)
  const favorites=keys.map(k=>byKey.get(k)).filter(Boolean)
  return {favorites,defaults:presets.filter(s=>!keys.includes(s.key))}

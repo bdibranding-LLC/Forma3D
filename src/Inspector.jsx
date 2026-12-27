@@ -3,7 +3,7 @@ import {ArrowUpRight,Check,ChevronRight,CirclePlay,Copy,Eye,EyeOff,FileImage,Rot
 import {steps,hairStyles,chapter,clock,isMesh,isPhoto,promptFor,isFootwear,isFittedShoe,shoeOffset,
  garmentSlot,isFittedGarment,garmentOffset,setPart} from './model'
 import {asset,readable} from './storage'
-import {defaultFit,selectedHair} from './hair'
+import {defaultFit,selectedHair,styleName} from './hair'
 import HairColor from './HairColor.jsx'
 import PaintTool from './PaintTool.jsx'
 import OutfitColors,{resetOutfitColors} from './OutfitColors.jsx'
@@ -32,6 +32,7 @@ import RigWalk from './RigWalk.jsx'
 import ScanMotion from './ScanMotion.jsx'
 import ArmEditor from './ArmEditor.jsx'
 import {scanFile} from './scanPerformance.js'
+import {modelFiles} from './modelFormats.js'
 const AutoRig=React.lazy(()=>import('./AutoRig.jsx'))
 
 export function ImportButton({label,accept,kind,add,loading}){
@@ -86,9 +87,9 @@ export function Transform({p,update,file,hair=false,title,reviewImport,loading})
  <label className="row">{t('Scale')}<TransformInput className="shortInput" step={fitted?.01:.05} min={.00001} max={10000} value={settings.scale} change={next=>change('scale',next)}/></label>
  {report}
  {reviewImport&&importKind(file)&&<button className="outline full" disabled={loading} onClick={()=>reviewImport(file)}>
-  {language==='es'?'Limpiar modelo':'Clean up model'}</button>}
+  {translator(language)('Clean up model')}</button>}
  {reviewImport&&!hair&&!fitted&&reducible(file)&&<button className="outline full" disabled={loading} onClick={()=>reduce(true)}>
-  {language==='es'?'Reducir detalle':'Reduce detail'}</button>}
+  {translator(language)('Reduce detail')}</button>}
  {reducing&&<ReduceDetail file={file} update={update} close={()=>reduce(false)}/>}
  </div>
 }
@@ -99,14 +100,14 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
  const {favorites,defaults}=quickPicks(library,p.source,keys)
  const [expanded,expand]=useState(false)
  const preset=base&&hairStyles.find(([id])=>id===p.hair)
- const label=preset?.[1]||current?.label
+ const label=preset?t(preset[1]):current&&styleName(t,current)
  const currentKey=current?.root||(preset&&library.length?'preset:'+p.hair:null)
  function pick(hair){
   update({hair,active:null})
   if(mode!=='3D model')modeTo(typeof hair==='string'||beardStyle(p)!=='full'||p.mustache===false||p.beardColor||p.sculpt||p.pose||p.lighting||hair&&(p.hairColor||editedLine({...p,hair}))?'3D model':'Portrait')
  }
- function tile({hair,label,key,alias},saved){
-  const catalog=typeof hair==='string'
+ function tile({hair,key,style,...item},saved){
+  const catalog=typeof hair==='string',named=style&&styleName(t,style),label=item.preset?t(item.label):named||item.label,alias=item.preset&&named
   return <div className="pickTile" key={key}>
    <button aria-label={label} title={alias?label+' · '+alias:label} aria-pressed={hair===p.hair} onClick={()=>pick(hair)}>
     <div className={'thumb'+(catalog?' pickPortrait':'')}>
@@ -120,7 +121,7 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
  return <div className="hair">
   {base&&<HairColor skin value={p.sculpt?.skinTone} onChange={skinTone=>{update({sculpt:{...sculptFor(p),skinTone},active:null});modeTo('3D model')}}/>}
   {assets.hair&&<button className="browseCuts" disabled={!library.length} onClick={()=>open('hair')}><Scissors/><span>{t('GTA6 hairstyles')}<small>{t(catalogError?'Library unavailable · reload Forma3D':library.length?'{count} styles · Browse library':'Loading styles…',{count:library.length})}</small></span><ChevronRight/></button>}
-  {currentKey&&<div className="currentCut"><span><strong>{label}</strong>{current&&!preset&&<small>{[current.presentation,current.length,...current.types].join(' · ')}</small>}</span>
+  {currentKey&&<div className="currentCut"><span><strong>{label}</strong>{current&&!preset&&<small>{[current.presentation,current.length,...current.types].map(x=>t(x)).join(' · ')}</small>}</span>
    <HairFavorite id={currentKey} label={label} saved={keys.includes(currentKey)}/>
    {!base&&<button className="textButton" onClick={()=>update({hair:0,hairFit:null})}>{t('Remove')}</button>}</div>}
   {temporary&&<small role="status" className="warning">{t('Browser storage is unavailable. Favorites will last until you reload.')}</small>}
@@ -156,7 +157,7 @@ function StageTools(props){
  const files=p.files.filter(f=>f.stage===i),selected=files.find(f=>f.key===p.active&&isMesh(f))
  const scan=!brandon&&[3,4,5].includes(i)&&scanFile(p)
  if(i===2&&brandon)return <Hair {...props}/>
- const accept=i===0?'.jpg,.jpeg,.webp,.png':i===5?'.mp4,.webm':i===7?'.webm,.mp4,.jpg,.png,.jpeg,.webp':i===1?'.glb,.obj':'.glb,.obj,.png,.jpg,.jpeg,.webp'
+ const accept=i===0?'.jpg,.jpeg,.webp,.png':i===5?'.mp4,.webm':i===7?'.webm,.mp4,.jpg,.png,.jpeg,.webp':i===1?modelFiles:modelFiles+',.png,.jpg,.jpeg,.webp'
  const mesh=accept.includes('.glb')
  return <div className="stageTools">
  {scan&&<ScanMotion key={scan.key} file={scan} {...{update,modeTo}} mode={props.mode} loading={props.loading}/>}
@@ -176,9 +177,9 @@ function StageTools(props){
  <div className="swatches">{['#21505a','#272735','#80433f','#546c48','#ccc2ad'].map(c=><button key={c} aria-label={t('Shirt')+' '+c} aria-pressed={(p.shirt||'#21505a')===c} style={{background:c}} onClick={()=>{update({shirt:c});modeTo('3D model')}}/>)}<input type="color" aria-label={t('Custom shirt color')} value={p.shirt||'#21505a'} onChange={e=>{update({shirt:e.target.value});modeTo('3D model')}}/></div><small>{t('Color changes appear in 3D and Blender.')}</small></div>}
  {i===5&&brandon&&moves.length>0&&<label className="field">{t('Blender action')}<select aria-label={t('Blender action')} value={p.move} onChange={e=>{update({move:+e.target.value,active:null});modeTo('Motion')}}>{moves.map(m=><option key={m.id} value={m.id}>{m.id}. {readable(m.name)}</option>)}</select><small>30 fps · {moves.find(m=>m.id===p.move)?.frames} {t('frames. The rig preview shows joint motion.')}{assets.reel&&' '+t('The studio reel is a separate recording.')}</small></label>}
  {kinds[i].length>1&&<label className="field">{t(i===1?'Head source':'Part or reference')}<select value={kind} onChange={e=>{setKind(e.target.value);if(i===3)update({partLabel:e.target.value})}}>{kinds[i].map(k=><option key={k} value={k}>{t(partLabel(k))}</option>)}</select></label>}
- <div><ImportButton {...props} label={i===0?'Add concept images':i===5?'Add motion video':i===1?'Import head mesh':i===7?'Add review capture':'Import files'} accept={accept} kind={kind}/>
- <small>{mesh?t('Self-contained GLB or plain OBJ')+(i===1?'':' · '+t('images for reference')):t(i===5?'MP4 or WebM':i===7?'Images or video':'PNG, JPEG or WebP')}</small></div>
- {i===5&&<small>{language==='es'?'El vídeo aquí es solo una referencia. Para capturar movimiento, añade un personaje con rig a una escena y graba una toma de vídeo. Configura los modelos en Ajustes → Recursos.':'Videos added here are references. To capture motion, add a rigged character in Scene mode and create a video take. Set up tracking in Settings → Assets.'}</small>}
+ <div><ImportButton {...props} label={i===0?t('Add concept images'):i===5?t('Add motion video'):i===1?t('Import head mesh'):i===7?t('Add review capture'):t('Import files')} accept={accept} kind={kind}/>
+ <small>{mesh?t('GLB, OBJ, VRM or USD')+(i===1?'':' · '+t('images for reference')):t(i===5?'MP4 or WebM':i===7?'Images or video':'PNG, JPEG or WebP')}</small></div>
+ {i===5&&<small>{translator(language)('Videos added here are references. To capture motion, add a rigged character in Scene mode and create a video take. Set up tracking in Settings → Assets.')}</small>}
  {files.length>0&&<FileList {...props} files={files}/>}
  {selected&&<Transform {...props} file={selected}/>}
  {selected&&<PaintTool file={selected} update={update}/>}
@@ -225,7 +226,7 @@ export default function Inspector(props){
   <div className="scroll">
    <div className="row"><h1>{t(s.title)}</h1><button className="icon reset" aria-label={t(before?'Undo reset':'Reset step settings')} title={t(before?'Undo reset':'Reset step settings')} onClick={resetStage}>{before?<Undo2/>:<RotateCcw/>}</button></div>
    <p className="hint">{t(i===2&&p.source==='import'?'Fit separate hair meshes or add a reference for the groom.':
-    i===5&&p.files.some(f=>f.walkCycle&&f.enabled)?(language==='es'?'Arrastra para girar. Usa la línea de tiempo para revisar cada paso.':'Drag to rotate. Scrub the timeline to inspect each step.'):
+    i===5&&p.files.some(f=>f.walkCycle&&f.enabled)?(translator(language)('Drag to rotate. Scrub the timeline to inspect each step.')):
     i===5&&(p.source==='import'||!props.assets.moves)?'Add a video to review motion and timing.':
     i===1&&p.source==='brandon'?'Adjust Brandon’s features in 3D.':
     i===3&&p.source==='brandon'?'Choose the clothing type before importing. Forma3D automatically fits shirts, pants and shoes to Brandon.':s.hint)}</p>

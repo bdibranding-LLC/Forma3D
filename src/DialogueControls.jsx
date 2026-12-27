@@ -4,8 +4,8 @@ import {cueLabels,dialogueDefaults} from './dialogueSettings.js'
 import {dialogueCapture,dialogueFps} from './dialogueCapture.js'
 import {TakeReview} from './PerformanceDialog.jsx'
 
-const styles={hands:['Hands and nods','Manos y cabeza'],nod:['Nods only','Solo cabeza'],none:['No automatic gestures','Sin gestos automáticos']}
-const moods={neutral:['Neutral','Neutra'],warm:['Warm','Cálida'],serious:['Serious','Seria'],surprised:['Surprised','Sorpresa']}
+const styles={hands:['Hands and nods'],nod:['Nods only'],none:['No automatic gestures']}
+const moods={neutral:['Neutral##expression'],warm:['Warm'],serious:['Serious'],surprised:['Surprised']}
 function cueSupported(type,rig){
  if(['open','round','closed'].includes(type))return rig.lipSync
  if(['smile','brow'].includes(type))return rig.face
@@ -19,22 +19,22 @@ function CueEditor({settings,rig,time,seek,duration,patch,s}){
  function edit(i,change){patch({cues:cues.map((v,k)=>i===k?{...v,...change}:v)})}
  const add=()=>patch({cues:[...cues,{time:+time.toFixed(3),duration:type==='nod'||type==='Left'||type==='Right'?.68:.24,type,strength:100}]})
  return <div className="dialogueCues">
-  <strong>{s('Performance cues','Indicaciones')} · {cues.length}</strong>
+  <strong>{s('Performance cues')} · {cues.length}</strong>
   <div className="row">
-   <select aria-label={s('New cue','Nueva indicación')} value={type} onChange={e=>choose(e.target.value)}>{options}</select>
+   <select aria-label={s('New cue')} value={type} onChange={e=>choose(e.target.value)}>{options}</select>
    <button className="outline" disabled={!type||cues.length===48} onClick={add}>
-    {s('Add at ','Añadir en ')}{time.toFixed(2)} s</button>
+    {s('Add at ')}{time.toFixed(2)} s</button>
   </div>
   {cues.map((cue,i)=><details key={i}>
    <summary>{cue.time.toFixed(2)} s · {s(...cueLabels[cue.type])}
-    {cue.time>duration&&s(' · Outside trim',' · Fuera del intervalo')}</summary>
+    {cue.time>duration&&s(' · Outside trim')}</summary>
    <div className="row">
-    <select aria-label={s('Cue type','Tipo de indicación')} value={cue.type} onChange={e=>edit(i,{type:e.target.value})}>{options}</select>
-    <button className="textButton" onClick={()=>seek(Math.min(duration,cue.time))}>{s('Go to cue','Ver aquí')}</button>
-    <button className="textButton" onClick={()=>patch({cues:cues.filter((_,k)=>k!==i)})}>{s('Remove','Quitar')}</button>
+    <select aria-label={s('Cue type')} value={cue.type} onChange={e=>edit(i,{type:e.target.value})}>{options}</select>
+    <button className="textButton" onClick={()=>seek(Math.min(duration,cue.time))}>{s('Go to cue')}</button>
+    <button className="textButton" onClick={()=>patch({cues:cues.filter((_,k)=>k!==i)})}>{s('Remove')}</button>
    </div>
-   {[[s('Cue time','Instante'),'time',0,duration,.01,' s'],[s('Duration','Duración'),'duration',.05,2,.01,' s'],
-    [s('Strength','Intensidad'),'strength',0,100,1,'%']].map(([name,key,min,max,step,unit])=>
+   {[[s('Cue time'),'time',0,duration,.01,' s'],[s('Duration'),'duration',.05,2,.01,' s'],
+    [s('Strength'),'strength',0,100,1,'%']].map(([name,key,min,max,step,unit])=>
      <label key={key}>{name} · {cue[key]}{unit}
       <input aria-label={name} type="range" min={min} max={max} step={step} value={cue[key]} onChange={e=>{
        edit(i,{[key]:+e.target.value})
@@ -58,8 +58,7 @@ export default function DialogueControls({prepared,preview,save,s,linkedAudio}){
  useEffect(()=>{
   if(!file||!supported)return
   const player=audio.current,url=URL.createObjectURL(file)
-  const invalid=()=>fail(s('Choose a playable local voice recording up to five minutes long.',
-   'Elige una grabación local de voz de hasta cinco minutos.'))
+  const invalid=()=>fail(s('Choose a playable local voice recording up to five minutes long.'))
   const timer=setTimeout(invalid,15000)
   player.onerror=invalid
   player.onloadedmetadata=()=>{
@@ -91,8 +90,7 @@ export default function DialogueControls({prepared,preview,save,s,linkedAudio}){
    const result=await speechAudio(file,{start,end,signal,duration:length,fps:dialogueFps})
    signal.throwIfAborted()
    if(!result?.some(sample=>sample.energy>0)||result.length!==Math.ceil(duration*dialogueFps-1e-6))
-    throw Error(s('No usable speech detected. Check the trim or use a WAV recording.',
-     'No se detectó voz utilizable. Revisa el intervalo o usa una grabación WAV.'))
+    throw Error(s('No usable speech detected. Check the trim or use a WAV recording.'))
    setLevels(result)
   }catch(e){if(!signal.aborted)fail(e.message)}
   finally{if(!signal.aborted)wait(false)}
@@ -108,59 +106,55 @@ export default function DialogueControls({prepared,preview,save,s,linkedAudio}){
     {Object.entries(options).map(([value,label])=><option value={value} key={value}>{s(...label)}</option>)}
    </select></label>
  }
- if(!supported)return <small role="alert">{s('Choose a body rig or a model with facial controls.',
-  'Elige un cuerpo con rig o un modelo con controles faciales.')}</small>
+ if(!supported)return <small role="alert">{s('Choose a body rig or a model with facial controls.')}</small>
  return <>
-  <small>{s('Choose a local voice recording. Speech timing and tone estimate movement. Only settings and animation are saved.',
-   'Elige una grabación local de voz. El ritmo y tono estiman el movimiento. Solo se guardan ajustes y animación.')}</small>
-  {!rig.lipSync&&<small className="warning">{s('This rig has no lip controls. Only compatible gestures and expressions will animate.',
-   'Este rig no tiene controles labiales. Solo se animarán gestos y expresiones compatibles.')}</small>}
+  <small>{s('Choose a local voice recording. Speech timing and tone estimate movement. Only settings and animation are saved.')}</small>
+  {!rig.lipSync&&<small className="warning">{s('This rig has no lip controls. Only compatible gestures and expressions will animate.')}</small>}
   <input ref={picker} type="file" hidden accept="audio/*,.wav,.m4a,.mp3,.ogg,.flac,.mp4,.webm" onChange={e=>{
    const f=e.target.files[0]
    e.target.value=''
    if(!f)return
    invalidate();measure(0);cut(null)
-   if(f.size>128*1024**2){choose(null);fail(s('Choose an audio file under 128 MB.','Elige audio de menos de 128 MB.'))}
+   if(f.size>128*1024**2){choose(null);fail(s('Choose an audio file under 128 MB.'))}
    else choose(f)
   }}/>
   <audio ref={audio} preload="metadata"/>
   <button className="outline" disabled={busy} onClick={()=>picker.current.click()}>
-   {file?s('Change dialogue','Cambiar diálogo'):s('Choose dialogue audio','Elegir audio de diálogo')}</button>
+   {file?s('Change dialogue'):s('Choose dialogue audio')}</button>
   {file&&<small>{file.name}</small>}
   {trim&&<>
-   <div className="dialogueTrim">{[['start',s('Start (s)','Inicio (s)')],['end',s('End (s)','Fin (s)')]].map(([key,name])=>
+   <div className="dialogueTrim">{[['start',s('Start (s)')],['end',s('End (s)')]].map(([key,name])=>
     <label key={key} className="field">{name}
      <input aria-label={name} type="number" min="0" max={length} step=".01" disabled={busy} value={trim[key]}
       onChange={e=>{invalidate();cut({...trim,[key]:e.target.value})}}/>
     </label>)}</div>
-   {!levels&&<><small>{s('Choose 0.5 to 30 seconds · 24 fps','Elige de 0,5 a 30 segundos · 24 fps')}</small>
+   {!levels&&<><small>{s('Choose 0.5 to 30 seconds · 24 fps')}</small>
     <button className="primary" disabled={!valid||busy} onClick={analyze}>
-     {busy?s('Analyzing speech…','Analizando voz…'):s('Analyze speech','Analizar voz')}</button></>}
+     {busy?s('Analyzing speech…'):s('Analyze speech')}</button></>}
   </>}
   {error&&<small className="warning" role="alert">{error}</small>}
   {capture&&<>
-   <svg className="speechStrip" role="img" aria-label={s('Speech intensity','Intensidad de voz')} viewBox="0 0 300 38" preserveAspectRatio="none">
+   <svg className="speechStrip" role="img" aria-label={s('Speech intensity')} viewBox="0 0 300 38" preserveAspectRatio="none">
     <path d={'M0 38 '+levels.map(({energy},i)=>'L'+(i*300/levels.length)+' '+(37-34*energy)).join(' ')+' L300 38Z'}/>
     <line x1={300*time/duration} x2={300*time/duration} y1="0" y2="38"/>
    </svg>
    <TakeReview {...{capture,preview,time,seek,audio,s}}/>
    {rig.lipSync&&<>
-    {slider(s('Lip movement','Movimiento labial'),'mouth',180)}
-    {slider(s('Lip delay','Retardo labial'),'offset',250,-250)}
+    {slider(s('Lip movement'),'mouth',180)}
+    {slider(s('Lip delay'),'offset',250,-250)}
    </>}
    {rig.face&&<>
-    {menu(s('Expression','Expresión'),'mood',moods)}
-    {slider(s('Expression strength','Intensidad facial'),'expression',100)}
+    {menu(s('Expression'),'mood',moods)}
+    {slider(s('Expression strength'),'expression',100)}
    </>}
    {rig.body&&<>
-    {menu(s('Gestures','Gestos'),'style',styles)}
-    {settings.style!=='none'&&slider(s('Gesture strength','Intensidad de gestos'),'gesture',100)}
+    {menu(s('Gestures'),'style',styles)}
+    {settings.style!=='none'&&slider(s('Gesture strength'),'gesture',100)}
    </>}
    <CueEditor {...{settings,rig,time,seek,duration,patch,s}}/>
-   <small>{s('Reconnect the same source after reopening the scene to hear it or revise these controls.',
-    'Vuelve a conectar la misma fuente al abrir la escena para escuchar o ajustar estos controles.')}</small>
+   <small>{s('Reconnect the same source after reopening the scene to hear it or revise these controls.')}</small>
    <button className="primary" disabled={!capture.face&&!capture.body}
-    onClick={()=>{audio.current.pause();save(capture,file)}}>{s('Save dialogue take','Guardar toma de diálogo')}</button>
+    onClick={()=>{audio.current.pause();save(capture,file)}}>{s('Save dialogue take')}</button>
   </>}
  </>
 }

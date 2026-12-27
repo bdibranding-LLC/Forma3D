@@ -13,6 +13,7 @@ import {bodyChoices,bodyDefaults,filmRecord} from './bodyOptions.js'
 import {likenessRecord} from './likeness.js'
 import {designRecord} from './garmentOptions.js'
 import {validMaterialOverrides} from './objectMaterials.js'
+import {validModifiers} from './modifiers.js'
 import {validTakeTiming} from './takeTiming.js'
 import {validChoreography,copyPerformanceActions} from './choreography.js'
 import {driveRecord} from './driveSettings.js'
@@ -109,7 +110,8 @@ export function portableContent(source,{hidden=false,references=false,validateEd
   if(f.objectEdits){
    validateEdits?.(f.objectEdits,'import',next.kind,f.type)
    if(f.objectEdits.materials)requireValue(validMaterialOverrides(f.objectEdits.materials))
-   next.objectEdits=Object.fromEntries(['size','pivot','color','roughness','metalness','spin','materials']
+   if(f.objectEdits.modifiers!==undefined)requireValue(validModifiers(f.objectEdits.modifiers))
+   next.objectEdits=Object.fromEntries(['size','pivot','color','roughness','metalness','spin','materials','modifiers']
     .filter(k=>f.objectEdits[k]!==undefined).map(k=>[k,f.objectEdits[k]]))
   }
   if(f.bodySettings)next.bodySettings=bodyOptions(f.bodySettings)

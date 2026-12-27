@@ -27,19 +27,17 @@ export function usePropClips(project){
 
 export function PropClipChoice({clips,s,busy,changed}){
  const {pending,supported=[],skipped=[],failed=[],keep,setKeep}=clips
- if(pending)return <small role="status">{s('Checking imported clips…','Comprobando clips importados…')}</small>
+ if(pending)return <small role="status">{s('Checking imported clips…')}</small>
  if(!supported.length&&!skipped.length&&!failed.length)return null
  return <div className="exportSpace">
   {(supported.length>0||failed.length>0)&&<label><input type="checkbox" checked={keep} disabled={busy}
-   onChange={e=>{setKeep(e.target.checked);changed?.()}}/> {s('Keep imported animations','Conservar animaciones importadas')}</label>}
-  {supported.length>0&&<small>{s('Position, rotation and scale','Posición, rotación y escala')} · {supported.join(' · ')}</small>}
+   onChange={e=>{setKeep(e.target.checked);changed?.()}}/> {s('Keep imported animations')}</label>}
+  {supported.length>0&&<small>{s('Position, rotation and scale')} · {supported.join(' · ')}</small>}
   {skipped.length>0&&<span role="alert" className="warning long">
-   {s('These clips will be skipped. Only complete rigid transform clips are supported.',
-    'Se omitirán estos clips. Solo se admiten clips completos de transformación rígida.')} {skipped.join(' · ')}
+   {s('These clips will be skipped. Only complete rigid transform clips are supported.')} {skipped.join(' · ')}
   </span>}
   {failed.length>0&&<span role="alert" className="warning long">
-   {s('Could not check animations. Reopen Export or turn off imported animations.',
-    'No se pudieron comprobar las animaciones. Vuelve a abrir Exportar o desactiva las animaciones importadas.')} {failed.join(' · ')}
+   {s('Could not check animations. Reopen Export or turn off imported animations.')} {failed.join(' · ')}
   </span>}
  </div>
 }

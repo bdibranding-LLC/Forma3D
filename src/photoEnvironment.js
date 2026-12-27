@@ -30,10 +30,13 @@ const leftFlag = panel(-1, 0, .12, .24, .8, .18)
 const rightFlag = panel(1, 0, -.07, .18, .75, .16)
 
 export function createPhotoEnvironment(renderer) {
-  const caps = renderer?.capabilities
-  if (!renderer?.isWebGLRenderer || !(caps?.maxTextureSize >= width && caps.maxCubemapSize >= width / 4)) return null
-  const extensions = renderer.extensions
-  if (!extensions?.has?.('EXT_color_buffer_float') && !extensions?.has?.('EXT_color_buffer_half_float')) return null
+  // WebGPU always supports this size and half-float targets.
+  if (!renderer?.isWebGPURenderer) {
+    const caps = renderer?.capabilities
+    if (!renderer?.isWebGLRenderer || !(caps?.maxTextureSize >= width && caps.maxCubemapSize >= width / 4)) return null
+    const extensions = renderer.extensions
+    if (!extensions?.has?.('EXT_color_buffer_float') && !extensions?.has?.('EXT_color_buffer_half_float')) return null
+  }
 
   const data = new Uint16Array(width * height * 4)
   const ray = new Vector3()

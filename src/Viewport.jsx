@@ -12,6 +12,7 @@ import {frameGate} from './graphicsSettings.js'
 import {lightingFor} from './renderSettings'
 import {scanHasHands,scanLoop,scanName} from './scanPerformance.js'
 import {connectScanPlayer} from './scanPreview.js'
+import {modelFiles} from './modelFormats.js'
 const Scene=lazy(()=>import('./Scene'))
 const Motion=lazy(()=>import('./Motion'))
 const tabs=[['Portrait',Picture],['3D model',Box],['Motion',Play]]
@@ -37,9 +38,9 @@ function MotionView({p,moves,update,walk,skeleton}){
   })
  },[character,walk?.key,player])
  const details=[]
- if(scan&&walk.scanMotion.mouth)details.push(['Mouth',language==='es'?'Boca':'Mouth'])
+ if(scan&&walk.scanMotion.mouth)details.push(['Mouth',translator(language)('Mouth')])
  if(character&&(walk.armMotion||scanHasHands(walk)))details.push(
-  ['RightHand',language==='es'?'Mano derecha':'Right hand'],['LeftHand',language==='es'?'Mano izquierda':'Left hand'])
+  ['RightHand',translator(language)('Right hand')],['LeftHand',translator(language)('Left hand')])
  const [reset,recenter]=useState(0)
  function focus(view){setFraming(view);recenter(n=>n+1)}
  // Only the generated GLB is skinned. Keep unattached project parts in the static editor.
@@ -65,16 +66,16 @@ function MotionView({p,moves,update,walk,skeleton}){
   {skeleton&&<div className="float walkAngles">
    {['Front','Profile','Back'].map(view=><button key={view} aria-pressed={angle===view}
     onClick={()=>{turn(view);recenter(n=>n+1)}}>{t(view)}</button>)}
-   <button aria-pressed={upper} onClick={()=>crop(!upper)}>{language==='es'?'Torso':'Upper body'}</button>
+   <button aria-pressed={upper} onClick={()=>crop(!upper)}>{translator(language)('Upper body')}</button>
   </div>}
   {character&&<div className="float walkAngles scanAngles">
    {(scan?['Front','Profile','Back','Face']:['Front','Profile','Back']).map(view=><button key={view} aria-pressed={framing===view}
-    onClick={()=>focus(view)}>{view==='Face'?(language==='es'?'Rostro':'Face'):t(view)}</button>)}
+    onClick={()=>focus(view)}>{view==='Face'?(translator(language)('Face')):t(view)}</button>)}
    {details.map(([view,label])=><button key={view} className="scanAngle" aria-pressed={framing===view}
     onClick={()=>focus(view)}>{label}</button>)}
-   {details.length>0&&<select aria-label={language==='es'?'Primer plano':'Close-up'}
+   {details.length>0&&<select aria-label={translator(language)('Close-up')}
     value={details.some(([v])=>v===framing)?framing:''} onChange={e=>focus(e.target.value)}>
-    <option value="" disabled>{language==='es'?'Detalle':'Detail'}</option>
+    <option value="" disabled>{translator(language)('Detail')}</option>
     {details.map(([view,label])=><option key={view} value={view}>{label}</option>)}
    </select>}
   </div>}
@@ -147,9 +148,9 @@ export default function Viewport({p,preview=p,update,add,mode,modeTo,loading,mov
   choose(view==='Portrait'?'Front':view)
  }
  const empty=portrait?!brandon&&!image:model?!hasModel:!source
- const inputType=portrait?'.png,.jpeg,.jpg,.webp':object?'.glb,.obj,.png,.jpeg,.jpg,.webp':model?'.glb,.obj':'.mp4,.webm'
+ const inputType=portrait?'.png,.jpeg,.jpg,.webp':object?modelFiles+',.png,.jpeg,.jpg,.webp':model?modelFiles:'.mp4,.webm'
  const emptyLabel=object?(portrait?'Add a reference photo':'Drop a photo or model here'):portrait?'Add concept art':model?'Import a 3D part':'Add a motion reference'
- const hint=portrait?'PNG, JPEG or WebP':object?'PNG, JPEG, WebP, GLB, OBJ':model?'Self-contained GLB or plain OBJ':'MP4 or WebM'
+ const hint=portrait?'PNG, JPEG or WebP':object?'PNG, JPEG, WebP, GLB, OBJ, VRM, USD':model?'GLB, OBJ, VRM or USD':'MP4 or WebM'
  return <section className={'viewport'+(expanded?' expanded':'')+(portrait&&!image&&brandon?' studio':'')+(model&&!empty?' modelStage':'')+((model&&!empty||walk)?' lit-'+lighting.preset:'')+(model&&brandon&&view!=='Portrait'?' bodyFrame':'')} aria-label={t(object?'Object preview':'Character preview')}>
   <div className="tabs float">{(object?tabs.slice(0,2):tabs).map(([name,Icon])=><button key={name} aria-pressed={mode===name} onClick={()=>modeTo(name)}><Icon/>{t(object&&name==='Portrait'?'Reference':name)}</button>)}</div>
   {empty?<div className="empty"><div className="emptyIcon">{portrait?<Picture/>:model?<Box/>:<Video/>}</div><h2>{t(emptyLabel)}</h2><p>{t(hint)} · {t('up to 200 MB')}</p>
@@ -169,7 +170,7 @@ export default function Viewport({p,preview=p,update,add,mode,modeTo,loading,mov
     {!empty&&<Menu label={t(model?'Model view':portrait?(object?'Reference photo':'Portrait view'):'Motion source')} Icon={motion?Video:Camera} options={cameraOptions.map(([k,v])=>[k,model||['37','82','rig','reel'].includes(k)?t(v):v])} value={model?view:portrait?image?.key||angle:source} choose={choose}/>}
     <div className="spacer"/>
     {walk&&<button className="float walkSkeleton" aria-pressed={skeleton} onClick={()=>showSkeleton(!skeleton)}>
-     <Bone/>{language==='es'?'Esqueleto':'Skeleton'}</button>}
+     <Bone/>{translator(language)('Skeleton')}</button>}
     {model&&!empty&&<div className="float tools">
      {brandon&&<Menu label={t('Body pose')} Icon={PersonStanding} value={displayPose(p)} options={poseOptions.map(([k,v])=>[k,t(v)])} choose={selectPose}/>}
      <button className="icon" title={t('Wireframe')} aria-label={t('Wireframe')} aria-pressed={wire} onClick={()=>wireTo(!wire)}><Grid2X2/></button>

@@ -1,8 +1,8 @@
 export const fabricChoices={
- cotton:['Cotton','Algodón',.83],denim:['Denim','Mezclilla',.92],
- leather:['Leather','Cuero',.46],satin:['Satin','Satén',.28]
+ cotton:['Cotton',.83],denim:['Denim',.92],
+ leather:['Leather',.46],satin:['Satin',.28]
 }
-export const layerChoices={base:['Base','Base',0],middle:['Middle','Intermedia',.035],outer:['Outer','Exterior',.075]}
+export const layerChoices={base:['Base##layer',0],middle:['Middle##layer',.035],outer:['Outer##layer',.075]}
 export const designDefaults={length:1,fit:1,layer:'base',fabric:'cotton',roughness:.83}
 export function designRecord(value,local=false){
  const {length,fit,layer,fabric,roughness}=value??{}

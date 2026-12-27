@@ -83,7 +83,7 @@ function renderJob(p,render,request=api){
 // Opening Export from a portrait may mount the viewport after this panel.
 export function RenderOptions({request,lighting,disabled=false,close,activeJob,project,open}){
  const {renderQuality,language}=usePreferences()
- const t=translator(language),s=(en,es)=>language==='es'?es:en
+ const t=translator(language),s=translator(language)
  const [quality,setQuality]=useState(renderQuality)
  const [stopping,setStopping]=useState(null)
  const [currentFrame,selectCurrent]=useState(false)
@@ -141,7 +141,7 @@ export function RenderOptions({request,lighting,disabled=false,close,activeJob,p
    <strong><LoaderCircle className="spin"/>{t(job.status==='queued'?'Queued…':stages[job.stage]||'Starting Blender…')}</strong>
    <small>{t('You can close this panel while Blender works. The PNG will be saved in the exports folder.')}</small>
    {job.id&&<button className="outline full" disabled={!!cancelling} onClick={cancel}>
-    {cancelling?s('Cancelling…','Cancelando…'):s('Cancel render','Cancelar renderizado')}
+    {cancelling?s('Cancelling…'):s('Cancel render')}
    </button>}
    {stopping?.id===job.id&&stopping?.error&&<small role="alert" className="warning">{stopping.error}</small>}
   </div>:<>
@@ -150,20 +150,19 @@ export function RenderOptions({request,lighting,disabled=false,close,activeJob,p
      {t(name)}<small>{frame?dimensions(outputSize(frame,key)):'…'}</small>
     </button>)}
    </div>
-   {playback&&(playback.supported?<div className="renderChoices" role="group" aria-label={s('Scene frame','Fotograma de escena')}>
-    <button aria-pressed={!currentFrame} onClick={()=>selectCurrent(false)}>{s('Start frame','Fotograma inicial')}<small>0.00 s</small></button>
-    <button aria-pressed={currentFrame} disabled={!paused} onClick={()=>selectCurrent(true)}>{s('Current frame','Fotograma actual')}
-     <small>{paused?playback.seconds.toFixed(2)+' s':s('Pause to select','Pausa para elegir')}</small>
+   {playback&&(playback.supported?<div className="renderChoices" role="group" aria-label={s('Scene frame')}>
+    <button aria-pressed={!currentFrame} onClick={()=>selectCurrent(false)}>{s('Start frame')}<small>0.00 s</small></button>
+    <button aria-pressed={currentFrame} disabled={!paused} onClick={()=>selectCurrent(true)}>{s('Current frame')}
+     <small>{paused?playback.seconds.toFixed(2)+' s':s('Pause to select')}</small>
     </button>
-   </div>:<small>{s('Scenes with video takes or unsupported animation render at the start frame.',
-    'Las escenas con tomas de vídeo o animaciones no compatibles se renderizan en el fotograma inicial.')}</small>)}
+   </div>:<small>{s('Scenes with video takes or unsupported animation render at the start frame.')}</small>)}
    <small>{frame?t(lightPresets[lighting.preset])+' · '+t('Current camera')+' · PNG':t('Waiting for the model…')}</small>
    {wire&&<small>{t('The render will use solid materials.')}</small>}
    {checkSize&&<SpaceReport report={space} open={open} recheck={()=>recheck(n=>n+1)}/>}
    <button className="primary full" disabled={disabled||!frame||(currentFrame&&!paused)||(checkSize&&(!space||space.low||!!space.error))} onClick={start}><Picture/>{t('Render image')}</button>
    {job?.status==='error'&&<p role="alert" className="warning">{t(job.error)}</p>}
-   {job?.status==='cancelled'&&<small role="status">{s('Render cancelled.','Renderizado cancelado.')}</small>}
-   {job?.cleanupWarning&&<small role="alert" className="warning">{s('Some temporary files could not be removed.','No se pudieron eliminar algunos archivos temporales.')}</small>}
+   {job?.status==='cancelled'&&<small role="status">{s('Render cancelled.')}</small>}
+   {job?.cleanupWarning&&<small role="alert" className="warning">{s('Some temporary files could not be removed.')}</small>}
    {job?.status==='done'&&<button className="textButton full" onClick={view}><Check/>{t('View last render')}</button>}
   </>}
  </>

@@ -9,13 +9,13 @@ import DialogueControls from './DialogueControls.jsx'
 import './performanceDialog.css'
 
 export default function PerformanceDialog({initialMode,item,getModels,onGenerate,close,hint,linkedAudio}){
- const {language}=usePreferences(),s=(en,es)=>language==='es'?es:en,t=translator(language)
+ const {language}=usePreferences(),s=translator(language),t=translator(language)
  const dialog=initialMode==='dialogue'
  const canvas=useRef(),job=useRef(),preview=useRef()
  const [prepared,ready]=useState(null),[attempt,retry]=useState(0)
  const [error,fail]=useState(''),[progress,report]=useState(null)
  const [head,focus]=useState(false)
- const title=dialog?s('Dialogue to animation','Animar diálogo'):s('Live webcam','Cámara en directo')
+ const title=dialog?s('Dialogue to animation'):s('Live webcam')
  useEffect(()=>{
   const controller=new AbortController(),{signal}=controller
   ready(null);fail('')
@@ -53,21 +53,21 @@ export default function PerformanceDialog({initialMode,item,getModels,onGenerate
  const common={prepared,save,preview,s,t}
  return <Modal open={dismiss} title={title}>
   <div className="videoMotion performanceDialog">
-   <small>{item.name} · {s('Only this scene copy changes.','Solo cambia esta copia de la escena.')}</small>
+   <small>{item.name} · {s('Only this scene copy changes.')}</small>
    <div className="performanceBody">
     <div className="performanceView">
-     <canvas aria-label={s('Live character preview','Vista en directo del personaje')} ref={canvas}/>
+     <canvas aria-label={s('Live character preview')} ref={canvas}/>
      <button disabled={!prepared} onClick={()=>{preview.current?.focus(!head);focus(!head)}}>
-      {head?s('Full body','Cuerpo entero'):s('Face close-up','Primer plano')}</button>
+      {head?s('Full body'):s('Face close-up')}</button>
     </div>
     {prepared?<fieldset disabled={!!progress}>
      {dialog?<DialogueControls {...common} linkedAudio={linkedAudio}/>:<WebcamControls {...common}/>}
-    </fieldset>:!error&&<small role="status">{s('Preparing the rig…','Preparando el rig…')}</small>}
+    </fieldset>:!error&&<small role="status">{s('Preparing the rig…')}</small>}
    </div>
    {hint&&<small>{hint}</small>}
    {progress&&<small role="status">{t(progress.status)}</small>}
    {error&&<small role="alert" className="warning">{t(error)}</small>}
-   {!prepared&&error&&<button className="outline" onClick={()=>retry(attempt+1)}>{s('Try again','Reintentar')}</button>}
+   {!prepared&&error&&<button className="outline" onClick={()=>retry(attempt+1)}>{s('Try again')}</button>}
   </div>
  </Modal>
 }
@@ -89,7 +89,7 @@ export function TakeReview({capture,preview,time,seek,audio,s}){
   if(player){
    player.addEventListener('pause',pause)
    player.currentTime=start+time
-   player.play().catch(()=>{if(active){fail(s('Cannot play this audio.','No se pudo reproducir el audio.'));play(false)}})
+   player.play().catch(()=>{if(active){fail(s('Cannot play this audio.'));play(false)}})
   }
   function pause(){if(active)play(false)}
   function tick(now){
@@ -105,10 +105,10 @@ export function TakeReview({capture,preview,time,seek,audio,s}){
  return <div className="performanceReview">
   <div className="row">
    <button className="outline" onClick={()=>{if(time>=duration)seek(0);play(!playing)}}>
-    {playing?s('Pause','Pausa'):audio?s('Preview with audio','Ver con audio'):s('Play take','Reproducir toma')}</button>
+    {playing?s('Pause'):audio?s('Preview with audio'):s('Play take')}</button>
    <output>{time.toFixed(2)} / {duration.toFixed(2)} s</output>
   </div>
-  <input aria-label={s('Review take','Revisar toma')} type="range" min="0" max={duration} step=".01" value={time}
+  <input aria-label={s('Review take')} type="range" min="0" max={duration} step=".01" value={time}
    onChange={e=>{play(false);seek(+e.target.value)}}/>
   {error&&<small className="warning" role="alert">{error}</small>}
  </div>

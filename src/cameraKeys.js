@@ -2,7 +2,12 @@
 // mouse. Arrow keys orbit, Shift with arrows pans, plus and minus zoom.
 import {Spherical,Vector3} from 'three'
 
-export const cameraKeyHint=' Keys: arrows orbit, Shift and arrows pan, plus and minus zoom.'
+import {translator} from './languages.js'
+
+// The 3D views are built outside React, so their spoken descriptions read
+// the language from the page. They update the next time the view is built.
+export const pageText=()=>translator(document.documentElement.lang)
+export const cameraKeyHint=()=>' '+pageText()('Keys: arrows orbit, Shift and arrows pan, plus and minus zoom.')
 const TURN=Math.PI/24,ZOOM=1.12,SLIDE=.06
 const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
 

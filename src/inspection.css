@@ -19,3 +19,4 @@ dialog:has(.assetInspection){width:min(850px,calc(100% - 24px))}
 .assetInspection .inspectionWarning{display:block;text-align:left;padding:.35rem 0;text-decoration:underline;text-underline-offset:.2em}
 .inspectPass{font-weight:600;color:var(--green)}
 @media(max-width:700px){.inspectionBody{grid-template-columns:minmax(0,1fr)}}
+.rendererTag{display:block;margin-top:.35rem;color:var(--muted,#9aa3b2)}

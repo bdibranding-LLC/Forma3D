@@ -55,6 +55,7 @@ import {translator,useAppearance} from './locale.js'
 import './appearance.css'
 import './settings.css'
 import SaveStatus from './SaveStatus.jsx'
+import {convertModel} from './modelFormats.js'
 
 const icons=[Picture,ScanFace,UserRound,Shirt,Bone,PersonStanding,Mountain,Box]
 const settingsTabs={settings:'blender',reportProblem:'about',apiKeys:'keys',gameSettings:'game',generalSettings:'general',storageSettings:'storage'}
@@ -72,13 +73,13 @@ function Header({db,save,saveIssue,choose,open,retry,stepBack,compare,loading,mi
   <div ref={menu} className="switcher">
    <button className="selectName" onClick={()=>setShow(!show)} aria-expanded={show}><Folder/><span>{db.projects.find(p=>p.id===db.current).name}</span><ChevronDown size={17}/></button>
    {show&&<div className="dropdown">
-    <button className="menuTitle" disabled={loading||save!=='Saved locally'} onClick={browse}><FolderOpen/>{language==='es'?'Explorar proyectos':'Browse projects'}</button>
-    <button disabled={loading} onClick={()=>{open('portable');setShow(false)}}><FolderOpen/>{language==='es'?'Abrir .forma3d':'Open .forma3d'}</button>
+    <button className="menuTitle" disabled={loading||save!=='Saved locally'} onClick={browse}><FolderOpen/>{translator(language)('Browse projects')}</button>
+    <button disabled={loading} onClick={()=>{open('portable');setShow(false)}}><FolderOpen/>{translator(language)('Open .forma3d')}</button>
     {db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
     {!missing&&libraryProjects([current]).length>0&&<button className="menuEnd" onClick={()=>{open('place');setShow(false)}}><Layers3/>{t('Add to scene')}</button>}
     {!missing&&<button className="menuEnd" onClick={()=>{open('files');setShow(false)}}><FolderOpen/>{t('Project settings')}</button>}
     <button onClick={()=>{open('settings');setShow(false)}}><SettingsIcon/>{t('App settings')}</button>
-    <button onClick={()=>{open('shortcuts');setShow(false)}}><Keyboard/>{language==='es'?'Atajos de teclado':'Keyboard shortcuts'}</button></div>}
+    <button onClick={()=>{open('shortcuts');setShow(false)}}><Keyboard/>{translator(language)('Keyboard shortcuts')}</button></div>}
   </div>
   {!missing&&<div className="editBar">
    <button className="icon" aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')} disabled={loading||!timeline(db).past.length} onClick={()=>stepBack(false)}><Undo2/></button>
@@ -188,9 +189,7 @@ function App(){
   try{
    const result=await openSelection(id)
    if(!result)return
-   if(result.summary)return notify(preferences.language==='es'?
-    'Los proyectos cambiaron. Revisa la lista actualizada y vuelve a elegir.':
-    'Projects changed. Review the updated list and choose again.')
+   if(result.summary)return notify(translator(preferences.language)('Projects changed. Review the updated list and choose again.'))
    if(action==='sample')await openSample(result.db.projects)
    else if(action)open(action)
    else{modeTo(initialView(activeProject(result.db)));window.scrollTo(0,0)}
@@ -213,7 +212,7 @@ function App(){
  const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} project={db?activeProject(db):null} projects={db?.projects||summary?.projects||[]} save={save} flush={flush} loading={loading}
    close={()=>open(null)} recovery={db?()=>open('recovery'):summary?()=>fromPicker(null,'recovery'):null}
    changed={next=>{if((!db&&!summary)||next.reload){location.reload();return}
-    configure(next.preferences);open(null);notify(next.preferences.language==='es'?'Configuración guardada':'Settings saved')}}/>
+    configure(next.preferences);open(null);notify(translator(next.preferences.language)('Settings saved'))}}/>
  if(summary)return <Preferences.Provider value={preferences}><div className="shell">
   <ProjectPicker db={summary} choose={id=>fromPicker(id)} busy={loading} notice={message}
    open={action=>settingsTabs[action]?open(action):fromPicker(null,action)}/>
@@ -221,7 +220,7 @@ function App(){
  </div></Preferences.Provider>
  if(!db)return <Preferences.Provider value={preferences}><div className="boot">{error?<><p>{t('Could not open your local projects.')} {error}</p>
   <button className="primary" onClick={()=>location.reload()}>{t('Retry')}</button>
-  <button className="outline" onClick={()=>open('startupRecovery')}>{preferences.language==='es'?'Abrir una copia de seguridad':'Open a backup'}</button>
+  <button className="outline" onClick={()=>open('startupRecovery')}>{translator(preferences.language)('Open a backup')}</button>
   <button className="outline" onClick={()=>open('settings')}>{t('Settings')}</button>
   {modal==='startupRecovery'&&<StartupRecovery close={()=>open(null)}/>}{settings}</>:t('Opening Forma3D…')}</div></Preferences.Provider>
  const p=db.projects.find(c=>c.id===db.current)
@@ -261,13 +260,16 @@ function App(){
   showResults(null)
   busy(true)
   try{
+   let missing=0
    const result=await runImportBatch(batch,async file=>{
+    file=await convertModel(file)
+    missing+=file.missingPictures||0
     const type=batch.mode==='object'?objectFileKind(file.name):batch.kind
-    if(!type)throw Error(t('Choose a GLB, OBJ, PNG, JPEG or WebP file.'))
+    if(!type)throw Error(t('Choose a GLB, OBJ, VRM, USD, PNG, JPEG or WebP file.'))
     const item=await upload(file,type,batch.stage)
     const copy=await inspect(item)
     const current=currentDb.current,project=activeProject(current,batch.id)
-    if(!project)throw Error(preferences.language==='es'?'El proyecto original ya no está disponible.':'The original project is no longer available.')
+    if(!project)throw Error(translator(preferences.language)('The original project is no longer available.'))
     const time=Date.now()
     setDb(old=>editProject(old,batch.id,target=>{
      const patch=attachImport(target,item,copy)
@@ -275,7 +277,7 @@ function App(){
     },time))
     if(current.current===batch.id&&project.stage===batch.stage)modeTo(isPhoto(item)?'Portrait':isVideo(item)?'Motion':'3D model')
    },replacement)
-   if(result.rows.length===1&&result.rows[0].added)notify(t('File added to {name}.',{name:batch.name}))
+   if(result.rows.length===1&&result.rows[0].added)notify(missing?t('File added. Pictures stored outside the file were left out.'):t('File added to {name}.',{name:batch.name}))
    else showResults(result)
   }finally{busy(false)}
  }
@@ -318,7 +320,8 @@ function App(){
   if(!file||loading||p.instances.length>=sceneLimit)return
   busy(true)
   try{
-   if(objectFileKind(file.name)!=='Prop')throw Error(t('Choose a self-contained GLB or plain OBJ.'))
+   file=await convertModel(file)
+   if(objectFileKind(file.name)!=='Prop')throw Error(t('Choose a GLB, OBJ, VRM or USD file.'))
    const object=kind==='object'
    const mesh=await upload(file,object?'Prop':'Body',object?OBJECT_STAGE:3)
    const stem=file.name.replace(/\.[^.]+$/,'').trim().slice(0,54)||t('Model')
@@ -352,7 +355,7 @@ function App(){
   <Header db={db} save={save} saveIssue={saveIssue} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
   {missing?<section className="empty">
    <h2>{t('This character needs the local {asset}.',{asset:t(missing)})}</h2>
-   <p>{preferences.language==='es'?'Busca una versión compatible o restaura los archivos que faltan.':'Check for a compatible version or restore the missing files.'}</p>
+   <p>{translator(preferences.language)('Check for a compatible version or restore the missing files.')}</p>
    <button className="primary" onClick={()=>open('history')}><History/>{t('Version history')}</button>
    <button className="outline" onClick={()=>open('create')}><Plus/>{t('Create a blank character')}</button>
   </section>:p.mode==='scene'?<SceneWorkspace key={p.id} {...common} projects={db.projects} choose={switchProject} drawer={modal==='workflow'} importAsset={importAsset}/>:
@@ -366,9 +369,9 @@ function App(){
   </main>}
   </>}
   {settings}
-  {modal==='portable'&&<Modal title={preferences.language==='es'?'Abrir .forma3d':'Open .forma3d'} open={()=>{if(!loading)open(null)}}>
+  {modal==='portable'&&<Modal title={translator(preferences.language)('Open .forma3d')} open={()=>{if(!loading)open(null)}}>
    <OpenPortable busy={loading} save={save} setBusy={busy} importPortable={importPortable} opened={project=>{
-    setWardrobe(false);showRestored(project);notify((preferences.language==='es'?'Copia abierta · ':'Opened copy · ')+project.name)
+    setWardrobe(false);showRestored(project);notify((translator(preferences.language)('Opened copy · '))+project.name)
    }}/>
   </Modal>}
   {review&&<ImportCleanup key={review.id} review={review}/>}
@@ -390,7 +393,7 @@ function App(){
    if(!chosen)return
    showRestored(chosen)
    const kept=copies.length===1?t('Local edits opened in a new project.'):
-    preferences.language==='es'?'Se crearon '+copies.length+' copias locales.':'Created '+copies.length+' local copies.'
+    t('Created {count} local copies.',{count:copies.length})
    notify(action==='copy'?kept:t('Loaded the latest workspace.'))
   }}/>}
   </EditorErrors>
@@ -399,6 +402,8 @@ function App(){
 returnDialogFocus()
 const view=createRoot(document.getElementById('root'))
 async function start(){
+ // Preferences are not loaded yet, so these two screens follow the browser.
+ const t=translator((navigator.language||'en').slice(0,2))
  try{
   if(await openEditor()){
    window.removeEventListener('hashchange',start)
@@ -406,12 +411,12 @@ async function start(){
    return
   }
  }catch{
-  view.render(<div className="boot"><h1>Forma3D</h1><p>Check that Forma3D is running and this tab allows local storage.</p>
-   <button className="primary" onClick={()=>location.reload()}>Retry</button></div>)
+  view.render(<div className="boot"><h1>Forma3D</h1><p>{t('Check that Forma3D is running and this tab allows local storage.')}</p>
+   <button className="primary" onClick={()=>location.reload()}>{t('Retry')}</button></div>)
   return
  }
- view.render(<div className="boot"><h1>Forma3D</h1><p>Open the private link from the Forma3D terminal.</p>
-  <p>Press Enter in that terminal for a fresh link. Each link works once for two minutes.</p></div>)
+ view.render(<div className="boot"><h1>Forma3D</h1><p>{t('Open the private link from the Forma3D terminal.')}</p>
+  <p>{t('Press Enter in that terminal for a fresh link. Each link works once for two minutes.')}</p></div>)
 }
 // Reusing a tab at the same address changes only the fragment. Once mounted,
 // the editor refreshes its session in place to preserve pending edits.

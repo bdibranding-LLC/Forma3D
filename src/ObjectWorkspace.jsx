@@ -1,23 +1,24 @@
 import React,{useState} from 'react'
-import {Box,Download,Folder,ImagePlus,Layers,Rotate3D,Scan,Square,Play,X} from 'lucide-react'
+import {Box,Download,Folder,ImagePlus,Layers,Rotate3D,Square,Play,X} from 'lucide-react'
 import MaterialEditor from './MaterialEditor.jsx'
+import ModifierStack,{VectorField} from './ModifierStack.jsx'
 import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
 import {asset} from './storage.js'
 import {included,isMesh,isPhoto} from './model.js'
 import {editObject} from './objectModel.js'
 import {FileList,ImportButton,Transform} from './Inspector.jsx'
-import TransformInput from './TransformInput.jsx'
 import GenerateModel from './GenerateModel.jsx'
 import rockUrl from './scans/Rock-07.glb?url'
 import {editorHeaders} from './editorSession.js'
 import Viewport from './Viewport.jsx'
 import './object.css'
+import {modelFiles} from './modelFormats.js'
 
 function ObjectRail({drawer,open,p,add,t,...props}){
  const [fetching,fetchScan]=useState(false)
  const [error,fail]=useState('')
- const spanish=usePreferences().language==='es'
+ const tr=translator(usePreferences().language)
  async function rock(){
   fetchScan(true);fail('')
   try{
@@ -28,7 +29,7 @@ function ObjectRail({drawer,open,p,add,t,...props}){
   }catch(e){fail(e.message)}finally{fetchScan(false)}
  }
  const groups=[
-  [Layers,'Objects',p.files.filter(isMesh),'Import model','.glb,.obj'],
+  [Layers,'Objects',p.files.filter(isMesh),'Import model',modelFiles],
   [ImagePlus,'Reference photos',p.files.filter(isPhoto),'Add photos','.png,.jpg,.jpeg,.webp']
  ]
  return <aside className={'rail objectRail'+(drawer?' drawer':'')}>
@@ -40,24 +41,14 @@ function ObjectRail({drawer,open,p,add,t,...props}){
    <FileList {...props} p={p} files={files}/>
    <ImportButton label={label} accept={accept} loading={props.loading} add={files=>{open(null);add(files)}}/>
    {name==='Objects'&&<details className="scanSource">
-    <summary>{spanish?'Objetos escaneados':'Scanned objects'}</summary>
-    <button className="outline full" disabled={fetching||props.loading} onClick={rock}>{spanish?'Añadir roca 07':'Add Rock 07'}</button>
+    <summary>{tr('Scanned objects')}</summary>
+    <button className="outline full" disabled={fetching||props.loading} onClick={rock}>{tr('Add Rock 07')}</button>
     <small>Poly Haven · Jenelle van Heerden · CC0</small>
     {error&&<small role="alert">{error}</small>}
    </details>}
   </section>)}
   <div className="railFooter"><button onClick={()=>open('files')}><Folder/>{t('Project files')}</button></div>
  </aside>
-}
-
-function VectorField({label,value,onChange,min,max}){
- return <div>
-  <small>{label}</small>
-  <div className="vector">{value.map((n,i)=><label key={i}>{'XYZ'[i]}
-   <TransformInput step=".01" min={min} max={max} value={n} aria-label={label+' '+'XYZ'[i]}
-    change={next=>onChange(value.map((v,k)=>i===k?next:v))}/>
-  </label>)}</div>
- </div>
 }
 
 function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading,slots,selection,select}){
@@ -68,13 +59,8 @@ function ObjectEditor({p,file,update,t,playing,play,canPlay,reviewImport,loading
    <a className="icon" href={asset(file)} download={file.name} title={t(file.cleanup?'Download cleaned copy':'Download original')} aria-label={t(file.cleanup?'Download cleaned copy':'Download original')}><Download/></a>
   </div>
   <small>{file.type.toUpperCase()} · {(file.size/1048576).toFixed(1)} MB{!file.enabled&&' · '+t('Hidden')}</small>
-  <Transform p={p} update={update} file={file} title="Transform" reviewImport={reviewImport} loading={loading}/>
-  <section className="objectGroup">
-   <div className="row"><strong><Scan/>{t('Shape')}</strong>
-    <button className="textButton" disabled={!edits.size} onClick={()=>change({size:undefined})}>{t('Reset shape')}</button>
-   </div>
-   <VectorField label={t('Stretch by axis')} value={edits.size||[1,1,1]} min={.01} max={100} onChange={size=>change({size})}/>
-  </section>
+  <Transform p={p} update={update} file={file} title={t('Transform')} reviewImport={reviewImport} loading={loading}/>
+  <ModifierStack file={file} change={change} t={t}/>
   <MaterialEditor {...{file,update,t,slots,selection,select}}/>
   <section className="objectGroup">
    <div className="row"><strong><Rotate3D/>{t('Pivot & motion')}</strong>
@@ -140,8 +126,8 @@ export default function ObjectWorkspace(props){
      <GenerateModel {...props} primary/>
       <small>{t('Meshy and Tripo3D require an API key and credits. Review your photos before sending.')}</small>
       <div className="objectOffline"><strong>{t('Already have a model?')}</strong>
-       <ImportButton label="Import a 3D object" accept=".glb,.obj" add={add} loading={loading}/>
-       <small>{t('Self-contained GLB or plain OBJ')} · {t('up to 200 MB')}</small>
+       <ImportButton label={t('Import a 3D object')} accept={modelFiles} add={add} loading={loading}/>
+       <small>{t('GLB, OBJ, VRM or USD')} · {t('up to 200 MB')}</small>
       </div>
     </div>}
    </div>

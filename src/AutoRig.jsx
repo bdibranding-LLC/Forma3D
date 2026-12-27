@@ -1,3 +1,5 @@
+import {translator} from './locale.js'
+import VrmDownload from './VrmDownload.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {Download,X} from 'lucide-react'
 import * as T from 'three'
@@ -7,10 +9,10 @@ import {api,asset,download} from './storage.js'
 import {usePreferences} from './preferences.jsx'
 import {attachRig,createHumanoidRig,initialGuides,readHumanoid,rigDefaults,rigGLB,rigGuides,testRigPose} from './humanoidRig.js'
 
-const names={height:['Height','Estatura'],shoulder:['Shoulder level','Altura de hombros'],width:['Shoulder span','Distancia al hombro'],
- elbow:['Elbow along arm','Posición del codo'],wrist:['Wrist level','Altura de muñecas'],reach:['Wrist reach','Alcance de muñecas'],
- hips:['Hip level','Altura de caderas'],stance:['Leg spacing','Separación de piernas'],knee:['Knee level','Altura de rodillas'],
- depth:['Skeleton depth','Profundidad del esqueleto']}
+const names={height:['Height##body'],shoulder:['Shoulder level'],width:['Shoulder span'],
+ elbow:['Elbow along arm'],wrist:['Wrist level'],reach:['Wrist reach'],
+ hips:['Hip level'],stance:['Leg spacing'],knee:['Knee level'],
+ depth:['Skeleton depth']}
 
 function preview(canvas){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -96,7 +98,7 @@ function RigDialog({file,update,modeTo,close,s}){
   modal.showModal()
   async function fetchModel(){
    const response=await fetch(asset(file),{signal,redirect:'error'})
-   if(!response.ok)throw Error(s('Cannot read this body.','No se puede leer este cuerpo.'))
+   if(!response.ok)throw Error(s('Cannot read this body.'))
    model=await readHumanoid(await response.arrayBuffer(),file.type)
    if(signal.aborted)return disposeModel(model)
    viewer.current=preview(canvas.current)
@@ -132,52 +134,50 @@ function RigDialog({file,update,modeTo,close,s}){
   }catch(e){if(alive.current)warn(e.message)}
   finally{if(alive.current)wait(false)}
  }
- return <dialog className="bodyDialog" ref={dialog} aria-label={s('Auto-rig body','Rig automático')}
+ return <dialog className="bodyDialog" ref={dialog} aria-label={s('Auto-rig body')}
   onCancel={e=>{e.preventDefault();if(!busy)close()}}>
   <div className="modalInner">
-   <div className="row"><h1>{s('Auto-rig body','Rig automático')}</h1>
-    <button className="icon" aria-label={s('Close','Cerrar')} disabled={busy} onClick={close}><X/></button></div>
-   <small>{file.name} · {s('Use one upright humanoid with arms spread. Match the joints, then check the bend. Fingers are fitted to open hands automatically.',
-    'Usa un humanoide de pie con brazos separados. Alinea las articulaciones y comprueba la flexión. Los dedos se adaptan automáticamente a las manos abiertas.')}</small>
+   <div className="row"><h1>{s('Auto-rig body')}</h1>
+    <button className="icon" aria-label={s('Close')} disabled={busy} onClick={close}><X/></button></div>
+   <small>{file.name} · {s('Use one upright humanoid with arms spread. Match the joints, then check the bend. Fingers are fitted to open hands automatically.')}</small>
    <div className="bodyEditor rigEditor">
     <div className="bodySample">
-     <canvas ref={canvas} aria-label={s('Rig preview','Vista del rig')}/>
+     <canvas ref={canvas} aria-label={s('Rig preview')}/>
      <div className="bodyView row">
-      <select aria-label={s('Rig view','Vista del rig')} onChange={e=>viewer.current?.frame(e.target.value)} disabled={!source}>
-       <option value="">{s('Full body','Cuerpo entero')}</option>
-       <option value="Right">{s('Right hand','Mano derecha')}</option>
-       <option value="Left">{s('Left hand','Mano izquierda')}</option>
+      <select aria-label={s('Rig view')} onChange={e=>viewer.current?.frame(e.target.value)} disabled={!source}>
+       <option value="">{s('Full body')}</option>
+       <option value="Right">{s('Right hand')}</option>
+       <option value="Left">{s('Left hand')}</option>
       </select>
       <button aria-pressed={pose} onClick={()=>test(!pose)} disabled={!source||busy}>
-       {pose?s('Rest pose','Pose de reposo'):s('Test bend','Probar flexión')}</button>
+       {pose?s('Rest pose'):s('Test bend')}</button>
      </div>
     </div>
     <fieldset disabled={busy||!source}>
-     <label className="field">{s('Turn to face forward','Girar hacia delante')}
+     <label className="field">{s('Turn to face forward')}
       <select value={opt.yaw} onChange={e=>change({...opt,yaw:+e.target.value})}>
        {[0,90,180,270].map(a=><option key={a} value={a}>{a}°</option>)}</select></label>
      <div className="row">
-      <button className="outline" onClick={()=>change({...opt,wrist:52,reach:86})}>{s('A pose','Pose A')}</button>
-      <button className="outline" onClick={()=>change({...opt,wrist:opt.shoulder,reach:82})}>{s('T pose','Pose T')}</button>
-      <button className="textButton" onClick={()=>change(rigDefaults)}>{s('Reset','Restablecer')}</button>
+      <button className="outline" onClick={()=>change({...opt,wrist:52,reach:86})}>{s('A pose')}</button>
+      <button className="outline" onClick={()=>change({...opt,wrist:opt.shoulder,reach:82})}>{s('T pose')}</button>
+      <button className="textButton" onClick={()=>change(rigDefaults)}>{s('Reset')}</button>
      </div>
      <div className="bodyDetail">
       <label className="filmSwitch">
        <input type="checkbox" checked={opt.newHands===true} onChange={e=>change({...opt,newHands:e.target.checked})}/>
-       {s('Build new hands','Crear manos nuevas')}
+       {s('Build new hands')}
       </label>
-      {opt.newHands?<><small>{s('Replaces the mesh beyond both wrist guides on the rigged copy. Check each wrist before saving.',
-       'Reemplaza la malla a partir de las muñecas en la copia con rig. Comprueba ambas antes de guardar.')}</small>
-       <label className="row">{s('Hand color','Color de manos')}
+      {opt.newHands?<><small>{s('Replaces the mesh beyond both wrist guides on the rigged copy. Check each wrist before saving.')}</small>
+       <label className="row">{s('Hand color')}
         <input type="color" value={opt.handColor??'#ba8368'} onChange={e=>change({...opt,handColor:e.target.value})}/>
        </label>
        <label className="bodySlider">
-        <span className="row">{s('Hand size','Tamaño de manos')}<output>{opt.handSize??100}%</output></span>
-        <input type="range" min="65" max="140" value={opt.handSize??100} aria-label={s('Hand size','Tamaño de manos')}
+        <span className="row">{s('Hand size')}<output>{opt.handSize??100}%</output></span>
+        <input type="range" min="65" max="140" value={opt.handSize??100} aria-label={s('Hand size')}
          onChange={e=>change({...opt,handSize:+e.target.value})}/>
        </label>
-      </>:ready===opt&&<small>{count===52?s('Both hands fitted. Check the bend before saving.','Ambas manos ajustadas. Comprueba la flexión antes de guardar.'):
-       s('For missing or fused fingers, check wrist placement and build new hands.','Si faltan dedos o están unidos, ajusta las muñecas y crea manos nuevas.')}</small>}
+      </>:ready===opt&&<small>{count===52?s('Both hands fitted. Check the bend before saving.'):
+       s('For missing or fused fingers, check wrist placement and build new hands.')}</small>}
      </div>
      {Object.entries(rigGuides).map(([key,[min,max]])=><label key={key} className="bodySlider">
       <span className="row">{s(...names[key])}<output>{opt[key]}{key==='height'?' cm':'%'}</output></span>
@@ -187,28 +187,29 @@ function RigDialog({file,update,modeTo,close,s}){
     </fieldset>
    </div>
    {error?<small role="alert" className="warning">{error}</small>:<small role="status">
-    {!source?s('Loading body…','Cargando cuerpo…'):ready===opt?
-     count+' '+s('bones','huesos')+' · '+s('Drag to rotate','Arrastra para girar'):s('Fitting…','Ajustando…')}
+    {!source?s('Loading body…'):ready===opt?
+     count+' '+s('bones')+' · '+s('Drag to rotate'):s('Fitting…')}
    </small>}
    <div className="actions">
-    <button disabled={ready!==opt||busy} className="outline" onClick={()=>save(false)}><Download/>{s('Download rigged GLB','Descargar GLB con rig')}</button>
-    <button disabled={ready!==opt||busy} className="primary" onClick={()=>save(true)}>{busy?s('Saving…','Guardando…'):s('Add rigged copy','Añadir copia con rig')}</button>
+    <button disabled={ready!==opt||busy} className="outline" onClick={()=>save(false)}><Download/>{s('Download rigged GLB')}</button>
+    <button disabled={ready!==opt||busy} className="primary" onClick={()=>save(true)}>{busy?s('Saving…'):s('Add rigged copy')}</button>
    </div>
   </div>
  </dialog>
 }
 
 export default function AutoRig({p,loading,...props}){
- const {language}=usePreferences(),s=(en,es)=>language==='es'?es:en
+ const {language}=usePreferences(),s=translator(language)
  const [open,setOpen]=useState(false)
  const available=p.files.filter(f=>f.enabled&&['glb','obj'].includes(f.type)&&!f.bodySettings&&!f.videoMotion&&!f.walkCycle)
  const file=available.find(f=>f.key===p.active&&['Body','Other part'].includes(f.kind))??available.find(f=>f.kind==='Body')
  if(!file)return null
- if(file.autoRig)return <div className="genJob"><strong>{s('Rigged body','Cuerpo con rig')} · {file.boneCount??22} {s('bones','huesos')}</strong>
-  <a className="textButton" href={asset(file)} download={file.name}><Download/>{s('Download rigged GLB','Descargar GLB con rig')}</a>
-  <small>{s('Add this character to a scene to record a video take.','Añade este personaje a una escena para grabar una toma.')}</small></div>
+ if(file.autoRig)return <div className="genJob"><strong>{s('Rigged body')} · {file.boneCount??22} {s('bones')}</strong>
+  <a className="textButton" href={asset(file)} download={file.name}><Download/>{s('Download rigged GLB')}</a>
+  <small>{s('Add this character to a scene to record a video take.')}</small>
+  <VrmDownload file={file} name={p.name} disabled={loading} s={s}/></div>
  return <>
-  <button className="outline full" disabled={loading} onClick={()=>setOpen(true)}>{s('Auto-rig body','Rig automático')}</button>
+  <button className="outline full" disabled={loading} onClick={()=>setOpen(true)}>{s('Auto-rig body')}</button>
   {open&&<RigDialog key={file.key} {...props} file={file} s={s} close={()=>setOpen(false)}/>}
  </>
 }

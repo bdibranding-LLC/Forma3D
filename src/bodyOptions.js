@@ -6,8 +6,8 @@ export const filmDefaults=Object.freeze({
  definition:.6,asymmetry:.7,maturity:.25,freckles:.2,vascularity:.45,sweat:.1,
  strands:.65,flyaways:.3,lashes:.55,beard:'none'
 })
-export const filmBeards={none:['Clean shave','Afeitado'],stubble:['Stubble','Barba de un día'],
- short:['Short beard','Barba corta'],moustache:['Moustache','Bigote']}
+export const filmBeards={none:['Clean shave'],stubble:['Stubble'],
+ short:['Short beard'],moustache:['Moustache']}
 
 export function filmRecord(value){
  const invalid='Check Portrait film detail settings.'
@@ -31,18 +31,18 @@ export const bodyDefaults={
 }
 
 export const bodyChoices={
- detail:{detailed:['Detailed','Detallado'],game:['Game','Juego'],portrait:['Portrait','Retrato']},
+ detail:{detailed:['Detailed'],game:['Game'],portrait:['Portrait']},
  head:{
-  oval:['Oval','Ovalado'],square:['Square','Cuadrado'],
-  round:['Round','Redondo'],tapered:['Tapered','Afinado']
+  oval:['Oval'],square:['Square'],
+  round:['Round'],tapered:['Tapered']
  },
  hair:{
-  crop:['Close crop','Corto'],sweep:['Side sweep','De lado'],
-  curls:['Curls','Rizos'],bob:['Bob','Media melena'],
-  bun:['High bun','Moño alto'],bald:['Bald','Sin pelo']
+  crop:['Close crop'],sweep:['Side sweep'],
+  curls:['Curls'],bob:['Bob'],
+  bun:['High bun'],bald:['Bald']
  },
  outfit:{
-  tee:['Sport tee','Camiseta'],crew:['Sweatshirt','Sudadera'],
-  jacket:['Track jacket','Chaqueta'],utility:['Utility vest','Chaleco']
+  tee:['Sport tee'],crew:['Sweatshirt'],
+  jacket:['Track jacket'],utility:['Utility vest']
  }
 }

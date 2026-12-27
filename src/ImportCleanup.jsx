@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import React,{lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {Check,Eye,LoaderCircle,RefreshCw,Shapes} from 'lucide-react'
 import {api} from './storage.js'
@@ -37,7 +38,7 @@ export function useImportCleanup(preferences){
 }
 
 export default function ImportCleanup({review}){
- const {language,gameProfile,cleanupProfiles}=usePreferences(),s=(en,es)=>language==='es'?es:en
+ const {language,gameProfile,cleanupProfiles}=usePreferences(),s=translator(language)
  const dialog=useRef(),waiting=useRef(false)
  const [result,setResult]=useState(null),[saving,save]=useState(false)
  const [fitting,fit]=useState(false)
@@ -61,56 +62,52 @@ export default function ImportCleanup({review}){
   waiting.current=true;save(true)
   try{
    const copy=await api('cleanup','POST',{...input,preview})
-   if(!copy.asset)throw Error(s('Run cleanup again.','Repite la limpieza.'))
+   if(!copy.asset)throw Error(s('Run cleanup again.'))
    finish(copy)
   }catch(error){setResult({error:error.message});save(false);waiting.current=false}
  }
  function keep(){if(fitting)fit(false);else if(!waiting.current)finish(null)}
  return <dialog className={'genDialog importCleanup'+(fitting?' eyeFitOpen':'')} ref={dialog} onCancel={e=>{e.preventDefault();keep()}}
-  aria-label={s('Review model cleanup','Revisar limpieza de modelo')}>
+  aria-label={s('Review model cleanup')}>
   <div className="modalInner">
    <div className="importSource"><Shapes/><div>
-    <small>{profileNames[gameProfile]} · {s('Local GLB','GLB local')}</small>
+    <small>{profileNames[gameProfile]} · {s('Local GLB')}</small>
     <h1>{file.name}</h1>
    </div></div>
    {fitting?<Suspense fallback={<>
-    <p role="status"><LoaderCircle className="spin"/> {s('Opening eye editor…','Abriendo el editor de ojos…')}</p>
-    <button className="outline full" onClick={keep}>{s('Cancel','Cancelar')}</button>
+    <p role="status"><LoaderCircle className="spin"/> {s('Opening eye editor…')}</p>
+    <button className="outline full" onClick={keep}>{s('Cancel')}</button>
    </>}>
     <EyeFit asset={file.key} initial={turned?null:input.eyes} yaw={yaw} cancel={keep} review={eyes=>run(eyes,yaw)}/>
    </Suspense>:<>
-   {!result&&<p role="status"><LoaderCircle className="spin"/> {s('Preparing a copy in Blender…','Preparando una copia en Blender…')}</p>}
-   {mismatch&&<small role="alert" className="warning">{s('The eye settings or orientation changed. Review the fit again.',
-    'Cambió la configuración de los ojos o la orientación. Revisa el ajuste de nuevo.')}</small>}
+   {!result&&<p role="status"><LoaderCircle className="spin"/> {s('Preparing a copy in Blender…')}</p>}
+   {mismatch&&<small role="alert" className="warning">{s('The eye settings or orientation changed. Review the fit again.')}</small>}
    {result?.error&&<small role="alert" className="warning">
     {input.eyes&&result.error.startsWith('Adjust both eye boxes')?
-     s(result.error,'Ajusta los dos recuadros a las aberturas visibles de los ojos en la vista frontal e inténtalo de nuevo.'):result.error}
+     s('Adjust both eye boxes to fit the visible eye openings on the front of the head and try again.'):result.error}
    </small>}
-   {result?.protected&&<p>{s('This model contains a rig, animation or shape keys. Use the original to preserve them.',
-    'Este modelo contiene huesos, animación o formas faciales. Usa el original para conservarlos.')}</p>}
+   {result?.protected&&<p>{s('This model contains a rig, animation or shape keys. Use the original to preserve them.')}</p>}
    {preview&&<CleanupCompare input={input} preview={preview} s={s}/>}
    <div className="cleanupDecision">
    {result?.cleanup&&!mismatch&&<CleanupReport expanded value={result.cleanup}/>}
    {head&&(preview||input.eyes)&&<div className="eyeFitOption">
-    {input.eyes&&preview&&<small><span style={{backgroundColor:input.eyes.color}}/>{s('Static Forma3D eyes and individual lashes','Ojos estáticos de Forma3D y pestañas individuales')}</small>}
+    {input.eyes&&preview&&<small><span style={{backgroundColor:input.eyes.color}}/>{s('Static Forma3D eyes and individual lashes')}</small>}
     {result&&<button className="outline full" disabled={saving} onClick={()=>fit(true)}><Eye/>
-     {input.eyes?s('Adjust eyes and lashes','Ajustar ojos y pestañas'):s('Replace eyes and lashes','Reemplazar ojos y pestañas')}
+     {input.eyes?s('Adjust eyes and lashes'):s('Replace eyes and lashes')}
     </button>}
     {input.eyes&&<button className="textButton" disabled={saving} onClick={()=>run()}>
-     {s('Use regular cleanup','Usar limpieza normal')}</button>}
+     {s('Use regular cleanup')}</button>}
    </div>}
    {preview&&Object.keys(file.objectEdits?.materials??{}).some(i=>result.materialMap?.[i]==null)&&
-    <p className="warning" role="alert">{s('Some material names changed or are duplicated. Unmatched material edits stay on the original only.',
-     'Algunos nombres de materiales cambiaron o se repiten. Los ajustes sin coincidencia se conservan solo en el original.')}</p>}
-   {preview&&<p>{s('The original stays in the file list. Select either version to switch between them.',
-    'El original se conserva en la lista de archivos. Elige una versión para cambiar entre ellas.')}</p>}
-   {input.kind==='part'&&preview&&<small>{s('This part keeps its original size, pivot and orientation.','La pieza conserva su tamaño, pivote y orientación.')}</small>}
+    <p className="warning" role="alert">{s('Some material names changed or are duplicated. Unmatched material edits stay on the original only.')}</p>}
+   {preview&&<p>{s('The original stays in the file list. Select either version to switch between them.')}</p>}
+   {input.kind==='part'&&preview&&<small>{s('This part keeps its original size, pivot and orientation.')}</small>}
    {preview&&<button className="primary full" disabled={saving} onClick={accept}>
-    {saving?<LoaderCircle className="spin"/>:<Check/>}{s('Add cleaned copy','Añadir copia limpia')}</button>}
-   {result?.error&&<button className="outline full" onClick={()=>run(input.eyes,yaw)}><RefreshCw/>{s('Retry cleanup','Reintentar limpieza')}</button>}
+    {saving?<LoaderCircle className="spin"/>:<Check/>}{s('Add cleaned copy')}</button>}
+   {result?.error&&<button className="outline full" onClick={()=>run(input.eyes,yaw)}><RefreshCw/>{s('Retry cleanup')}</button>}
    <button className="outline full" disabled={saving} onClick={keep}>
-    {manual?s('Cancel','Cancelar'):s('Use original','Usar original')}</button>
-   <small>{s('Change automatic cleanup in Settings → Game Development.','Ajusta la limpieza automática en Ajustes → Desarrollo de juegos.')}</small>
+    {manual?s('Cancel'):s('Use original')}</button>
+   <small>{s('Change automatic cleanup in Settings → Game Development.')}</small>
    </div>
    </>}
   </div>

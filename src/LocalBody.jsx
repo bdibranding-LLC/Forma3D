@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {LoaderCircle,RotateCcw,Undo2,UserRoundPlus,X,ZoomIn,ZoomOut} from 'lucide-react'
 import {usePreferences} from './preferences.jsx'
@@ -20,26 +21,26 @@ const portraitTones=['#43291e','#502c23','#5c382b','#703e2e','#84503a','#965838'
 const pants=['#283243','#3e5067','#635343','#787654','#323033','#bfb8ac']
 const hairColors=['#251f20','#563625','#813e2e','#b17a42','#dfc89b','#a4a2a0']
 const eyeColors=['#352322','#4e3328','#996330','#587356','#5a809a','#81949b']
-const sections={body:['Body','Cuerpo'],head:['Head','Cabeza'],hair:['Hair','Pelo'],outfit:['Outfit','Ropa']}
-const portraitSections={body:sections.body,head:sections.head,skin:['Skin','Piel'],nose:['Nose','Nariz'],hair:sections.hair,outfit:sections.outfit}
+const sections={body:['Body','Cuerpo'],head:['Head'],hair:['Hair'],outfit:['Outfit']}
+const portraitSections={body:sections.body,head:sections.head,skin:['Skin'],nose:['Nose'],hair:sections.hair,outfit:sections.outfit}
 const inspecting=section=>section==='skin'||section==='nose'
 const closeUp=section=>section==='head'||section==='hair'||inspecting(section)
 
 const facialControls={
- definition:['Feature definition','Definición de rasgos'],asymmetry:['Facial asymmetry','Asimetría facial'],
- maturity:['Maturity and creases','Madurez y arrugas'],freckles:['Freckles','Pecas'],
- vascularity:['Vein visibility','Visibilidad de venas'],sweat:['Perspiration','Sudor']
+ definition:['Feature definition'],asymmetry:['Facial asymmetry'],
+ maturity:['Maturity and creases'],freckles:['Freckles'],
+ vascularity:['Vein visibility'],sweat:['Perspiration']
 }
 const strandControls={
- strands:['Fine strands','Mechones finos'],flyaways:['Flyaways','Pelos sueltos'],
- lashes:['Brows and lashes','Cejas y pestañas']
+ strands:['Fine strands'],flyaways:['Flyaways'],
+ lashes:['Brows and lashes']
 }
 function FilmControls({film,hair,cut,s,onChange}){
  const data={...filmDefaults,...film}
  const update=(key,value)=>onChange({...data,[key]:value})
  return <details className="designControls" open>
-  <summary>{hair?s('Strand detail','Detalle del pelo'):s('Face and skin','Rostro y piel')}</summary>
-  {hair&&<label>{s('Facial hair','Vello facial')}
+  <summary>{hair?s('Strand detail'):s('Face and skin')}</summary>
+  {hair&&<label>{s('Facial hair')}
    <select value={data.beard} onChange={e=>update('beard',e.target.value)}>
     {Object.entries(filmBeards).map(([key,title])=><option key={key} value={key}>{s(...title)}</option>)}
    </select>
@@ -51,10 +52,8 @@ function FilmControls({film,hair,cut,s,onChange}){
     <input type="range" aria-label={s(...title)} min={key==='asymmetry'?-100:0} max="100" step="5"
      value={Math.round(data[key]*100)} onChange={e=>update(key,+e.target.value/100)}/>
    </label>)}
-  <small>{hair?s('For moving tips, enable hair simulation in your scene. Extra strands increase the triangle count.',
-   'Activa la simulación de pelo en la escena para mover las puntas. Más mechones aumentan los triángulos.'):
-   s('Turn the head to check the profile. Fine skin detail is clearest in the saved 4K maps.',
-    'Gira la cabeza para revisar el perfil. El detalle de la piel se aprecia mejor en los mapas 4K guardados.')}</small>
+  <small>{hair?s('For moving tips, enable hair simulation in your scene. Extra strands increase the triangle count.'):
+   s('Turn the head to check the profile. Fine skin detail is clearest in the saved 4K maps.')}</small>
  </details>
 }
 
@@ -180,48 +179,44 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
     }}>{s(...label)}</button>)}
   </div>
  }
- return <><dialog ref={dialog} className={'bodyDialog'+(detailed?' portraitDialog':'')} aria-label={s('Local body','Cuerpo local')}
+ return <><dialog ref={dialog} className={'bodyDialog'+(detailed?' portraitDialog':'')} aria-label={s('Local body')}
   onCancel={e=>{e.preventDefault();requestClose()}}>
   <div className="modalInner">
-   <div className="row"><h1>{s('Create body locally','Crear cuerpo localmente')}</h1>
-    <button disabled={saving} className="icon" aria-label={s('Close','Cerrar')} onClick={requestClose}><X/></button></div>
+   <div className="row"><h1>{s('Create body locally')}</h1>
+    <button disabled={saving} className="icon" aria-label={s('Close')} onClick={requestClose}><X/></button></div>
    <div className="bodyEditor">
-    <div className="bodySample"><canvas ref={canvas} aria-label={s('Body preview','Vista previa del cuerpo')}/>
+    <div className="bodySample"><canvas ref={canvas} aria-label={s('Body preview')}/>
      {lens&&<PortraitLens s={s} view={view} status={resolution} inspect={inspect}/>}
      <div className="bodyView row">
-      <small>{s('Drag to rotate','Arrastra para girar')}</small>
+      <small>{s('Drag to rotate')}</small>
       <button onClick={()=>zoom(!portrait)}>{portrait?<ZoomOut/>:<ZoomIn/>}
-       {portrait?s('Full body','Cuerpo entero'):feature?s('Close-up','Primer plano'):s('Face','Cara')}</button>
+       {portrait?s('Full body'):feature?s('Close-up'):s('Face')}</button>
      </div>
     </div>
     <fieldset disabled={saving||fitting}>
      <div className="bodyDetail">
-      {choices('detail',s('Mesh detail','Detalle de malla'),
+      {choices('detail',s('Mesh detail'),
        <output aria-live="polite">{triangles==null?'…':
-        triangles.toLocaleString(s('en-US','es-ES'))+s(' triangles',' triángulos')}</output>)}
-      {settings.detail==='portrait'&&<div className="bodyChoices portraitPeople" role="group" aria-label={s('People','Personas')}>
-       <strong>{s('People','Personas')}{beforeReset?.person&&<button onClick={reset}><Undo2/>{s('Undo','Deshacer')}</button>}</strong>
+        triangles.toLocaleString(s('en-US'))+s(' triangles')}</output>)}
+      {settings.detail==='portrait'&&<div className="bodyChoices portraitPeople" role="group" aria-label={s('People')}>
+       <strong>{s('People')}{beforeReset?.person&&<button onClick={reset}><Undo2/>{s('Undo')}</button>}</strong>
        {portraitNames.map(name=><button key={name} onClick={()=>choosePerson(name)}>{name}</button>)}
       </div>}
-      {detailed&&!feature&&<small>{s('For Juniper and Slate, choose Open .forma3d → Scanned people.',
-       'Para importar a Juniper y Slate, elige Abrir .forma3d → Personas escaneadas.')}</small>}
+      {detailed&&!feature&&<small>{s('For Juniper and Slate, choose Open .forma3d → Scanned people.')}</small>}
       {settings.detail==='portrait'&&<label className="filmSwitch">
-       <input type="checkbox" aria-label={s('Film detail','Detalle de cine')} checked={!!settings.film} onChange={e=>{
+       <input type="checkbox" aria-label={s('Film detail')} checked={!!settings.film} onChange={e=>{
         if(settings.film)lastFilm.current=settings.film
         patch('film',e.target.checked?lastFilm.current:undefined)
         if(e.target.checked&&!closeUp(section)){setSection('head');zoom(true)}
        }}/>
-       {s('Film detail','Detalle de cine')}
-       <small>{s('Head and Hair controls','Controles de cabeza y pelo')}</small>
+       {s('Film detail')}
+       <small>{s('Head and Hair controls')}</small>
       </label>}
-      {!feature&&<small>{detailed?s(
-       `Edit at ${portraitPreviewSize} px. Skin and Nose show 4K close-ups. Face maps save at ${portraitMapSize} × ${portraitMapSize} px.`,
-       `Edita a ${portraitPreviewSize} px. Piel y Nariz muestran detalles en 4K. Los mapas se guardan a ${portraitMapSize} × ${portraitMapSize} px.`):
-       previous?s('Creates a new body and keeps the previous one in your files.',
-       'Crea un cuerpo nuevo y conserva el anterior en tus archivos.'):
-       s('Build offline without a photo or credits.','Crea sin conexión, sin foto ni créditos.')}</small>}
+      {!feature&&<small>{detailed?s('Edit at {preview} px. Skin and Nose show 4K close-ups. Face maps save at {map} × {map} px.',{preview:portraitPreviewSize,map:portraitMapSize}):
+       previous?s('Creates a new body and keeps the previous one in your files.'):
+       s('Build offline without a photo or credits.')}</small>}
      </div>
-     <div className="bodySections" role="group" aria-label={s('Customize character','Personalizar personaje')}>
+     <div className="bodySections" role="group" aria-label={s('Customize character')}>
       {Object.entries(detailed?portraitSections:sections).map(([key,label])=>
        <button key={key} aria-pressed={section===key} onClick={()=>{
         if(section!==key&&(!closeUp(key)||!closeUp(section)||key==='hair'))resetPose()
@@ -232,23 +227,23 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
      {feature&&<PortraitControls key={section} s={s} nasal={section==='nose'}
       value={section==='nose'?settings.nose:settings.complexion}
       onChange={v=>patch(section==='nose'?'nose':'complexion',v)}
-      palette={colors('skin',s('Skin tone','Tono de piel'),portraitTones)}/>}
+      palette={colors('skin',s('Skin tone'),portraitTones)}/>}
      {section==='body'&&<>
-      {slider('height',s('Height','Estatura'),150,210,'cm')}
-      {slider('build',s('Build','Complexión'),80,120,'%')}
-      {slider('shoulders',s('Shoulder width','Ancho de hombros'),80,120,'%')}
-      {colors('skin',s('Skin tone','Tono de piel'),skinTones)}
+      {slider('height',s('Height##body'),150,210,'cm')}
+      {slider('build',s('Build##body'),80,120,'%')}
+      {slider('shoulders',s('Shoulder width'),80,120,'%')}
+      {colors('skin',s('Skin tone'),skinTones)}
      </>}
      {section==='head'&&<>
       {settings.detail==='portrait'&&<div className="bodyExpression">
-       <label className="bodySlider">{s('Expression preview','Vista previa de expresión')}
-        <select aria-label={s('Expression preview','Vista previa de expresión')} value={expression} onChange={e=>{select(e.target.value);setStrength(100)}}>
+       <label className="bodySlider">{s('Expression preview')}
+        <select aria-label={s('Expression preview')} value={expression} onChange={e=>{select(e.target.value);setStrength(100)}}>
          {Object.entries(expressions).map(([key,label])=><option value={key} key={key}>{s(...label)}</option>)}
         </select>
        </label>
        <label className="bodySlider">
-        <span className="row">{s('Intensity','Intensidad')}<output>{expression==='neutral'?'—':strength+'%'}</output></span>
-        <input aria-label={s('Intensity','Intensidad')} type="range" min="0" max="100" disabled={expression==='neutral'}
+        <span className="row">{s('Intensity')}<output>{expression==='neutral'?'—':strength+'%'}</output></span>
+        <input aria-label={s('Intensity')} type="range" min="0" max="100" disabled={expression==='neutral'}
          value={expression==='neutral'?0:strength} onChange={e=>setStrength(+e.target.value)}/>
        </label>
        <button className="outline" disabled={!ready||triangles==null} onClick={()=>{
@@ -257,34 +252,34 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
          compare(true)
         }catch(e){warn(e.message)}
        }}>
-        {s('Compare expressions','Comparar expresiones')}
+        {s('Compare expressions')}
        </button>
-       <small>{s('Your character saves with a neutral expression.','El personaje se guarda con una expresión neutra.')}</small>
+       <small>{s('Your character saves with a neutral expression.')}</small>
       </div>}
-      {choices('head',s('Head shape','Forma de la cabeza'))}
+      {choices('head',s('Head shape'))}
       {detailed&&<FaceProportions s={s} value={settings.features} onChange={v=>patch('features',v)} focus={v=>{inspect(v);zoom(true)}}/>}
       {settings.detail==='portrait'&&settings.film&&<FilmControls film={settings.film} s={s} onChange={v=>patch('film',v)}/>}
       {settings.detail==='portrait'&&<PhotoLikeness s={s} busy={fitting} wait={setFitting} value={settings.likeness} onChange={v=>patch('likeness',v)}/>}
-      {colors('skin',s('Skin tone','Tono de piel'),skinTones)}
-      {colors('eyes',s('Eye color','Color de ojos'),eyeColors)}
+      {colors('skin',s('Skin tone'),skinTones)}
+      {colors('eyes',s('Eye color'),eyeColors)}
      </>}
      {section==='hair'&&<>
-      {choices('hair',s('Hairstyle','Peinado'))}
-      {(settings.hair!=='bald'||settings.detail==='portrait'&&settings.film)&&colors('hairColor',s('Hair color','Color de pelo'),hairColors)}
+      {choices('hair',s('Hairstyle'))}
+      {(settings.hair!=='bald'||settings.detail==='portrait'&&settings.film)&&colors('hairColor',s('Hair color'),hairColors)}
       {settings.detail==='portrait'&&settings.film&&<FilmControls hair cut={settings.hair} film={settings.film} s={s} onChange={v=>patch('film',v)}/>}
      </>}
      {section==='outfit'&&<>
-      {choices('outfit',s('Starter outfit','Conjunto básico'))}
+      {choices('outfit',s('Starter outfit'))}
       <GarmentControls local value={settings.design} s={s} onChange={v=>patch('design',v)}/>
-      {colors('shirt',s('Shirt color','Color de camiseta'),shirts)}
-      {colors('pants',s('Pants color','Color de pantalón'),pants)}
+      {colors('shirt',s('Shirt color'),shirts)}
+      {colors('pants',s('Pants color'),pants)}
      </>}
      <div className="bodyCreate">
-     <button className="textButton" onClick={reset}>{beforeReset?<><Undo2/>{beforeReset.person?s('Restore previous design','Recuperar diseño anterior'):s('Undo reset','Deshacer restablecimiento')}</>:<><RotateCcw/>{s('Reset all','Restablecer todo')}</>}</button>
-     {saving&&detailed&&<small role="status">{s('Baking 4K face maps and packing the character…','Generando mapas 4K y guardando el personaje…')}</small>}
+     <button className="textButton" onClick={reset}>{beforeReset?<><Undo2/>{beforeReset.person?s('Restore previous design'):s('Undo reset')}</>:<><RotateCcw/>{s('Reset all')}</>}</button>
+     {saving&&detailed&&<small role="status">{s('Baking 4K face maps and packing the character…')}</small>}
      {error&&<small role="alert" className="warning">{error}</small>}
      <button className="primary full" disabled={!ready||saving||triangles==null} onClick={create}>{saving?<LoaderCircle className="spin"/>:<UserRoundPlus/>}
-      {p.source==='brandon'?s('Create new character','Crear personaje nuevo'):s('Add to character','Añadir al personaje')}</button>
+      {p.source==='brandon'?s('Create new character'):s('Add to character')}</button>
      </div>
     </fieldset>
    </div>
@@ -293,22 +288,21 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
  {comparing&&<ExpressionSheet {...{preview,expression,strength,s}} close={()=>compare(false)}/>}
  <dialog className="bodyDiscard" ref={discard} aria-labelledby="discardBodyTitle" aria-describedby="discardBodyDetails">
   <div className="modalInner">
-   <h2 id="discardBodyTitle">{s('Discard this body design?','¿Descartar este diseño del cuerpo?')}</h2>
-   <p id="discardBodyDetails">{s('Your changes haven’t been added to the character. Closing will discard them.',
-    'Tus cambios aún no se han añadido al personaje. Si cierras, se descartarán.')}</p>
+   <h2 id="discardBodyTitle">{s('Discard this body design?')}</h2>
+   <p id="discardBodyDetails">{s('Your changes haven’t been added to the character. Closing will discard them.')}</p>
    <div className="actions">
-    <button className="primary" onClick={()=>discard.current.close()}>{s('Keep editing','Seguir editando')}</button>
-    <button className="outline" onClick={close}>{s('Discard','Descartar')}</button>
+    <button className="primary" onClick={()=>discard.current.close()}>{s('Keep editing')}</button>
+    <button className="outline" onClick={close}>{s('Discard')}</button>
    </div>
   </div>
  </dialog></>
 }
 export default function LocalBody(props){
  const [visible,show]=useState(false)
- const {language}=usePreferences(),s=(en,es)=>language==='es'?es:en
+ const {language}=usePreferences(),s=translator(language)
  return <>
   <button className="outline full genLaunch" disabled={props.loading} onClick={()=>show(true)}><UserRoundPlus/>
-   {props.initialSection?s('Create character offline','Crear personaje sin conexión'):s('Create body locally','Crear cuerpo localmente')}</button>
+   {props.initialSection?s('Create character offline'):s('Create body locally')}</button>
   {visible&&<BodyDialog {...props} s={s} close={()=>show(false)}/>}
  </>
 }

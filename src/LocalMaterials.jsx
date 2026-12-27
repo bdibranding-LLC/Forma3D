@@ -41,7 +41,7 @@ async function readMap(file,key,tile,s){
   }
   tile[key]=map
  }catch{
-  throw Error(file.name+' · '+s('Choose a square PNG or JPEG up to 8192 px and 128 MB.','Elige un PNG o JPEG cuadrado de hasta 8192 px y 128 MB.'))
+  throw Error(file.name+' · '+s('Choose a square PNG or JPEG up to 8192 px and 128 MB.'))
  }finally{
   bitmap?.close()
   canvas.width=canvas.height=0
@@ -52,7 +52,7 @@ async function readCurrent(kind,scope,s){
  const response=await fetch('/api/material-library?'+new URLSearchParams({action:'preview',kind}),{
   headers:{...editorHeaders(),'X-Forma-Scope':scope},mode:'same-origin',redirect:'error',cache:'no-store'
  })
- if(!response.ok)throw Error(s('Reopen the material library in the updated editor.','Vuelve a abrir la biblioteca en el editor actualizado.'))
+ if(!response.ok)throw Error(s('Reopen the material library in the updated editor.'))
  return decodeTile(new Uint8Array(await response.arrayBuffer()))
 }
 
@@ -85,20 +85,20 @@ function MaterialComparison({original,proposed,s,children}){
  const widths=[...new Set([original.scale,proposed.scale,1,proposed.scale*2])].sort((a,b)=>a-b)
  return <div className="materialComparison">
   <div className="swatchPair" aria-busy={pending} data-error={!!result?.error}>
-   <Swatch tile={original} label={s('Current','Actual')} canvas={left}/>
-   <Swatch tile={proposed} label={s('Proposed','Propuesta')} canvas={right}/>
+   <Swatch tile={original} label={s('Current')} canvas={left}/>
+   <Swatch tile={proposed} label={s('Proposed')} canvas={right}/>
   </div>
-  {!pending&&result.error&&<small role="alert">{s('Could not display the material samples.','No se pudieron mostrar las muestras de material.')}</small>}
+  {!pending&&result.error&&<small role="alert">{s('Could not display the material samples.')}</small>}
   <div className="probeRow">
-   <label>{s('Sample width','Ancho de muestra')}
+   <label>{s('Sample width')}
     <select value={metres} onChange={e=>setMetres(Number(e.target.value))}>
      {widths.map(m=><option key={m} value={m}>{m} m</option>)}
     </select>
    </label>
-   <label>{s('Side light','Luz lateral')}
+   <label>{s('Side light')}
     <select value={reverse?'below':'above'} onChange={e=>setReverse(e.target.value==='below')}>
-     <option value="above">{s('Upper left','Superior izquierda')}</option>
-     <option value="below">{s('Lower left','Inferior izquierda')}</option>
+     <option value="above">{s('Upper left')}</option>
+     <option value="below">{s('Lower left')}</option>
     </select>
    </label>
   </div>
@@ -126,12 +126,12 @@ export default function LocalMaterials({s}){
  const [confirmation,ask]=useState(null),keep=useRef(null)
  const candidate=useMemo(()=>normalConvention(confirmation?.tile,confirmation?.fromImages&&directX),[confirmation,directX])
  const [scope]=useState(()=>activeScope),mounted=useRef(false)
- const kinds={wood:s('Wood','Madera'),plaster:s('Plaster','Yeso'),metal:'Metal',denim:s('Denim','Mezclilla'),
-  leather:s('Leather','Cuero'),cloth:s('Cloth','Tela'),rock:s('Rock','Roca'),concrete:s('Concrete','Hormigón'),
-  grass:s('Grass','Césped'),soil:s('Soil','Suelo'),skin:s('Skin','Piel')}
- const maps={color:s('Base color','Color base'),normal:s('Normal','Normales'),roughness:s('Roughness','Rugosidad'),ao:s('Ambient occlusion','Oclusión ambiental')}
+ const kinds={wood:s('Wood'),plaster:s('Plaster'),metal:'Metal',denim:s('Denim'),
+  leather:s('Leather'),cloth:s('Cloth'),rock:s('Rock'),concrete:s('Concrete'),
+  grass:s('Grass'),soil:s('Soil'),skin:s('Skin')}
+ const maps={color:s('Base color'),normal:s('Normal'),roughness:s('Roughness'),ao:s('Ambient occlusion')}
  const checkWorkspace=()=>{
-  if(!mounted.current||scope!==activeScope)throw Error(s('Reopen settings in the current workspace.','Vuelve a abrir los ajustes del espacio de trabajo actual.'))
+  if(!mounted.current||scope!==activeScope)throw Error(s('Reopen settings in the current workspace.'))
  }
  async function run(task){
   setBusy(true)
@@ -166,13 +166,13 @@ export default function LocalMaterials({s}){
    ask({target,tile,current,fromImages,original:previous})
    return
   }
-  if(confirmed&&!current)throw Error(s('The original material was removed. Try again.','Se eliminó el material original. Inténtalo de nuevo.'))
+  if(confirmed&&!current)throw Error(s('The original material was removed. Try again.'))
   const action=tile?'save':'remove'
   const data=tile?new Blob([encodeTile(processed??normalConvention(tile,fromImages&&directX))]):new Blob()
   const result=await api('material-library?'+new URLSearchParams({action,kind:target}),'POST',data)
   checkWorkspace()
   setLibrary(result)
-  setNotice(tile?s('Material imported','Material importado')+' · '+tile.name:s('Material removed','Material eliminado')+' · '+current.name)
+  setNotice(tile?s('Material imported')+' · '+tile.name:s('Material removed')+' · '+current.name)
   if(fromImages)resetImages()
  }
  function resetImages(){
@@ -186,15 +186,15 @@ export default function LocalMaterials({s}){
    try{
     if(file.size>maxTileBytes)throw Error()
     tile=decodeTile(new Uint8Array(await file.arrayBuffer()))
-   }catch{throw Error(s('Choose a valid Forma3D .tile file.','Elige un archivo .tile válido de Forma3D.'))}
+   }catch{throw Error(s('Choose a valid Forma3D .tile file.'))}
    await change({target:tile.kind,tile})
   })
  }
  function importImages(){
   run(async()=>{
    const tile={name:name.trim(),kind,scale:Number(scale)}
-   if(!tile.name||/[\\/\x00-\x1F]/.test(tile.name))throw Error(s('Enter a name without slashes.','Escribe un nombre sin barras.'))
-   if(!(tile.scale>=.001&&tile.scale<=1000))throw Error(s('Choose a width from 0.001 to 1000 m.','Elige un ancho entre 0,001 y 1000 m.'))
+   if(!tile.name||/[\\/\x00-\x1F]/.test(tile.name))throw Error(s('Enter a name without slashes.'))
+   if(!(tile.scale>=.001&&tile.scale<=1000))throw Error(s('Choose a width from 0.001 to 1000 m.'))
    for(const key of Object.keys(maps))if(files[key]){
     checkWorkspace()
     await readMap(files[key],key,tile,s)
@@ -225,67 +225,65 @@ export default function LocalMaterials({s}){
   return file?.name.replace(/\.[^.]+$/,'').slice(0,80)||''
  }
  const convention=files.normal&&<label className="prefLine">
-  <span><b>{s('DirectX normal map','Normales DirectX')}</b><small>{s('Flip green for DirectX. Leave off for OpenGL.','Invierte el canal verde para DirectX. Desactívalo para OpenGL.')}</small></span>
+  <span><b>{s('DirectX normal map')}</b><small>{s('Flip green for DirectX. Leave off for OpenGL.')}</small></span>
   <input type="checkbox" role="switch" disabled={busy} checked={directX} onChange={e=>setDirectX(e.target.checked)}/>
  </label>
  return <details className="cleanupOptions">
-  <summary>{s('Local PBR materials','Materiales PBR locales')}{library?.length?' · '+library.length:''}</summary>
-  <small>{s('Texture baking uses one local scan per surface type. Missing types use procedural detail. Imports and removals take effect immediately in this workspace. Source images stay unchanged.',
-   'El horneado usa un escaneo local por tipo de superficie. Si falta alguno, se genera el detalle. Las importaciones y eliminaciones se aplican de inmediato en este espacio. Las imágenes originales se conservan.')}</small>
+  <summary>{s('Local PBR materials')}{library?.length?' · '+library.length:''}</summary>
+  <small>{s('Texture baking uses one local scan per surface type. Missing types use procedural detail. Imports and removals take effect immediately in this workspace. Source images stay unchanged.')}</small>
   {library?<fieldset disabled={busy||!!confirmation}>
    {library.map(item=><div key={item.kind} className="prefLine">
     <span><b>{kinds[item.kind]} · {item.name}</b>
      <small>{item.size} × {item.size} px · {item.scale} m · {Object.keys(maps).filter(k=>k==='color'||item[k]).map(k=>maps[k]).join(' · ')}</small>
     </span>
-    <button type="button" className="outline" aria-label={s('Remove ','Eliminar ')+item.name}
-     onClick={()=>{setNotice('');setError('');ask({target:item.kind,current:item})}}>{s('Remove','Eliminar')}</button>
+    <button type="button" className="outline" aria-label={s('Remove ')+item.name}
+     onClick={()=>{setNotice('');setError('');ask({target:item.kind,current:item})}}>{s('Remove')}</button>
    </div>)}
    <div className="probeRow">
-    <FileButton accept=".tile" label={s('Import .tile','Importar .tile')} choose={importTile}/>
+    <FileButton accept=".tile" label={s('Import .tile')} choose={importTile}/>
    </div>
    <details>
-    <summary>{s('Scanned surfaces · 2K','Superficies escaneadas · 2K')}</summary>
-    <small>{s('Free CC0 materials from Poly Haven. Choose a scan for texture baking.','Materiales libres CC0 de Poly Haven. Elige un escaneo para hornear texturas.')}</small>
+    <summary>{s('Scanned surfaces · 2K')}</summary>
+    <small>{s('Free CC0 materials from Poly Haven. Choose a scan for texture baking.')}</small>
     {stock.map(tile=><div key={tile.id} className="prefLine">
      <span><b>{tile.name}</b><small>{kinds[tile.kind]} · {tile.scale} m</small></span>
-     <button type="button" className="outline" aria-label={s('Use ','Usar ')+tile.name} onClick={()=>useScan(tile)}>{s('Use scan','Usar')}</button>
+     <button type="button" className="outline" aria-label={s('Use ')+tile.name} onClick={()=>useScan(tile)}>{s('Use scan')}</button>
     </div>)}
    </details>
    <details>
-    <summary>{s('Create from images','Crear a partir de imágenes')}</summary>
-    <small>{s('Choose a square PNG or JPEG for base color. Optional maps resize to match, up to 2048 px. Use separate grayscale images for roughness and ambient occlusion.',
-     'Elige un PNG o JPEG cuadrado para el color base. Los mapas opcionales se ajustan al mismo tamaño, hasta 2048 px. Usa imágenes en escala de grises separadas para rugosidad y oclusión ambiental.')}</small>
+    <summary>{s('Create from images')}</summary>
+    <small>{s('Choose a square PNG or JPEG for base color. Optional maps resize to match, up to 2048 px. Use separate grayscale images for roughness and ambient occlusion.')}</small>
     <div className="gameOptions">
-     <label>{s('Surface','Superficie')}<select value={kind} onChange={e=>setKind(e.target.value)}>
+     <label>{s('Surface')}<select value={kind} onChange={e=>setKind(e.target.value)}>
       {pbrKinds.map(k=><option key={k} value={k}>{kinds[k]}</option>)}
      </select></label>
-     <label>{s('Name','Nombre')}<input value={name} maxLength={80} onChange={e=>setName(e.target.value)}/></label>
-     <label>{s('Tile width (m)','Ancho (m)')}<input type="number" step="any" min=".001" max="1000" value={scale} onChange={e=>setScale(e.target.value)}/></label>
+     <label>{s('Name')}<input value={name} maxLength={80} onChange={e=>setName(e.target.value)}/></label>
+     <label>{s('Tile width (m)')}<input type="number" step="any" min=".001" max="1000" value={scale} onChange={e=>setScale(e.target.value)}/></label>
     </div>
     {Object.entries(maps).map(([key,label])=><div className="prefLine" key={key}>
-     <span><b>{label}</b><small>{files[key]?.name||(key==='color'?s('Required','Obligatorio'):s('Optional','Opcional'))}</small></span>
-     {files[key]?<button type="button" className="outline" aria-label={s('Clear ','Quitar ')+label.toLowerCase()} onClick={()=>select(key,null)}>{s('Clear','Quitar')}</button>:
-      <FileButton accept="image/png,image/jpeg" label={s('Choose ','Elegir ')+label.toLowerCase()} choose={file=>select(key,file)}/>}
+     <span><b>{label}</b><small>{files[key]?.name||(key==='color'?s('Required'):s('Optional'))}</small></span>
+     {files[key]?<button type="button" className="outline" aria-label={s('Clear ')+label.toLowerCase()} onClick={()=>select(key,null)}>{s('Clear')}</button>:
+      <FileButton accept="image/png,image/jpeg" label={s('Choose ')+label.toLowerCase()} choose={file=>select(key,file)}/>}
     </div>)}
     {!confirmation?.fromImages&&convention}
     <div className="probeRow">
-     <button type="button" disabled={!files.color} onClick={importImages}>{s('Import material','Importar material')}</button>
+     <button type="button" disabled={!files.color} onClick={importImages}>{s('Import material')}</button>
     </div>
    </details>
-  </fieldset>:!busy&&<button type="button" className="outline" onClick={()=>run(refresh)}>{s('Retry','Reintentar')}</button>}
+  </fieldset>:!busy&&<button type="button" className="outline" onClick={()=>run(refresh)}>{s('Retry')}</button>}
   {candidate&&<MaterialComparison original={confirmation.original} proposed={candidate} s={s}>
    {confirmation.fromImages&&convention}
   </MaterialComparison>}
   {confirmation&&<div className="probeRow" role="alert">
    <small>{kinds[confirmation.target]} · {confirmation.tile
-    ?s('Replace “'+confirmation.current.name+'” with “'+confirmation.tile.name+'”?','¿Reemplazar «'+confirmation.current.name+'» por «'+confirmation.tile.name+'»?')
-    :s('Remove “'+confirmation.current.name+'” from this workspace?','¿Eliminar «'+confirmation.current.name+'» de este espacio?')}</small>
+    ?s('Replace “{current}” with “{next}”?',{current:confirmation.current.name,next:confirmation.tile.name})
+    :s('Remove “{name}” from this workspace?',{name:confirmation.current.name})}</small>
    <button type="button" disabled={busy} onClick={()=>run(()=>change(confirmation,candidate))}>
-    {confirmation.tile?s('Replace','Reemplazar'):s('Confirm removal','Confirmar eliminación')}
+    {confirmation.tile?s('Replace'):s('Confirm removal')}
    </button>
-   <button type="button" className="outline" ref={keep} disabled={busy} onClick={()=>ask(null)}>{s('Keep current','Conservar actual')}</button>
+   <button type="button" className="outline" ref={keep} disabled={busy} onClick={()=>ask(null)}>{s('Keep current')}</button>
   </div>}
-  {busy&&<small role="status">{s('Checking local materials…','Comprobando materiales locales…')}</small>}
+  {busy&&<small role="status">{s('Checking local materials…')}</small>}
   {error&&<small role="alert" className="warning">{error}</small>}
   {notice&&<small role="status" className="positive">{notice}</small>}
  </details>

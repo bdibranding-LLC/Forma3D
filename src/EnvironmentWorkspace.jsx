@@ -100,11 +100,11 @@ function EnvironmentInspector({t,p,settings,update,open,request,notify,preferenc
    </section>
    <BuildMap {...{settings,change}}/>
    <section>
-    <label className="row envToggle">{preferences.language==='es'?'Detalle cinematográfico':'Film set detail'}
+    <label className="row envToggle">{translator(preferences.language)('Film set detail')}
      <input type="checkbox" checked={!!settings.filmSet} onChange={e=>change({filmSet:e.target.checked})}/>
     </label>
-    <small>{room?(preferences.language==='es'?'Roble escaneado, vigas y herrajes':'Scanned wood, beams and ironwork'):
-     (preferences.language==='es'?'Suelo escaneado, ramas, hierba y helechos':'Scanned forest floor, branches, grasses and ferns')}</small>
+    <small>{room?(translator(preferences.language)('Scanned wood, beams and ironwork')):
+     (translator(preferences.language)('Scanned forest floor, branches, grasses and ferns'))}</small>
    </section>
    <section>
     <h2>{t(room?'Openings':'Landscape')}</h2>
@@ -182,7 +182,7 @@ export default function EnvironmentWorkspace({p,drawer,open,update,notify,render
    </div>
   </section>
   <EnvironmentInspector {...{t,p,settings,update,open,request,notify,preferences}}/>
-  {pending&&<Modal title={settings.kind==='room'?'Replace this room?':'Replace this terrain?'} open={request}>
+  {pending&&<Modal title={settings.kind==='room'?t('Replace this room?'):t('Replace this terrain?')} open={request}>
    <strong>{t(pending.name||'Default settings')} · {pending.environment.width} × {pending.environment.depth} m</strong>
    <p>{t('This will replace the current layout, dimensions and colors. You can undo this change.')}</p>
    <div className="actions">

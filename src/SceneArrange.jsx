@@ -1,51 +1,51 @@
+import {translator} from './locale.js'
 import React,{useEffect,useState} from 'react'
 import {ChevronDown,Copy,Magnet,Ruler} from 'lucide-react'
 import {usePreferences} from './preferences.jsx'
 import {duplicatePattern,originDistance,sceneLimit,visibleInstances} from './sceneModel.js'
 
 function useLabel(){
- const {language}=usePreferences()
- return (en,es)=>language==='es'?es:en
+ return translator(usePreferences().language)
 }
 
 export function SurfaceGuide({cancel}){
  const s=useLabel()
  return <div className="float surfaceGuide">
-  <span role="status">{s('Click the top of another object. The green outline previews placement.','Haz clic sobre otro objeto. El contorno verde indica la posición.')}</span>
-  <button onClick={cancel}>{s('Cancel','Cancelar')}</button>
+  <span role="status">{s('Click the top of another object. The green outline previews placement.')}</span>
+  <button onClick={cancel}>{s('Cancel')}</button>
  </div>
 }
 
 export function Snapping({canPlace,ready,snapping,setSnapping,surface,toggleSurface,group=false}){
  const s=useLabel()
  const steps=[
-  ['position',s('Grid step','Paso de cuadrícula'),[.01,.05,.1,.25,.5,1],' m'],
-  ['rotation',s('Rotation step','Paso de rotación'),[1,5,10,15,30,45,90],'°']
+  ['position',s('Grid step'),[.01,.05,.1,.25,.5,1],' m'],
+  ['rotation',s('Rotation step'),[1,5,10,15,30,45,90],'°']
  ].filter(([key])=>!group||key==='position')
  return <details>
-  <summary><Magnet/>{s('Snapping','Ajuste')}
+  <summary><Magnet/>{s('Snapping')}
    <small>{steps.filter(([key])=>snapping[key]).map(([key,,,unit])=>snapping[key]+unit).join(' · ')}</small>
    <ChevronDown/>
   </summary>
   <div className="arrangeFields">
    {steps.map(([key,label,values,unit])=><label key={key}>{label}
     <select value={snapping[key]} onChange={e=>setSnapping({...snapping,[key]:Number(e.target.value)})}>
-     <option value={0}>{s('Off','Desactivado')}</option>
+     <option value={0}>{s('Off##masculine')}</option>
      {values.map(step=><option key={step} value={step}>{step}{unit}</option>)}
     </select>
    </label>)}
    {!group&&<button className="outline" disabled={!ready||!canPlace} aria-pressed={surface} onClick={toggleSurface}>
-    {s('Snap to surface','Ajustar a superficie')}
+    {s('Snap to surface')}
    </button>}
-   {!group&&!canPlace&&<small>{s('Show the selected item and another object to snap to it.','Muestra el elemento seleccionado y otro objeto para usar el ajuste.')}</small>}
+   {!group&&!canPlace&&<small>{s('Show the selected item and another object to snap to it.')}</small>}
   </div>
  </details>
 }
 
 const anchors={
- x:[['Left','Izquierda'],['Center','Centro'],['Right','Derecha']],
- y:[['Bottom','Base'],['Center','Centro'],['Top','Arriba']],
- z:[['Back','Fondo'],['Center','Centro'],['Front','Frente']]
+ x:[['Left'],['Center'],['Right']],
+ y:[['Bottom'],['Center'],['Top##edge']],
+ z:[['Back##edge'],['Center'],['Front']]
 }
 
 function Align({item,others,controls,notify,ready}){
@@ -62,17 +62,17 @@ function Align({item,others,controls,notify,ready}){
  },[controls,measureId])
  function align(edge){
   if(!controls.current?.align(item.id,reference.id,axis,edge))
-   notify(s('Unable to align these items. Check the geometry and scene limits.','Comprueba la geometría y los límites de la escena.'))
+   notify(s('Unable to align these items. Check the geometry and scene limits.'))
  }
  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary><Ruler/>{s('Align & measure','Alinear y medir')}<ChevronDown/></summary>
+  <summary><Ruler/>{s('Align & measure')}<ChevronDown/></summary>
   {reference&&item.enabled?<div className="arrangeFields">
-   <label>{s('Reference','Referencia')}
+   <label>{s('Reference')}
     <select value={reference.id} onChange={e=>setTarget(e.target.value)}>
      {others.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}
     </select>
    </label>
-   <label>{s('Align axis','Eje de alineación')}
+   <label>{s('Align axis')}
     <select value={axis} onChange={e=>setAxis(e.target.value)}>
      {Object.keys(anchors).map(key=><option key={key} value={key}>{key.toUpperCase()}</option>)}
     </select>
@@ -80,8 +80,8 @@ function Align({item,others,controls,notify,ready}){
    <div className="alignActions">{['min','center','max'].map((edge,i)=>
     <button key={edge} disabled={!ready} onClick={()=>align(edge)}>{s(...anchors[axis][i])}</button>)}
    </div>
-   <output>{s('Origin distance','Distancia entre orígenes')} <strong>{originDistance(item,reference).toFixed(3)} m</strong></output>
-  </div>:<small>{s('Show two items to align or measure.','Muestra dos elementos para alinear o medir.')}</small>}
+   <output>{s('Origin distance')} <strong>{originDistance(item,reference).toFixed(3)} m</strong></output>
+  </div>:<small>{s('Show two items to align or measure.')}</small>}
  </details>
 }
 
@@ -95,29 +95,29 @@ function Pattern({p,item,update,disabled,notify}){
   Math.abs(+spacing)<=20000&&(row||+spacing>0)
  function create(){
   try{update(duplicatePattern(p,item.id,{kind,axis,count:+count,spacing:+spacing}))}
-  catch{notify(s('Copies would exceed the scene limits. Reduce the count or spacing.','Las copias superarían los límites. Reduce la cantidad o la distancia.'))}
+  catch{notify(s('Copies would exceed the scene limits. Reduce the count or spacing.'))}
  }
  return <details>
-  <summary><Copy/>{s('Duplicate pattern','Duplicar en patrón')}<ChevronDown/></summary>
+  <summary><Copy/>{s('Duplicate pattern')}<ChevronDown/></summary>
   <div className="arrangeFields">
-   <label>{s('Pattern','Patrón')}
+   <label>{s('Pattern')}
     <select value={kind} onChange={e=>setKind(e.target.value)}>
-     <option value="row">{s('Row','Fila')}</option>
-     <option value="circle">{s('Circle','Círculo')}</option>
+     <option value="row">{s('Row')}</option>
+     <option value="circle">{s('Circle')}</option>
     </select>
    </label>
-   {row?<label>{s('Row axis','Eje de fila')}
+   {row?<label>{s('Row axis')}
     <select value={axis} onChange={e=>setAxis(e.target.value)}>
      {Object.keys(anchors).map(key=><option key={key} value={key}>{key.toUpperCase()}</option>)}
     </select>
-   </label>:<small className="circleNote">{s('Around the selection on XZ','Alrededor de la selección en XZ')}</small>}
-   <label>{s('Copies','Copias')}<input type="number" min="1" max={room} value={count} onChange={e=>setCount(e.target.value)}/></label>
-   <label>{row?s('Spacing (m)','Separación (m)'):s('Radius (m)','Radio (m)')}
+   </label>:<small className="circleNote">{s('Around the selection on XZ')}</small>}
+   <label>{s('Copies')}<input type="number" min="1" max={room} value={count} onChange={e=>setCount(e.target.value)}/></label>
+   <label>{row?s('Spacing (m)'):s('Radius (m)')}
     <input type="number" min={row?-20000:.001} max="20000" step="any" value={spacing} onChange={e=>setSpacing(e.target.value)}/>
    </label>
-   {!valid&&<small>{+count>room?s('Available spaces','Espacios disponibles')+' '+room:
-    s('Enter whole copies and a nonzero distance of at least 0.001 m.','Usa copias enteras y una distancia de al menos 0,001 m.')}</small>}
-   <button className="outline" disabled={disabled||!valid} onClick={create}>{s('Create copies','Crear copias')}</button>
+   {!valid&&<small>{+count>room?s('Available spaces')+' '+room:
+    s('Enter whole copies and a nonzero distance of at least 0.001 m.')}</small>}
+   <button className="outline" disabled={disabled||!valid} onClick={create}>{s('Create copies')}</button>
   </div>
  </details>
 }

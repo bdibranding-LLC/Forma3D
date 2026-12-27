@@ -6,6 +6,7 @@ import {bodyChoices,bodyDefaults} from '../src/bodyOptions.js'
 import {cleanupRecord} from '../src/cleanupProfiles.js'
 import {gameAssets} from '../src/gameProfiles.js'
 import {validMaterialOverrides} from '../src/objectMaterials.js'
+import {validModifiers} from '../src/modifiers.js'
 import {hasMustache,pickBeard,toggleMustache} from '../src/facialHair.js'
 import {hairValue} from '../src/hair.js'
 import {pinHead,supported} from '../src/headLock.js'
@@ -72,7 +73,7 @@ const objectOptions=z.object({
  position:vector.default([0,0,0]),rotation:vector.default([0,0,0]),scale:z.number().positive().default(1),
  objectEdits:z.object({
   size:vector.default([1,1,1]),pivot:vector.default([0,0,0]),color:rgb.nullable().default(null),
-  materials:z.custom(validMaterialOverrides).optional(),
+  materials:z.custom(validMaterialOverrides).optional(),modifiers:z.custom(validModifiers).optional(),
   roughness:z.number().min(0).max(1).nullable().default(null),metalness:z.number().min(0).max(1).nullable().default(null),
   spin:z.enum(['x','y','z']).nullable().default(null)
  }).prefault({})

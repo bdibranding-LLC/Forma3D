@@ -1,10 +1,11 @@
+import {translator} from './locale.js'
 import React,{useState} from 'react'
 import {CloudSun,ChevronDown} from 'lucide-react'
 import {outdoorDefaults,pointLight,cinemaDefaults} from './atmosphereSettings.js'
 import {usePreferences} from './preferences.jsx'
 import TransformInput from './TransformInput.jsx'
 export default function WeatherPanel({p,update,controls,notify}){
- const es=usePreferences().language==='es',s=(a,b)=>es?b:a
+ const tr=translator(usePreferences().language),s=tr
  const [linked,set]=useState('')
  const a=p.atmosphere??outdoorDefaults
  const change=patch=>update(old=>({atmosphere:{...old.atmosphere??outdoorDefaults,...patch}}))
@@ -21,40 +22,40 @@ export default function WeatherPanel({p,update,controls,notify}){
  const film=patch=>change({cinema:{...c,...patch}})
  const dial=(k,label,min=0,max=1,step=.01)=><label>{label}<TransformInput value={c[k]} min={min} max={max} step={step} change={v=>film({[k]:v})}/></label>
  return <><details className="sceneCameras weatherPanel">
-  <summary><CloudSun/>{s('Lighting and weather','Iluminación y clima')}<ChevronDown/></summary>
-  {toggle('enabled',s('Enable scene effects','Activar efectos'))}
+  <summary><CloudSun/>{s('Lighting and weather')}<ChevronDown/></summary>
+  {toggle('enabled',s('Enable scene effects'))}
   {a.enabled&&<>
-   {toggle('sky',s('Sky and sunlight','Cielo y sol'))}
+   {toggle('sky',s('Sky and sunlight'))}
    {a.sky&&<>
-    {toggle('animate',s('Animate time of day','Animar hora del día'))}
+    {toggle('animate',s('Animate time of day'))}
     <div className="filmFields">
-     {field('hour',s('Hour','Hora'),24)}
-     {a.animate&&field('endHour',s('End hour','Hora final'),24)}
-     {!linked&&field('clouds',s('Cloud cover','Nubosidad'),1,.05)}
+     {field('hour',s('Hour'),24)}
+     {a.animate&&field('endHour',s('End hour'),24)}
+     {!linked&&field('clouds',s('Cloud cover'),1,.05)}
     </div>
    </>}
    <div className="filmFields">
-    <label>{s('Weather','Clima')}<select value={a.weather} onChange={e=>change({weather:e.target.value})}>
-     {['clear','rain','snow'].map((v,i)=><option key={v} value={v}>{s(['Clear','Rain','Snow'][i],['Despejado','Lluvia','Nieve'][i])}</option>)}
+    <label>{s('Weather')}<select value={a.weather} onChange={e=>change({weather:e.target.value})}>
+     {['clear','rain','snow'].map((v,i)=><option key={v} value={v}>{[s('Clear##weather'),s('Rain'),s('Snow')][i]}</option>)}
     </select></label>
-    {field('fog',s('Fog density','Densidad de niebla'),.4,.005)}
-    {a.weather!=='clear'&&field('amount',s('Intensity','Intensidad'),1,.05)}
-    {field('seconds',s('Duration (s)','Duración (s)'),600,.5,.1)}
+    {field('fog',s('Fog density'),.4,.005)}
+    {a.weather!=='clear'&&field('amount',s('Intensity'),1,.05)}
+    {field('seconds',s('Duration (s)'),600,.5,.1)}
    </div>
    <label><input type="checkbox" checked={!!a.response} onChange={e=>change({response:e.target.checked,breeze:a.breeze??4})}/>
-    {s('Surface weather and wind','Clima en superficies y viento')}</label>
+    {s('Surface weather and wind')}</label>
    {a.response&&<>
-    <div className="filmFields">{field('breeze',s('Foliage wind (m/s)','Viento en hojas (m/s)'),20,.5)}</div>
-    <small>{s('Rain collects on soil, fabric and glass over the duration above. Play or scrub to see it build.','El agua se acumula en suelo, tela y cristal durante el tiempo indicado. Reproduce o desplaza el cursor.')}</small>
+    <div className="filmFields">{field('breeze',s('Foliage wind (m/s)'),20,.5)}</div>
+    <small>{s('Rain collects on soil, fabric and glass over the duration above. Play or scrub to see it build.')}</small>
    </>}
-   <label className="hdrLink">{s('Local HDRI · .hdr','HDRI local · .hdr')}
+   <label className="hdrLink">{s('Local HDRI · .hdr')}
     <input type="file" accept=".hdr" onChange={e=>{const file=e.target.files[0];if(file)link(file);e.target.value=''}}/>
    </label>
    {linked&&<>
-    <div className="filmFields">{field('hdr',s('HDR intensity','Potencia HDR'),8)}{field('rotation',s('Rotation (°)','Giro (°)'),180,5,-180)}</div>
-    <button className="textButton" onClick={()=>link(null)}>{s('Unlink','Quitar')} · {linked}</button>
+    <div className="filmFields">{field('hdr',s('HDR intensity'),8)}{field('rotation',s('Rotation (°)'),180,5,-180)}</div>
+    <button className="textButton" onClick={()=>link(null)}>{s('Unlink')} · {linked}</button>
    </>}
-   <small>{s('Effects appear in scene preview and movie renders. Relink your HDRI after reopening.','Los efectos se ven en escena y película. Vuelve a enlazar el HDRI al abrir.')}</small>
+   <small>{s('Effects appear in scene preview and movie renders. Relink your HDRI after reopening.')}</small>
    {a.lights.map((l,i)=>{
     const patch=x=>change({lights:a.lights.map((v,j)=>j===i?{...v,...x}:v)})
     const point=(key,label)=><div><small>{label}</small><div className="filmFields coords">
@@ -62,41 +63,41 @@ export default function WeatherPanel({p,update,controls,notify}){
       change={n=>patch({[key]:l[key].map((m,j)=>k===j?n:m)})}/></label>)}
     </div></div>
     return <div className="filmShot" key={i}>
-     <div className="row"><strong>{s('Light','Luz')} {i+1}</strong><button className="textButton" onClick={()=>change({lights:a.lights.filter((_,j)=>j!==i)})}>{s('Remove','Eliminar')}</button></div>
+     <div className="row"><strong>{s('Light##lamp')} {i+1}</strong><button className="textButton" onClick={()=>change({lights:a.lights.filter((_,j)=>j!==i)})}>{s('Remove')}</button></div>
      <div className="filmFields">
-      <label>Color<input type="color" value={l.color} onChange={e=>patch({color:e.target.value})}/></label>
-      <label>{s('Power (cd)','Potencia (cd)')}<TransformInput value={l.power} min={0} max={5000} step={1} change={power=>patch({power})}/></label>
-      <label>{s('Cycles radius (m)','Radio en Cycles (m)')}<TransformInput value={l.radius??.075} min={0} max={2} step={.005} change={radius=>patch({radius})}/></label>
+      <label>{tr('Color')}<input type="color" value={l.color} onChange={e=>patch({color:e.target.value})}/></label>
+      <label>{s('Power (cd)')}<TransformInput value={l.power} min={0} max={5000} step={1} change={power=>patch({power})}/></label>
+      <label>{s('Cycles radius (m)')}<TransformInput value={l.radius??.075} min={0} max={2} step={.005} change={radius=>patch({radius})}/></label>
      </div>
-     {point('position',s('Position (m)','Posición (m)'))}
-     <label><input type="checkbox" checked={l.moving} onChange={e=>patch({moving:e.target.checked})}/>{s('Animate light','Animar luz')}</label>
-     {l.moving&&<>{point('end',s('End position (m)','Posición final (m)'))}
-      <div className="filmFields"><label>{s('End power','Potencia final')}<TransformInput value={l.endPower} min={0} max={5000} change={endPower=>patch({endPower})}/></label></div></>}
+     {point('position',s('Position (m)'))}
+     <label><input type="checkbox" checked={l.moving} onChange={e=>patch({moving:e.target.checked})}/>{s('Animate light')}</label>
+     {l.moving&&<>{point('end',s('End position (m)'))}
+      <div className="filmFields"><label>{s('End power')}<TransformInput value={l.endPower} min={0} max={5000} change={endPower=>patch({endPower})}/></label></div></>}
     </div>
    })}
-   <button className="outline full" disabled={a.lights.length>=8} onClick={()=>change({lights:[...a.lights,pointLight()]})}>{s('Add point light','Añadir luz puntual')}</button>
+   <button className="outline full" disabled={a.lights.length>=8} onClick={()=>change({lights:[...a.lights,pointLight()]})}>{s('Add point light')}</button>
   </>}
  </details>
  <details className="sceneCameras filmOptics">
-  <summary>{s('Cinema camera','Cámara de cine')}<ChevronDown/></summary>
-  <label><input type="checkbox" checked={c.enabled} onChange={e=>film({enabled:e.target.checked})}/>{s('Enable film look','Activar estilo de cine')}</label>
+  <summary>{s('Cinema camera')}<ChevronDown/></summary>
+  <label><input type="checkbox" checked={c.enabled} onChange={e=>film({enabled:e.target.checked})}/>{s('Enable film look')}</label>
   {c.enabled&&<>
    <div className="filmFields">
-    <label>{s('Lens (mm)','Lente (mm)')}<select value={c.lens} onChange={e=>film({lens:+e.target.value})}>
-     <option value={0}>{s('As framed','Encuadre original')}</option>
+    <label>{s('Lens (mm)')}<select value={c.lens} onChange={e=>film({lens:+e.target.value})}>
+     <option value={0}>{s('As framed')}</option>
      {[18,24,35,50,65,85,105,135].map(v=><option key={v} value={v}>{v} mm</option>)}
     </select></label>
-    <label>{s('Color grade','Color')}<select value={c.grade} onChange={e=>film({grade:e.target.value})}>
-     {['neutral','amber','blue','silver'].map((v,i)=><option key={v} value={v}>{s(['Neutral','Amber','Blue hour','Silver'][i],['Neutro','Ámbar','Hora azul','Plata'][i])}</option>)}
+    <label>{s('Color grade')}<select value={c.grade} onChange={e=>film({grade:e.target.value})}>
+     {['neutral','amber','blue','silver'].map((v,i)=><option key={v} value={v}>{[s('Neutral'),s('Amber'),s('Blue hour'),s('Silver')][i]}</option>)}
     </select></label>
-    {dial('ev',s('Exposure (EV)','Exposición (EV)'),-3,3,.1)}
-    {dial('handheld',s('Handheld','Pulso'))}
-    {dial('distortion',s('Distortion','Distorsión'),-1,1)}
-    {dial('vignette',s('Vignette','Viñeta'))}
-    {dial('grain',s('Film grain','Grano'))}
+    {dial('ev',s('Exposure (EV)'),-3,3,.1)}
+    {dial('handheld',s('Handheld'))}
+    {dial('distortion',s('Distortion'),-1,1)}
+    {dial('vignette',s('Vignette'))}
+    {dial('grain',s('Film grain'))}
    </div>
-   <small>{s('Lens uses a 20.25 mm sensor height. Add camera cuts for handheld motion in exported scenes. Use movie samples for focus and shutter blur.','Altura del sensor de 20,25 mm. Añade planos para animar el pulso en escenas exportadas.')}</small>
-   <button className="textButton" onClick={()=>film({...cinemaDefaults,enabled:true})}>{s('Reset camera effects','Restablecer efectos')}</button>
+   <small>{s('Lens uses a 20.25 mm sensor height. Add camera cuts for handheld motion in exported scenes. Use movie samples for focus and shutter blur.')}</small>
+   <button className="textButton" onClick={()=>film({...cinemaDefaults,enabled:true})}>{s('Reset camera effects')}</button>
   </>}
  </details></>
 }

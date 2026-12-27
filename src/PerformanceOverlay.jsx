@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import {useEffect,useState} from 'react'
 import {frameStats} from './frameStats.js'
 import {usePreferences} from './preferences.jsx'
@@ -9,7 +10,7 @@ const tenth=value=>value.toFixed(1)
 // Shows the last two seconds of drawing. The 3D views draw on demand, so the
 // rate is only present while the view is moving or playing.
 export default function PerformanceOverlay(){
- const {frameStats:shown,language}=usePreferences(),es=language==='es'
+ const {frameStats:shown,language}=usePreferences(),tr=translator(language)
  const [stats,setStats]=useState(null)
  useEffect(()=>{
   if(!shown)return
@@ -20,15 +21,15 @@ export default function PerformanceOverlay(){
  },[shown])
  if(!shown||!stats)return null
  const moving=stats.frames>2&&stats.fps>0
- return <aside className="performanceOverlay" aria-label={es?'Rendimiento de la vista 3D':'3D view performance'}>
-  <strong>{moving?whole(stats.fps)+' FPS':es?'En reposo':'Idle'}</strong>
+ return <aside className="performanceOverlay" aria-label={tr('3D view performance')}>
+  <strong>{moving?whole(stats.fps)+' FPS':tr('Idle')}</strong>
   {stats.width?<dl>
-   <dt>{es?'Trabajo por fotograma':'Work per frame'}</dt><dd>{moving?tenth(stats.work.median)+' ms':'—'}</dd>
-   <dt>{es?'Fotograma más lento':'Slowest frame'}</dt><dd>{moving?tenth(stats.interval.max)+' ms':'—'}</dd>
-   <dt>{es?'Llamadas de dibujo':'Draw calls'}</dt><dd>{whole(stats.calls)}</dd>
-   <dt>{es?'Triángulos':'Triangles'}</dt><dd>{whole(stats.triangles)}</dd>
-   <dt>{es?'Resolución':'Resolution'}</dt><dd>{stats.width}×{stats.height} ({stats.ratio.toFixed(2)}×)</dd>
-   <dt>{es?'Geometrías, texturas':'Geometries, textures'}</dt><dd>{whole(stats.geometries)}, {whole(stats.textures)}</dd>
-  </dl>:<small>{es?'Mueve la vista 3D para medir.':'Move the 3D view to measure.'}</small>}
+   <dt>{tr('Work per frame')}</dt><dd>{moving?tenth(stats.work.median)+' ms':'—'}</dd>
+   <dt>{tr('Slowest frame')}</dt><dd>{moving?tenth(stats.interval.max)+' ms':'—'}</dd>
+   <dt>{tr('Draw calls')}</dt><dd>{whole(stats.calls)}</dd>
+   <dt>{tr('Triangles')}</dt><dd>{whole(stats.triangles)}</dd>
+   <dt>{tr('Resolution')}</dt><dd>{stats.width}×{stats.height} ({stats.ratio.toFixed(2)}×)</dd>
+   <dt>{tr('Geometries, textures')}</dt><dd>{whole(stats.geometries)}, {whole(stats.textures)}</dd>
+  </dl>:<small>{tr('Move the 3D view to measure.')}</small>}
  </aside>
 }

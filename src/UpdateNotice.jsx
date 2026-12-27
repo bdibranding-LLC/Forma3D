@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import {useEffect,useState} from 'react'
 import {api} from './storage'
 import {usePreferences} from './preferences.jsx'
@@ -10,7 +11,7 @@ function dismissed(){try{return localStorage.getItem(key)}catch{return null}}
 // The download is always the user's own step, in their browser.
 // Forma3D never fetches or installs an update.
 export default function UpdateNotice(){
- const {updateCheck,language}=usePreferences(),es=language==='es'
+ const {updateCheck,language}=usePreferences(),tr=translator(language)
  const [release,setRelease]=useState(null)
  useEffect(()=>{
   if(!updateCheck){setRelease(null);return}
@@ -26,9 +27,9 @@ export default function UpdateNotice(){
   setRelease(null)
  }
  return <aside className="updateNotice" role="status">
-  <span>{es?'Forma3D '+release.latest+' está disponible. Tienes la '+release.current+'.':'Forma3D '+release.latest+' is available. You have '+release.current+'.'}</span>
-  <a href={release.url} target="_blank" rel="noreferrer">{es?'Notas y descarga':'Release notes and download'}</a>
-  <button className="subtle" onClick={dismiss}>{es?'Ocultar':'Dismiss'}</button>
+  <span>{tr('Forma3D {latest} is available. You have {current}.',release)}</span>
+  <a href={release.url} target="_blank" rel="noreferrer">{tr('Release notes and download')}</a>
+  <button className="subtle" onClick={dismiss}>{tr('Dismiss')}</button>
  </aside>
 }
 
@@ -41,13 +42,13 @@ export function UpdateCheck({s}){
   catch(error){set({error:error.message})}
   finally{setBusy(false)}
  }
- return <div className="prefLine updateCheck"><span><b>{s('Updates','Actualizaciones')}</b>
-   <small role="status">{!updateCheck?s('Off. Turn on Check for updates under Privacy for a notice when a new release is out.','Desactivado. Activa Buscar actualizaciones en Privacidad para recibir un aviso cuando haya una versión nueva.'):
-    !state?s('Asks GitHub for the latest release. Nothing about your projects is sent.','Consulta en GitHub la última versión. No se envía nada sobre tus proyectos.'):
-    state.error?state.error:state.newer?s('Forma3D '+state.latest+' is available.','Forma3D '+state.latest+' está disponible.'):
-    s('You have the latest version.','Tienes la última versión.')}</small></span>
+ return <div className="prefLine updateCheck"><span><b>{s('Updates')}</b>
+   <small role="status">{!updateCheck?s('Off. Turn on Check for updates under Privacy for a notice when a new release is out.'):
+    !state?s('Asks GitHub for the latest release. Nothing about your projects is sent.'):
+    state.error?state.error:state.newer?s('Forma3D {latest} is available.',{latest:state.latest}):
+    s('You have the latest version.')}</small></span>
   {!updateCheck||state?.newer?<a className="outline" href={state?.newer?state.url:releases} target="_blank" rel="noreferrer">
-    {state?.newer?s('Release notes and download','Notas y descarga'):s('Open the releases page','Abrir la página de versiones')}</a>:
-   <button className="outline" disabled={busy} onClick={check}>{busy?s('Checking…','Buscando…'):s('Check for updates','Buscar actualizaciones')}</button>}
+    {state?.newer?s('Release notes and download'):s('Open the releases page')}</a>:
+   <button className="outline" disabled={busy} onClick={check}>{busy?s('Checking…'):s('Check for updates')}</button>}
  </div>
 }

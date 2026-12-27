@@ -42,7 +42,7 @@ Select the local library folder containing `public/` and `studio/`. Click **Chec
 
 ## General
 
-Choose English or Spanish, a light or dark theme, or the system theme. **Startup project** takes effect next time you open the editor.
+Choose English or Spanish, a light or dark theme, or the system theme. **Startup project** takes effect next time you open the editor. [Translating Forma3D](translating.md) explains how to add another language.
 
 - **Choose a project** opens a searchable list with the current project first. Search by name or mode and press Enter when one result remains. You can also create a new project. This is the default for new settings once the workspace has been saved. The first launch in an empty workspace still opens a starter project.
 - **Last active project** resumes your last workspace selection. Choose a specific title to always open that project. Existing startup settings are preserved. If a pinned project is missing, the editor shows the project list.

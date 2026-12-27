@@ -7,11 +7,12 @@ import {createWorkspaceStore} from './workspace.mjs'
 import {studioLibrary,defaultBlenderPath,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume,longPath} from './studio.mjs'
 import {profileNames,validProfiles} from '../src/gameProfiles.js'
 import {validCleanupProfiles} from '../src/cleanupProfiles.js'
+import {languages} from '../src/languages.js'
 import {requireTrackingFolder} from './tracking.mjs'
 
 const root=longPath(resolve(import.meta.dirname,'..'))
 const options={
- theme:['dark','light','system'], language:['en','es'], saveDelay:[160,1000,5000,15000,30000],
+ theme:['dark','light','system'], language:Object.keys(languages), saveDelay:[160,1000,5000,15000,30000],
  retention:[5,10,30,60,100], quality:['auto','low','high'], fps:[0,30,60],
  exportFormat:['blend','png','zip','game'], renderQuality:['preview','final'],gameProfile:Object.keys(profileNames),
  naming:['character','date','custom'], integrations:['enabled','read','off']
@@ -35,7 +36,7 @@ function validate(input){
  for(const [key,allowed] of Object.entries(options))requireSetting(allowed.includes(p[key]),'Unsupported '+key+' option.')
  for(const field of paths)requireSetting(localPath(p[field]),'Choose an absolute local path for '+field+'.')
  requireSetting(!/[{}#]/.test(p.exportPath),'Choose a folder without Blender frame or template characters (#, {, }).')
- for(const key of ['localOnly','shadows','antialias','frameStats','updateCheck'])requireSetting(typeof p[key]==='boolean','Check '+key+'.')
+ for(const key of ['localOnly','shadows','antialias','frameStats','updateCheck','webgpu'])requireSetting(typeof p[key]==='boolean','Check '+key+'.')
  requireSetting(text(p.device)&&/^(auto|cpu|(OPTIX|CUDA|HIP|METAL|ONEAPI):[a-f0-9]{16})$/.test(p.device),'Unknown render device.')
  requireSetting(text(p.startup)&&p.startup.trim().length>0&&p.startup.length<=128,'Select a startup project.')
  requireSetting(text(p.prefix)&&p.prefix.length<=40&&!/[<>:"/\\|?*{}#]/.test(p.prefix)&&(p.naming!=='custom'||p.prefix.trim()),'Enter a filename prefix of up to 40 characters without path symbols.')

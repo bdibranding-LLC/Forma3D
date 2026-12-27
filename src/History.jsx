@@ -37,7 +37,7 @@ function Dialog({label,children,close,styleName}){
 }
 
 export function Conflict({resolve,copies}){
- const {language}=usePreferences(),t=translator(language),s=(en,es)=>language==='es'?es:en
+ const {language}=usePreferences(),t=translator(language),s=translator(language)
  const [error,issue]=useState(''),[waiting,busy]=useState(false)
  async function act(action){
   busy(true)
@@ -45,18 +45,18 @@ export function Conflict({resolve,copies}){
  }
  return <Dialog label={t('Save conflict')} styleName="saveConflict">
   <div className="historyTitle"><AlertCircle/><h1>{t('Another tab saved changes')}</h1></div>
-  <p>{s('Saving paused. Keep a separate copy of each listed project and its versions, or discard this tab’s edits.','Se pausó el guardado. Conserva una copia de cada proyecto de la lista y sus versiones o descarta los cambios de esta pestaña.')}</p>
+  <p>{s('Saving paused. Keep a separate copy of each listed project and its versions, or discard this tab’s edits.')}</p>
   <ul className="conflictProjects">{copies.map(p=><li key={p.id}>{p.name}</li>)}</ul>
-  <small>{s('Saved projects and shared library tags stay as they are.','Los proyectos guardados y las etiquetas de la biblioteca compartida se mantienen sin cambios.')}</small>
+  <small>{s('Saved projects and shared library tags stay as they are.')}</small>
   {error&&<p role="alert" className="warning">{error}</p>}
-  <button className="primary" disabled={waiting} onClick={()=>act('copy')}><Copy/>{copies.length===1?t('Keep my project as a copy'):s('Keep '+copies.length+' local copies','Conservar '+copies.length+' copias locales')}</button>
+  <button className="primary" disabled={waiting} onClick={()=>act('copy')}><Copy/>{copies.length===1?t('Keep my project as a copy'):s('Keep {count} local copies',{count:copies.length})}</button>
   <button className="outline" disabled={waiting} onClick={()=>act('reload')}>{t('Discard my edits and reload')}</button>
  </Dialog>
 }
 
 export default function HistoryDialog({p,db,setDb,save,open,library,compare,switchProject,restored,loading,assets,initialTab='versions'}){
  const {language,retention}=usePreferences()
- const t=translator(language),s=(en,es)=>language==='es'?es:en
+ const t=translator(language),s=translator(language)
  const [name,rename]=useState(''),[tab,select]=useState(initialTab),[list,backups]=useState(null)
  const [pending,setPending]=useState(null),[notice,note]=useState(null),[error,issue]=useState('')
  const [fetching,setFetching]=useState(null)
@@ -107,7 +107,7 @@ export default function HistoryDialog({p,db,setDb,save,open,library,compare,swit
   const missing=missingAsset(entry.project,assets)
   const usable=!missing&&supported(entry.project)
   return <div className="versionActions">
-    {copyOnly?usable&&<button className="subtle" disabled={loading} onClick={()=>variant(entry.project)}><GitBranch/>{s('Open as a copy','Abrir como copia')}</button>:<>
+    {copyOnly?usable&&<button className="subtle" disabled={loading} onClick={()=>variant(entry.project)}><GitBranch/>{s('Open as a copy')}</button>:<>
     {has3D(p)&&has3D(entry.project)&&<button className="subtle" disabled={!usable} onClick={()=>compare(entry)}><Images/>{t('Compare')}</button>}
     <button className="subtle" disabled={!usable||loading} onClick={()=>setPending({entry,action:'restore'})}><RotateCcw/>{t('Restore')}</button>
     <button className="icon" title={t('Open as a new project')} aria-label={t('Create variant from {name}',{name:entry.name})} disabled={!usable||loading} onClick={()=>variant(entry.project)}><GitBranch/></button>
@@ -121,7 +121,7 @@ export default function HistoryDialog({p,db,setDb,save,open,library,compare,swit
   <div className="activeVersion">
    <div className="row"><strong>{p.name}</strong><small role="status">{save==='Saved locally'&&<Check/>}{t(save)}</small></div>
    <small>{describe(p,library,t)}</small>
-   {copyOnly?<small>{s('Open a compatible version as a new project. The original will stay unchanged.','Abre una versión compatible como proyecto nuevo. El original se mantendrá sin cambios.')}</small>:<>
+   {copyOnly?<small>{s('Open a compatible version as a new project. The original will stay unchanged.')}</small>:<>
    <form onSubmit={checkpoint}>
     <input aria-label={t('Version name')} maxLength={72} placeholder={t('Name this version')} value={name} onChange={e=>rename(e.target.value)}/>
     <button className="primary" disabled={!name.trim()||loading}><Save/>{t('Save version')}</button>
@@ -136,7 +136,7 @@ export default function HistoryDialog({p,db,setDb,save,open,library,compare,swit
    <span role="status">{notice.text}</span>
    {notice.entry&&<button className="textButton" onClick={()=>{
     setDb(old=>undoVersionDeletion(old,notice.entry,notice.index))
-    note({text:s('Version restored','Versión recuperada')+' · '+notice.entry.name})
+    note({text:s('Version restored')+' · '+notice.entry.name})
    }}><RotateCcw/>{t('Undo')}</button>}
   </div>}
   {error&&<p className="warning" role="alert">{error}</p>}
@@ -147,14 +147,13 @@ export default function HistoryDialog({p,db,setDb,save,open,library,compare,swit
    <div className="actions"><button onClick={()=>setPending(null)}>{t(pending.action==='review'?'Back to autosaves':'Cancel')}</button>
     {pending.action!=='review'&&<button className="primary" onClick={commit} disabled={loading}>{t(pending.action==='delete'?'Delete version':'Restore version')}<ArrowRight/></button>}</div>
   </div>:tab==='versions'?<div className="versionList">
-   {!entries.length&&<p>{copyOnly?s('No versions saved. Check Autosaves for an earlier copy.','No hay versiones guardadas. Busca una copia anterior en los guardados automáticos.'):t('Save a version to compare it, restore it or open it as a separate project.')}</p>}
+   {!entries.length&&<p>{copyOnly?s('No versions saved. Check Autosaves for an earlier copy.'):t('Save a version to compare it, restore it or open it as a separate project.')}</p>}
    {entries.map(v=><article key={v.id}>
     <div className="versionName">{v.kind==='automatic'?<Clock3/>:<Bookmark/>}<strong>{v.name}</strong></div>
     <small>{date(v.createdAt,language)} · {describe(v.project,library,t)}</small>{tools(v)}
    </article>)}
   </div>:<div className="versionList">
-   <p>{s('Review this project in the last '+retention+' workspace backups. Switching projects alone does not use a backup.',
-    'Revisa este proyecto en las últimas '+retention+' copias del espacio de trabajo. Cambiar de proyecto no ocupa una copia.')}</p>
+   <p>{s('Review this project in the last {count} workspace backups. Switching projects alone does not use a backup.',{count:retention})}</p>
    {!list&&!error&&<small>{t('Loading autosaves…')}</small>}
    {list?.length===0&&<small>{t('No earlier saves for this project yet.')}</small>}
    {list?.map(v=><button className="autoRow" key={v.id} disabled={!!fetching} onClick={()=>recover(v)}><Clock3/>{date(v.savedAt,language)}<span className="spacer"/>{fetching===v.id?t('Loading…'):<ChevronRight/>}</button>)}

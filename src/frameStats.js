@@ -22,14 +22,15 @@ export function createFrameStats(now = () => performance.now(), size = 600) {
   }
   function end(renderer) {
     if (started == null) return
-    if (wait) {
+    if (wait && !renderer.isWebGPURenderer) {
       // Reading a pixel returns only after the graphics card has finished,
       // so the measured work covers drawing as well as scripting.
       const gl = renderer.getContext()
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
     }
     const {render, memory} = renderer.info
-    scene = {calls: render.calls, triangles: render.triangles, geometries: memory.geometries, textures: memory.textures,
+    // WebGPU counts passes in calls and draws in drawCalls.
+    scene = {calls: render.drawCalls ?? render.calls, triangles: render.triangles, geometries: memory.geometries, textures: memory.textures,
       ratio: renderer.getPixelRatio(), width: renderer.domElement.width, height: renderer.domElement.height}
     frames.push({at: started, work: now() - started})
     if (frames.length > size) frames = frames.slice(-size)

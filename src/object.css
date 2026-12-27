@@ -54,3 +54,15 @@
 .objectRail .scanSource summary{cursor:pointer}
 .objectRail .scanSource button{margin:.55rem 0 .32rem}
 .objectRail .scanSource small{display:block;color:var(--muted);line-height:1.45}
+.modifierStack ol{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.modifierStack li{display:grid;gap:.6rem;min-width:0;padding:.7rem .75rem;border:1px solid var(--border);border-radius:.6rem}
+.modifierStack li.off b{opacity:.55}
+.modifierTools{display:flex;gap:.1rem;margin-left:auto}
+.modifierTools .icon{width:1.85rem;height:1.85rem}
+.modifierTools .icon svg{width:1rem;height:1rem}
+.modifierPair{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.modifierPair.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.modifierPair .field{min-width:0}
+.modifierPair input,.modifierPair select{width:100%;min-width:0}
+.modifierAxes{display:grid;gap:.45rem}
+.modifierAxes label{display:grid;grid-template-columns:1.4rem minmax(0,1fr);align-items:center;gap:.5rem;color:var(--muted)}

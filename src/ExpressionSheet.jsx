@@ -24,7 +24,7 @@ export default function ExpressionSheet({preview,expression,strength,s,close}){
     preview.current.compare(sheetPoses(selection,intensity),frames.current,tiles.current)
     setResult(signature)
    }catch{
-    warn(s('Could not render the expressions. Close this sheet and try again.','No se pudieron renderizar las expresiones. Cierra la hoja e inténtalo de nuevo.'))
+    warn(s('Could not render the expressions. Close this sheet and try again.'))
    }
   },130)
   return ()=>clearTimeout(timer)
@@ -45,15 +45,15 @@ export default function ExpressionSheet({preview,expression,strength,s,close}){
    a.href=URL.createObjectURL(blob)
    a.download='Forma3D-Expressions-'+intensity+'.png'
    try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-  }catch{warn(s('Could not save the PNG.','No se pudo guardar el PNG.'))}
+  }catch{warn(s('Could not save the PNG.'))}
   finally{save(false)}
  }
  return <dialog className="expressionSheet" ref={dialog} aria-labelledby="expressionTitle" onCancel={e=>{e.preventDefault();close()}}>
   <div className="modalInner">
-   <div className="row"><h2 id="expressionTitle">{s('Compare expressions','Comparar expresiones')}</h2>
-    <button className="icon" aria-label={s('Close comparison','Cerrar comparación')} onClick={close}><X/></button>
+   <div className="row"><h2 id="expressionTitle">{s('Compare expressions')}</h2>
+    <button className="icon" aria-label={s('Close comparison')} onClick={close}><X/></button>
    </div>
-   <div className="sheetOptions" role="group" aria-label={s('Expressions','Expresiones')}>
+   <div className="sheetOptions" role="group" aria-label={s('Expressions')}>
     {Object.keys(expressions).filter(key=>key!=='neutral').map(key=>
      <button key={key} className="outline" aria-pressed={selection.includes(key)} disabled={saving}
       onClick={()=>toggle(key)}>{s(...expressions[key])}</button>)}
@@ -66,18 +66,18 @@ export default function ExpressionSheet({preview,expression,strength,s,close}){
    </div>
    <div className="sheetFooter">
     <label className="bodySlider">
-     <span className="row">{s('Intensity','Intensidad')}<output>{intensity}%</output></span>
-     <input type="range" aria-label={s('Expression intensity','Intensidad de expresión')} min="0" max="100" value={intensity}
+     <span className="row">{s('Intensity')}<output>{intensity}%</output></span>
+     <input type="range" aria-label={s('Expression intensity')} min="0" max="100" value={intensity}
       disabled={saving} onChange={e=>setIntensity(e.target.valueAsNumber)}/>
     </label>
     <button className="primary" disabled={!selection.length||!ready||saving} onClick={download}>
-     <Download/>{s('Save PNG','Guardar PNG')}
+     <Download/>{s('Save PNG')}
     </button>
    </div>
    {error?<small role="alert" className="warning">{error}</small>:
-    <small role="status">{!selection.length?s('Select an expression to compare with Neutral.','Elige una expresión para compararla con Neutra.'):
-     ready?s('The character will still save with a neutral expression.','El personaje se guardará con una expresión neutra.'):
-     s('Rendering expressions…','Renderizando expresiones…')}</small>}
+    <small role="status">{!selection.length?s('Select an expression to compare with Neutral.'):
+     ready?s('The character will still save with a neutral expression.'):
+     s('Rendering expressions…')}</small>}
   </div>
  </dialog>
 }

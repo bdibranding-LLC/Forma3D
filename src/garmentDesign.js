@@ -43,7 +43,7 @@ export function applyGarmentDesign(group,part){
   pieces.push({g,pos,base,normals,transform})
  })
  const center=bounds.getCenter(vector()),anchor=bounds.max.y
- const width=design?design.fit+layerChoices[design.layer][2]:1
+ const width=design?design.fit+layerChoices[design.layer][1]:1
  for(const p of pieces){
   const {g,pos,base,normals,transform}=p
   const back=transform.clone().invert()

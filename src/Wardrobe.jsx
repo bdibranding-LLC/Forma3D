@@ -1,3 +1,4 @@
+import {useText} from './preferences.jsx'
 import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowLeft,Bookmark,Check,Eye,EyeOff,Footprints,Gem,Layers,Link2,Plus,Shirt,Star,Trash2,Upload,X} from 'lucide-react'
 import {setPart} from './model'
@@ -26,12 +27,15 @@ const categories={look:'Look',piercing:'Piercing',watch:'Watch',bracelet:'Bracel
 const categoryOf=i=>i.file?.kind||categories[i.type]
 const wristId=piece=>'wrist-'+piece.id
 const ringId=piece=>'ring-'+piece.id
-function itemDetail(item){
- if(item.type==='look')return 'Saved outfit'
- if(item.type==='ring')return fingerName(item.ring)+' · '+ringStyles[item.ring.style]
- if(item.type==='piercing')return piercingName(item.piercing)+' · '+styleNames[item.piercing.style]
- if(wristKinds.includes(item.type))return wristName(item.wristPiece)+' · '+wristStyles[item.type][item.wristPiece.style]
- return item.necklace.length+' cm · Curb chain'
+// Lookup key for a ring style label. A watch also has a band.
+const ringStyle=style=>style==='band'?'Band##ring':ringStyles[style]
+const shapes={disc:'Disc',oval:'Oval',bar:'Bar'}
+function itemDetail(item,t){
+ if(item.type==='look')return t('Saved outfit')
+ if(item.type==='ring')return t(fingerName(item.ring))+' · '+t(ringStyle(item.ring.style))
+ if(item.type==='piercing')return t(piercingName(item.piercing))+' · '+t(styleNames[item.piercing.style])
+ if(wristKinds.includes(item.type))return t(wristName(item.wristPiece))+' · '+t(wristStyles[item.type][item.wristPiece.style])
+ return item.necklace.length+' cm · '+t('Curb chain')
 }
 
 // Offset a duplicate slightly, so the two pieces are individually visible.
@@ -47,60 +51,66 @@ function nearby(piece,pieces){
  return piece
 }
 function EyeButton({name,on,toggle}){
- const label=(on?'Hide ':'Show ')+name
+ const t=useText()
+ const label=on?t('Hide {name}',{name}):t('Show {name}',{name})
  return <button className="icon" onClick={toggle} aria-pressed={on} aria-label={label} title={label}>{on?<Eye/>:<EyeOff/>}</button>
 }
 function SaveItem({type,save,close}){
+ const t=useText()
  const [name,setName]=useState('')
  const ref=useRef()
  useEffect(()=>{const d=ref.current;d.showModal();return()=>d.close()},[])
- const title=type==='look'?'Save look':'Save variation'
- const examples={look:'Indigo & sand',piercing:'Left helix · Gold',necklace:'Gold curb · Onyx',watch:'Diver · Navy',bracelet:'Beads · Jade',ring:'Signet · Onyx'}
+ const title=type==='look'?t('Save look'):t('Save variation')
+ const examples={look:t('Indigo & sand'),piercing:t('Left helix · Gold'),necklace:t('Gold curb · Onyx'),watch:t('Diver · Navy'),bracelet:t('Beads · Jade'),ring:t('Signet · Onyx')}
+ const saves={piercing:t('Saves this piercing, its placement and finish in Library.'),watch:t('Saves this watch, its placement and finish in Library.'),
+  bracelet:t('Saves this bracelet, its placement and finish in Library.'),ring:t('Saves this ring, its placement and finish in Library.')}
  return <dialog ref={ref} aria-label={title} onCancel={close}>
   <form className="modalInner" onSubmit={e=>{e.preventDefault();if(name.trim())save(name)}}>
-   <div className="row"><h2>{title}</h2><button className="icon" type="button" aria-label="Cancel" onClick={close}><X/></button></div>
-   <label className="field">Name<input autoFocus required maxLength={60} value={name} placeholder={examples[type]} onChange={e=>setName(e.target.value)}/></label>
-   <small>{type==='look'?'Saves clothing, layer visibility, colors, fit and jewelry.':type==='necklace'?
-    'Saves the chain and pendant together in Library.':'Saves this '+type+', its placement and finish in Library.'}</small>
-   <button className="primary" disabled={!name.trim()}><Check/>Save</button>
+   <div className="row"><h2>{title}</h2><button className="icon" type="button" aria-label={t('Cancel')} onClick={close}><X/></button></div>
+   <label className="field">{t('Name')}<input autoFocus required maxLength={60} value={name} placeholder={examples[type]} onChange={e=>setName(e.target.value)}/></label>
+   <small>{type==='look'?t('Saves clothing, layer visibility, colors, fit and jewelry.'):type==='necklace'?
+    t('Saves the chain and pendant together in Library.'):saves[type]}</small>
+   <button className="primary" disabled={!name.trim()}><Check/>{t('Save')}</button>
   </form>
  </dialog>
 }
 
 function GarmentEditor({p,file,channel,update,show,modeTo}){
+ const t=useText()
  const on=file.enabled&&!file.hiddenLayers?.includes(channel)
  const paired=layersOf(file).length===2
- const name=layerName(file,channel)
+ const name=t(layerName(file,channel))
  const choose=value=>{update(old=>({files:old.files.map(f=>f.key===file.key?
   {...withOutfitColor({...f,enabled:true},channel,value),enabled:f.enabled}:f)}));modeTo('3D model')}
  return <>
-  <div className="row"><h1>{name}</h1><EyeButton name={name+' in model'} on={on} toggle={show}/></div>
+  <div className="row"><h1>{name}</h1><EyeButton name={t('{name} in model',{name})} on={on} toggle={show}/></div>
   <small className="wardFile">{file.name}</small>
-  {!on&&<div className="wardNotice">Layer hidden<button className="textButton" onClick={show}>Show layer</button></div>}
-  <div className="wardFabric"><strong>Fabric color</strong>
+  {!on&&<div className="wardNotice">{t('Layer hidden')}<button className="textButton" onClick={show}>{t('Show layer')}</button></div>}
+  <div className="wardFabric"><strong>{t('Fabric color')}</strong>
    <ColorRow file={file} channel={channel} choose={choose}/>
   </div>
-  {paired&&<p className="wardHelp">Fit moves the hoodie and shirt together. Color and visibility are independent.</p>}
+  {paired&&<p className="wardHelp">{t('Fit moves the hoodie and shirt together. Color and visibility are independent.')}</p>}
   {['Top','Trousers'].includes(file.kind)&&<GarmentDesigner key={file.key} {...{file,on,update,modeTo,p}}/>}
-  <Transform p={p} file={file} title={paired?'Shared fit':'Fit '+name.toLowerCase()} update={patch=>{update(patch);modeTo('3D model')}}/>
+  <Transform p={p} file={file} title={paired?t('Shared fit'):t('Fit {name}',{name:name.toLowerCase()})} update={patch=>{update(patch);modeTo('3D model')}}/>
  </>
 }
 
 function SavedList({items,choose,remove,empty}){
+ const t=useText()
  const [search,filter]=useState(''),[starred,onlyStars]=useState(false)
  const [category,setCategory]=useState('')
  const {keys,temporary}=useSyncExternalStore(favorites.subscribe,favorites.snapshot)
  const categories=[...new Set(items.map(categoryOf))]
  const options=items.filter(i=>(!category||categoryOf(i)===category)&&(!starred||keys.includes(i.id))&&
-  [i.name,i.detail,categoryOf(i)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+  [i.name,i.detail,t(categoryOf(i))].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
  return <>
-  <div className="wardSearch"><input type="search" aria-label="Search wardrobe" placeholder="Search saved items" value={search} onChange={e=>filter(e.target.value)}/>
-   <button className="icon" aria-pressed={starred} aria-label="Favorites only" title="Favorites only" onClick={()=>onlyStars(!starred)}><Star fill={starred?'currentColor':'none'}/></button></div>
-  {temporary&&<small>Favorites last until reload in this browser.</small>}
-  {(category||categories.length>1)&&<select aria-label="Filter category" value={category} onChange={e=>setCategory(e.target.value)}>
-   <option value="">All categories</option>{categories.map(k=><option key={k}>{k}</option>)}
+  <div className="wardSearch"><input type="search" aria-label={t('Search wardrobe')} placeholder={t('Search saved items')} value={search} onChange={e=>filter(e.target.value)}/>
+   <button className="icon" aria-pressed={starred} aria-label={t('Favorites only')} title={t('Favorites only')} onClick={()=>onlyStars(!starred)}><Star fill={starred?'currentColor':'none'}/></button></div>
+  {temporary&&<small>{t('Favorites last until reload in this browser.')}</small>}
+  {(category||categories.length>1)&&<select aria-label={t('Filter category')} value={category} onChange={e=>setCategory(e.target.value)}>
+   <option value="">{t('All categories')}</option>{categories.map(k=><option key={k} value={k}>{t(k)}</option>)}
   </select>}
-  {!options.length&&<p>{items.length?'No matches. Try another search or filter.':empty}</p>}
+  {!options.length&&<p>{items.length?t('No matches. Try another search or filter.'):empty}</p>}
   {options.map(i=><div key={i.id} className="wardSaved">
    <button className="wardLabel" onClick={()=>choose(i)}>
     {i.type==='piercing'&&<i className="wardTile"><PiercingIcon piece={i.piercing}/></i>}
@@ -108,13 +118,14 @@ function SavedList({items,choose,remove,empty}){
     {wristKinds.includes(i.type)&&<i className="wardTile"><WristIcon piece={i.wristPiece}/></i>}
     <span>{i.name}<small>{i.detail}</small></span>
    </button>
-   <button className="icon" aria-label={'Favorite '+i.name} title="Favorite" onClick={()=>favorites.toggle(i.id)} aria-pressed={keys.includes(i.id)}><Star fill={keys.includes(i.id)?'currentColor':'none'}/></button>
-   {i.local&&<button className="icon" title="Remove saved item" aria-label={'Remove '+i.name} onClick={()=>remove(i)}><Trash2/></button>}
+   <button className="icon" aria-label={t('Favorite {name}',{name:i.name})} title={t('Favorite')} onClick={()=>favorites.toggle(i.id)} aria-pressed={keys.includes(i.id)}><Star fill={keys.includes(i.id)?'currentColor':'none'}/></button>
+   {i.local&&<button className="icon" title={t('Remove saved item')} aria-label={t('Remove {name}',{name:i.name})} onClick={()=>remove(i)}><Trash2/></button>}
   </div>)}
  </>
 }
 
 export default function Wardrobe(props){
+ const tr=useText()
  const {p,projects,close,modeTo,update,notify,add,loading}=props
  const base=p.source==='brandon'
  const pieces=base&&Array.isArray(p.piercings)?p.piercings.filter(validPiercing):[]
@@ -134,26 +145,26 @@ export default function Wardrobe(props){
  const n={...necklaceDefaults,...p.necklace,...drag}
  const files=p.files.filter(isGarment)
  const rows=files.filter(f=>f.enabled||f.wardrobeHidden&&!files.some(other=>other.kind===f.kind&&other.enabled)).flatMap(file=>
-  layersOf(file).map(channel=>({id:file.key+channel,name:layerName(file,channel),file,channel,
+  layersOf(file).map(channel=>({id:file.key+channel,name:tr(layerName(file,channel)),file,channel,
    visible:file.enabled&&!file.hiddenLayers?.includes(channel),color:file.outfitColors?.[channel]})))
  if(base&&p.necklace){
-  rows.push({id:'chain',channel:'chain',name:'Curb chain',visible:n.enabled,color:n.metal},
-   {id:'pendant',channel:'pendant',name:'Pendant',visible:n.enabled&&n.pendant,color:n.shape==='import'?n.bezel:n.stone})
+  rows.push({id:'chain',channel:'chain',name:tr('Curb chain'),visible:n.enabled,color:n.metal},
+   {id:'pendant',channel:'pendant',name:tr('Pendant'),visible:n.enabled&&n.pendant,color:n.shape==='import'?n.bezel:n.stone})
  }
  const counts=new Map()
  for(const piece of pieces){
   const label=piercingName(piece),number=(counts.get(label)||0)+1
   counts.set(label,number)
-  rows.push({id:piece.id,channel:'piercing',name:number===1?label:label+' '+number,
-   visible:piece.enabled,color:piece.metal,piece,detail:styleNames[piece.style]+' · '+piece.size+' mm'})
+  rows.push({id:piece.id,channel:'piercing',name:number===1?tr(label):tr(label)+' '+number,
+   visible:piece.enabled,color:piece.metal,piece,detail:tr(styleNames[piece.style])+' · '+piece.size+' mm'})
  }
  for(const wrist of wrists){
-  rows.push({id:wristId(wrist),channel:wrist.kind,name:wristName(wrist),visible:wrist.enabled,
-   color:wrist.metal,wrist,detail:wristStyles[wrist.kind][wrist.style]})
+  rows.push({id:wristId(wrist),channel:wrist.kind,name:tr(wristName(wrist)),visible:wrist.enabled,
+   color:wrist.metal,wrist,detail:tr(wristStyles[wrist.kind][wrist.style])})
  }
  for(const ring of rings){
-  rows.push({id:ringId(ring),channel:'ring',name:fingerName(ring),visible:ring.enabled,
-   color:ring.metal,ring,detail:ringStyles[ring.style]+' · '+ring.width+' mm'})
+  rows.push({id:ringId(ring),channel:'ring',name:tr(fingerName(ring)),visible:ring.enabled,
+   color:ring.metal,ring,detail:tr(ringStyle(ring.style))+' · '+ring.width+' mm'})
  }
  const order=['jacket','chain','pendant','piercing','watch','bracelet','ring','shirt','pants','shoes']
  rows.sort((a,b)=>order.indexOf(a.channel)-order.indexOf(b.channel))
@@ -162,9 +173,9 @@ export default function Wardrobe(props){
   (other.wardrobeItems||[]).filter(i=>i.type!=='piercing'||base&&validPiercing(i.piercing))
    .filter(i=>i.type!=='ring'||base&&validRing(i.ring))
    .filter(i=>!wristKinds.includes(i.type)||base&&validWristPiece(i.wristPiece)&&i.wristPiece.kind===i.type)
-   .map(i=>[i.id,{...i,detail:other.id===p.id?itemDetail(i):other.name+' · '+itemDetail(i),local:other.id===p.id}]))).values()]
+   .map(i=>[i.id,{...i,detail:other.id===p.id?itemDetail(i,tr):other.name+' · '+itemDetail(i,tr),local:other.id===p.id}]))).values()]
  const items=section==='Looks'?saved.filter(i=>i.type==='look'):[
-  ...saved.filter(i=>i.type==='necklace'||i.type==='piercing'||i.type==='ring'||wristKinds.includes(i.type)),...files.map(f=>({id:f.key,name:f.name,detail:f.kind+(f.enabled?' · Worn':''),file:f}))]
+  ...saved.filter(i=>i.type==='necklace'||i.type==='piercing'||i.type==='ring'||wristKinds.includes(i.type)),...files.map(f=>({id:f.key,name:f.name,detail:f.enabled?tr('{kind} · Worn',{kind:tr(f.kind)}):tr(f.kind),file:f}))]
  function camera(view){modeTo('3D model');frame(old=>({view,frame:(old?.frame||0)+1}))}
  function rowView(row){
   if(row?.piece)return 'Piercing'
@@ -216,7 +227,7 @@ export default function Wardrobe(props){
   const next=rows.find(r=>r.ring&&r!==selected)||rows.find(r=>r!==selected)
   if(next)select(next)
   else {pick(null);camera('Fit')}
-  notify('Ring removed. Use Undo to restore it.')
+  notify(tr('Ring removed. Use Undo to restore it.'))
  }
  function addWrist(kind){
   const side=availableWrist(wrists,kind)
@@ -235,7 +246,7 @@ export default function Wardrobe(props){
   const next=rows.find(row=>row.wrist&&row.wrist!==wrist)||rows.find(row=>row!==selected)
   if(next)select(next)
   else {pick(null);camera('Fit')}
-  notify(wristName(wrist)+' removed. Use Undo to restore it.')
+  notify(tr('{name} removed. Use Undo to restore it.',{name:tr(wristName(wrist))}))
  }
  function addPiece(template){
   if(full)return
@@ -260,7 +271,7 @@ export default function Wardrobe(props){
   const next=rows.find(r=>r.piece&&r.id!==piece.id)||rows.find(r=>r.id!==piece.id)
   if(next)select(next)
   else {place(null);pick(null);camera('Fit')}
-  notify('Piercing removed. Use Undo to restore it.')
+  notify(tr('Piercing removed. Use Undo to restore it.'))
  }
  async function importPiece(file){
   importing(true)
@@ -290,11 +301,11 @@ export default function Wardrobe(props){
  function save(name){
   const item=wardrobeItem(p,name,saving,piece||wrist||ring)
   update({wardrobeItems:[item,...p.wardrobeItems||[]]})
-  notify('Saved “'+item.name+'” in '+(saving==='look'?'Looks.':'Library.'))
+  notify(saving==='look'?tr('Saved “{name}” in Looks.',{name:item.name}):tr('Saved “{name}” in Library.',{name:item.name}))
   saveAs(null)
  }
  function choose(item){
-  if(item.type==='piercing'&&full){notify('Remove a piercing before adding another.');return}
+  if(item.type==='piercing'&&full){notify(tr('Remove a piercing before adding another.'));return}
   place(null);tryOn(item);camera(item.type==='ring'?'Ring':wristKinds.includes(item.type)?'Wrist':item.type==='piercing'?'Piercing':item.type==='necklace'?'Chest':'Fit')
  }
  const tryPiercing=preview?.type==='piercing'
@@ -335,55 +346,61 @@ export default function Wardrobe(props){
  useEffect(()=>{if(!picking)place(null)},[picking])
  const chain=selected&&!selected.file&&!piece&&!wrist&&!ring
  const variation=wrist?.kind||(ring?'ring':piece?'piercing':chain?'necklace':null)
+ // Whole sentences for [wear, replace], so each language can order the words.
+ const side=currentWrist?.side==='left'?tr('left##wrist'):tr('right##wrist')
+ const tryOnWrist={
+  watch:[tr('Apply to wear this {side} watch. Your other jewelry stays in place.',{side}),tr('Apply to replace the {side} watch. Your other jewelry stays in place.',{side})],
+  bracelet:[tr('Apply to wear this {side} bracelet. Your other jewelry stays in place.',{side}),tr('Apply to replace the {side} bracelet. Your other jewelry stays in place.',{side})]
+ }
  return <main className={'wardrobe'+(current||currentWrist||currentRing?' piercingActive':'')}>
   <aside className="wardRail">
-   <button className="textButton wardBack" onClick={close}><ArrowLeft/>Body & outfit</button>
-   <h2>Wardrobe</h2>
-   <div className="wardTabs">{['Worn','Library','Looks'].map(label=><button key={label} aria-pressed={section===label} onClick={()=>{cancelPreview();switchTo(label)}}>{label}</button>)}</div>
+   <button className="textButton wardBack" onClick={close}><ArrowLeft/>{tr('Body & outfit')}</button>
+   <h2>{tr('Wardrobe')}</h2>
+   <div className="wardTabs">{['Worn','Library','Looks'].map(label=><button key={label} aria-pressed={section===label} onClick={()=>{cancelPreview();switchTo(label)}}>{tr(label)}</button>)}</div>
    <div className="wardItems" ref={worn}>
     {section==='Worn'?<>
-     {base&&<div className="wardNewJewelry" role="group" aria-label="Create jewelry">
-      {!p.necklace&&<button className="outline full" aria-label="Create necklace" onClick={create}><Plus/>Necklace</button>}
-      <button className="outline full" aria-label="Create piercing" disabled={full} onClick={()=>addPiece(newPiercing())}><Plus/>Piercing</button>
-      <button className="outline full" aria-label="Create ring" title="One ring per finger" disabled={!freeFinger} onClick={addRing}><Plus/>Ring</button>
-      {wristKinds.map(type=><button key={type} className="outline full" aria-label={'Create '+type} disabled={!availableWrist(wrists,type)}
-       title={'One '+type+' per wrist'} onClick={()=>addWrist(type)}><Plus/>{categories[type]}</button>)}
+     {base&&<div className="wardNewJewelry" role="group" aria-label={tr('Create jewelry')}>
+      {!p.necklace&&<button className="outline full" aria-label={tr('Create necklace')} onClick={create}><Plus/>{tr('Necklace')}</button>}
+      <button className="outline full" aria-label={tr('Create piercing')} disabled={full} onClick={()=>addPiece(newPiercing())}><Plus/>{tr('Piercing')}</button>
+      <button className="outline full" aria-label={tr('Create ring')} title={tr('One ring per finger')} disabled={!freeFinger} onClick={addRing}><Plus/>{tr('Ring')}</button>
+      {wristKinds.map(type=><button key={type} className="outline full" aria-label={type==='watch'?tr('Create watch'):tr('Create bracelet')} disabled={!availableWrist(wrists,type)}
+       title={type==='watch'?tr('One watch per wrist'):tr('One bracelet per wrist')} onClick={()=>addWrist(type)}><Plus/>{tr(categories[type])}</button>)}
      </div>}
      {rows.map(row=>{
       const Icon=icons[row.channel]
-      const label=row.ring?'Ring · '+row.name:row.name
+      const label=row.ring?tr('Ring')+' · '+row.name:row.name
       return <div key={row.id} className={'wardRow'+(row.id==='pendant'?' child':'')+(selected.id===row.id?' chosen':'')}>
        <button className="wardLabel" aria-pressed={selected.id===row.id} onClick={()=>select(row)} title={row.file?.name}
-        aria-label={row.wrist||row.ring?label:undefined} aria-description={row.wrist||row.ring?(row.visible?row.detail:row.detail+' · Hidden'):undefined}>
+        aria-label={row.wrist||row.ring?label:undefined} aria-description={row.wrist||row.ring?(row.visible?row.detail:row.detail+' · '+tr('Hidden')):undefined}>
         <i className="wardTile">{row.piece?<PiercingIcon piece={row.piece}/>:row.wrist?<WristIcon piece={row.wrist}/>:row.ring?<RingIcon piece={row.ring}/>:<Icon/>}<i style={{background:row.color||'#eeeae4'}}/></i>
-        <span>{row.name}<small>{!row.visible?'Hidden':row.detail||(row.id==='chain'?n.length+' cm':row.id==='pendant'?n.shape==='import'?'Imported':n.shape:row.file.kind)}</small></span>
+        <span>{row.name}<small>{!row.visible?tr('Hidden'):row.detail||(row.id==='chain'?n.length+' cm':row.id==='pendant'?n.shape==='import'?tr('Imported'):tr(shapes[n.shape]||n.shape):tr(row.file.kind))}</small></span>
        </button>
        <EyeButton name={label} on={row.visible} toggle={()=>toggle(row)}/>
       </div>
      })}
-     {base&&!rows.some(r=>r.file?.kind==='Top'&&r.file.fitBody!==false&&r.visible)&&<small>Original shirt visible</small>}
-     {!rows.length&&<p>Open Library to add clothes.</p>}
-     {full&&<small>Remove a piece to add more. This look holds {maxPiercings} piercings or pairs.</small>}
-    {!freeFinger&&<small>All ten fingers have rings. Remove one to free its position.</small>}
-     {base&&p.necklace&&<button className="textButton wardCreate" onClick={()=>{update({necklace:null});pick(null);camera('Fit');notify('Necklace removed. Saved variations remain in Library.')}}>Remove necklace</button>}
-     {!base&&<small>Jewelry fitting requires the Brandon rig. Import accessories using Body & outfit.</small>}
+     {base&&!rows.some(r=>r.file?.kind==='Top'&&r.file.fitBody!==false&&r.visible)&&<small>{tr('Original shirt visible')}</small>}
+     {!rows.length&&<p>{tr('Open Library to add clothes.')}</p>}
+     {full&&<small>{tr('Remove a piece to add more. This look holds {count} piercings or pairs.',{count:maxPiercings})}</small>}
+    {!freeFinger&&<small>{tr('All ten fingers have rings. Remove one to free its position.')}</small>}
+     {base&&p.necklace&&<button className="textButton wardCreate" onClick={()=>{update({necklace:null});pick(null);camera('Fit');notify(tr('Necklace removed. Saved variations remain in Library.'))}}>{tr('Remove necklace')}</button>}
+     {!base&&<small>{tr('Jewelry fitting requires the Brandon rig. Import accessories using Body & outfit.')}</small>}
     </>:<>
-     <SavedList key={section} items={items} choose={choose} empty={section==='Looks'?'Save your first outfit below.':'Import a garment or save a jewelry variation.'}
-      remove={i=>{update({wardrobeItems:p.wardrobeItems.filter(x=>x.id!==i.id)});cancelPreview();notify('Removed saved item. Use Undo to restore it.')}}/>
+     <SavedList key={section} items={items} choose={choose} empty={section==='Looks'?tr('Save your first outfit below.'):tr('Import a garment or save a jewelry variation.')}
+      remove={i=>{update({wardrobeItems:p.wardrobeItems.filter(x=>x.id!==i.id)});cancelPreview();notify(tr('Removed saved item. Use Undo to restore it.'))}}/>
      {section==='Library'&&<div className="wardImport">
-      <select aria-label="Clothing type" value={kind} onChange={e=>setKind(e.target.value)}>
-       {['Top','Trousers','Footwear'].map(k=><option key={k}>{k}</option>)}
+      <select aria-label={tr('Clothing type')} value={kind} onChange={e=>setKind(e.target.value)}>
+       {['Top','Trousers','Footwear'].map(k=><option key={k} value={k}>{tr(k)}</option>)}
       </select>
-      <button className="outline full" disabled={loading} onClick={()=>input.current.click()}><Upload/>Import clothing</button>
+      <button className="outline full" disabled={loading} onClick={()=>input.current.click()}><Upload/>{tr('Import clothing')}</button>
       <input type="file" hidden ref={input} accept=".glb,.obj" onChange={async e=>{
        const file=e.target.files[0];e.target.value=''
        if(file){await add([file],kind);switchTo('Worn');tryOn(null);pick(null);camera('Fit')}
       }}/>
-      <small>Use a self-contained GLB or plain OBJ. Replaces the fitted slot when added.</small>
+      <small>{tr('Use a self-contained GLB or plain OBJ. Replaces the fitted slot when added.')}</small>
      </div>}
     </>}
    </div>
-   <button className="outline full" disabled={!!preview} onClick={()=>saveAs('look')}><Bookmark/>Save look</button>
+   <button className="outline full" disabled={!!preview} onClick={()=>saveAs('look')}><Bookmark/>{tr('Save look')}</button>
   </aside>
   <Viewport {...props} preview={patch?{...p,...patch}:drag?{...p,necklace:n}:p} wardrobeFocus={focus}
    wristControl={currentWrist?{piece:currentWrist,frame:focus?.frame||0}:null}
@@ -394,14 +411,16 @@ export default function Wardrobe(props){
   <aside className="inspector wardEditor" ref={editor}>
    <div className="scroll" key={preview?.id||selected?.id||'none'}>
     {preview?<><h1 className="wardFile">{preview.name}</h1>
-     <p className="hint">Trying on · {preview.detail}</p>
+     <p className="hint">{tr('Trying on ·')}{' '}{preview.detail}</p>
      <p className="wardHelp">{tryRing?
-      'Apply to '+(rings.some(r=>r.id===currentRing.id)?'replace the ring on the ':'wear this ring on the ')+fingerName(currentRing).toLowerCase()+'. Your other jewelry stays in place.':tryWrist?
-      'Apply to '+(wrists.some(w=>w.id===currentWrist.id)?'replace the ':'wear this ')+wristName(currentWrist).toLowerCase()+'. Your other jewelry stays in place.':tryPiercing?
-      full?'Remove a piercing before adding another.':'Apply to add an independent copy. Your other jewelry stays in place.':
-      'Apply to replace '+(preview.file?'this clothing slot':preview.type==='look'?'your current outfit':'your chain and pendant')+'. Only applied changes are saved and exported.'}</p>
-     {tryPiercing&&showSkin&&<small>Clothing is hidden for this preview only.</small>}
-     <div className="wardTabs"><button onClick={cancelPreview}>Cancel</button><button className="primary" onClick={apply} disabled={!patch}>Apply</button></div>
+      (rings.some(r=>r.id===currentRing.id)?tr('Apply to replace the ring on the {finger}. Your other jewelry stays in place.',{finger:tr(fingerName(currentRing)).toLowerCase()}):
+       tr('Apply to wear this ring on the {finger}. Your other jewelry stays in place.',{finger:tr(fingerName(currentRing)).toLowerCase()})):tryWrist?
+      tryOnWrist[currentWrist.kind][+wrists.some(w=>w.id===currentWrist.id)]:tryPiercing?
+      full?tr('Remove a piercing before adding another.'):tr('Apply to add an independent copy. Your other jewelry stays in place.'):
+      preview.file?tr('Apply to replace this clothing slot. Only applied changes are saved and exported.'):preview.type==='look'?
+      tr('Apply to replace your current outfit. Only applied changes are saved and exported.'):tr('Apply to replace your chain and pendant. Only applied changes are saved and exported.')}</p>
+     {tryPiercing&&showSkin&&<small>{tr('Clothing is hidden for this preview only.')}</small>}
+     <div className="wardTabs"><button onClick={cancelPreview}>{tr('Cancel')}</button><button className="primary" onClick={apply} disabled={!patch}>{tr('Apply')}</button></div>
     </>:ring?
      <RingEditor piece={ring} pieces={rings} focus={()=>camera('Ring')} change={delta=>editRing(ring,delta)} remove={removeRing}/>:wrist?
      <WristEditor piece={wrist} pieces={wrists} focus={()=>camera('Wrist')} change={delta=>editWrist(wrist,delta)} remove={removeWrist}/>:piece?
@@ -413,10 +432,10 @@ export default function Wardrobe(props){
     selected?chain?
      <NecklaceEditor {...{p,n,change,tab,busy,importCharm}} focus={()=>camera('Chest')} select={t=>{sectionTo(t);pick(t==='Pendant'?'pendant':'chain')}}/>:
      <GarmentEditor {...{p,update,modeTo}} file={selected.file} channel={selected.channel} show={()=>toggle(selected)}/>:
-     <><h1>Dress your character</h1><p className="hint">Add clothing from Library{base?' or create jewelry':''}.</p></>}
+     <><h1>{tr('Dress your character')}</h1><p className="hint">{base?tr('Add clothing from Library or create jewelry.'):tr('Add clothing from Library.')}</p></>}
    </div>
    {!preview&&<div className="action"><button className="primary full" disabled={busy} onClick={()=>variation?saveAs(variation):close()}>
-    {variation?<><Bookmark/>Save variation</>:<><Check/>Done</>}
+    {variation?<><Bookmark/>{tr('Save variation')}</>:<><Check/>{tr('Done')}</>}
    </button></div>}
   </aside>
   {saving&&<SaveItem type={saving} save={save} close={()=>saveAs(null)}/>}

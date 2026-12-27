@@ -1,3 +1,4 @@
+import {useText} from './preferences.jsx'
 import React, { useLayoutEffect, useRef } from 'react'
 import * as T from 'three'
 import { usePreferences } from './preferences.jsx'
@@ -265,17 +266,18 @@ function createView(canvas, {antialias, quality, shadows}) {
 }
 
 export default function Motion({move = 2, time = 0, playing = false, onError}) {
+ const t=useText()
   const {antialias, quality, shadows} = usePreferences()
-  const canvas = useRef(null), viewer = useRef(null), report = useRef(onError)
-  useLayoutEffect(() => { report.current = onError }, [onError])
+  const canvas = useRef(null), viewer = useRef(null), report = useRef(onError), text = useRef(t)
+  useLayoutEffect(() => { report.current = onError; text.current = t }, [onError, t])
   useLayoutEffect(() => {
     const view = viewer.current = createView(canvas.current, {antialias,quality,shadows})
     loadSamples().then(view.load).catch(error => {
-      if (viewer.current === view) report.current?.(error.message)
+      if (viewer.current === view) report.current?.(text.current(error.message))
     })
     return () => { view.dispose(); viewer.current = null }
   }, [antialias, quality, shadows])
   useLayoutEffect(() => { viewer.current?.update(move,time,playing) }, [move,time,playing,antialias,quality,shadows])
-  return <canvas key={String(antialias)} ref={canvas} aria-label="Brandon motion preview on a joint mannequin"
+  return <canvas key={String(antialias)} ref={canvas} aria-label={t('Brandon motion preview on a joint mannequin')}
     style={{display:'block',width:'100%',height:'100%'}} />
 }
