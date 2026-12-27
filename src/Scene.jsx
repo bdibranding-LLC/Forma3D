@@ -1062,7 +1062,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       entry.failed=true
       syncClothes()
       const label = isHair(key) ? 'Hair' : entry.part?.name || 'Brandon'
-      const detail = /DRACO|meshopt/i.test(error.message) ? 'Export an uncompressed GLB to preview this mesh.' : error.message
+      const detail = /DRACO|meshopt/i.test(error.message) ? 'This GLB was added compressed by an earlier version. Import the file again and Forma3D will convert it.' : error.message
       report(label + ' — ' + detail)
       if (assembly) draw()
     }).finally(() => {

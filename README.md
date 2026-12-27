@@ -243,7 +243,7 @@ To start over, choose **New project → Character mode**. Use **Project settings
 
 ## Files and privacy
 
-- Import a self-contained, uncompressed GLB or a plain OBJ without an external material library. The editor also accepts PNG, JPEG, WebP, MP4 and WebM references. The upload limit is 200 MB per file.
+- Import a self-contained GLB or a plain OBJ without an external material library. A GLB compressed with Draco or meshopt is converted to an ordinary GLB as it is added, so it takes more disk space than the file you chose. KTX2 textures are not supported yet. Export those models with PNG or JPEG textures. The editor also accepts PNG, JPEG, WebP, MP4 and WebM references. The upload limit is 200 MB per file.
 - Back up the entire active project folder (initially `data/`) together. It contains the workspace, revisions and uploaded files. Detaching a file leaves its local copy available to older versions.
 - Keep backups private. The installation's `data/` folder can also contain settings and saved Windows credentials. Local-only mode blocks online generation and key checks. Forma3D checks for updates only if you turn on **Settings → Privacy → Check for updates**. It leaves permissions for [connected apps](docs/mcp.md) under **Settings → Privacy → Local app access**. Even a read-only client can access previews and model links. Keep HTTP bridge tokens and terminal captures private.
 - Blender scenes and PNGs go to `exports/` by default. A workflow ZIP includes attached files, including hidden variants. Review it before sharing.

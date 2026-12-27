@@ -266,6 +266,8 @@ export default function Wardrobe(props){
   importing(true)
   try{
    const {validatePiercingUpload}=await import('./piercingImport.js')
+   // Convert a compressed GLB first, so the checks read ordinary mesh data.
+   if(/\.glb$/i.test(file.name))file=await (await import('./glbImport.js')).plainGLB(file)
    await validatePiercingUpload(file)
    const added={...await upload(file,'Piercing',3),enabled:false}
    update(old=>{
