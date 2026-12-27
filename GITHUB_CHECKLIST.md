@@ -157,7 +157,17 @@ Built on 27 December 2026 from a local clone of `7f505eb` with Node 24.14.1 and 
 | Launcher self-check on a copy of the staged files | Passed: the server started, `/api/health` answered and the editor page was served. |
 | Staged build in Edge | The project menu listed Asset packs. A GLB with KTX2 textures imported with no page errors. Settings → About showed version 1.3.0. |
 
-Not checked for 1.3.0: running the setup wizard, a silent install and uninstall, an upgrade over an installed 1.2.0, and shortcuts. The 1.2.0 checks used Windows Sandbox for these.
+The installer was then rebuilt from a local clone of `dcaca38`, the merge of pull request 8. It is `Forma3D-Setup-1.3.0-dcaca38-x64.exe`, 74,016,408 bytes, SHA-256 `6a8a91c74ce2fb172de49608c52242ae9746b25edc3e5e0e609b42dbce923336`. It is unsigned. The checks below ran on that file on 27 December 2026 in Windows Sandbox with networking off.
+
+| Check | Result |
+| --- | --- |
+| Fresh install with the setup wizard | The wizard ran its three pages and closed. The Apps entry read 1.3.0 (dcaca38). All 1,369 installed files matched the payload digests, with the marker and the uninstaller as the only extras. The launcher self-check passed. |
+| Shortcuts | The desktop shortcut and the three Start menu shortcuts were created. The desktop shortcut started the server and opened the editor in Edge. |
+| Uninstall with the wizard | The program files, the shortcuts and the Apps entry were removed. The marker file stayed, as designed. The saved project data was unchanged. |
+| Silent install and uninstall | Both exited 0. The silent install passed the launcher self-check and read the project saved earlier. As designed, it adds no shortcuts and no Apps entry. |
+| Upgrade from 1.2.0 | The 1.3.0 wizard ran over an installed 1.2.0 (a0610a1). The Apps entry changed to 1.3.0 (dcaca38), 101 editor bundles became 114, and all files matched the payload digests. Setup left the project data unchanged, and the project made in 1.2.0 was listed in the 1.3.0 project picker. |
+
+Not checked for 1.3.0: a download and run of the published file on another PC, and Windows SmartScreen, which needs a downloaded file.
 
 Fix needed before 1.3.0 could be packaged:
 
