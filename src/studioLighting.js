@@ -203,8 +203,16 @@ export function createStudioLighting(scene, renderer, shadows = true) {
   const shadow = key.shadow
   // Filtering moments ahead of the lighting pass avoids a dither pattern
   // across the thin shirt. Low-end GPUs can use hardware depth comparisons.
-  const moments = renderer.extensions.has('EXT_color_buffer_float')
-  shadow.mapSize.setScalar(Math.min(moments ? 1024 : 1536, renderer.capabilities.maxTextureSize))
+  // WebGPU always has float targets. It redraws a shadow map when the light
+  // asks, so the renderer-wide request used with WebGL is passed on to it.
+  const gpu = renderer.isWebGPURenderer === true
+  const moments = gpu || renderer.extensions.has('EXT_color_buffer_float')
+  shadow.mapSize.setScalar(Math.min(moments ? 1024 : 1536, gpu ? 4096 : renderer.capabilities.maxTextureSize))
+  if (gpu) {
+    shadow.autoUpdate = false
+    Object.defineProperty(renderer.shadowMap, 'needsUpdate', {configurable: true, get: () => shadow.needsUpdate,
+      set(value) { if (value) shadow.needsUpdate = true }})
+  }
   shadow.blurSamples = 7
   shadow.bias = moments ? -.00028 : -.0006
   renderer.shadowMap.enabled = shadows

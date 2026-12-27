@@ -216,7 +216,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
      {toggle('shadows',s('Shadows'),s('Show model shadows in the 3D view.'))}
      {toggle('antialias',s('Anti-aliasing'),s('Smooth edges on silhouettes and fine details.'))}
      {toggle('frameStats',s('Performance overlay'),s('Show frame rate, draw calls and resolution over the 3D view.'))}
-     {toggle('webgpu',s('WebGPU (experimental)'),s('Draw the model inspector with WebGPU when this computer supports it. The main 3D view still uses WebGL.'))}
+     {toggle('webgpu',s('WebGPU (experimental)'),s('Draw object projects and the model inspector with WebGPU when this computer supports it. Characters and scenes still use WebGL.'))}
     </>
    case 'game':{
     const id=p.gameProfile,profile=p.gameProfiles[id]

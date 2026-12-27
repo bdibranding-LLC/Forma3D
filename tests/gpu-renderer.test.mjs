@@ -53,3 +53,27 @@ test('releasing works for a renderer with or without a context to drop',()=>{
  releaseRenderer({dispose:()=>calls.push('dispose'),forceContextLoss:()=>calls.push('lose'),domElement:element})
  assert.deepEqual(calls,['dispose','remove','dispose','lose','remove'])
 })
+
+test('under WebGPU a shadow redraw request reaches the key light, and draws are counted',async()=>{
+ const {Scene}=await import('three')
+ const {createStudioLighting}=await import('../src/studioLighting.js')
+ const {createFrameStats}=await import('../src/frameStats.js')
+ const scene=new Scene(),renderer={isWebGPURenderer:true,shadowMap:{enabled:false}}
+ const studio=createStudioLighting(scene,renderer,true)
+ const key=scene.children.find(node=>node.isDirectionalLight&&node.castShadow)
+ assert.equal(key.shadow.autoUpdate,false)
+ key.shadow.needsUpdate=false
+ renderer.shadowMap.needsUpdate=false
+ assert.equal(key.shadow.needsUpdate,false)
+ renderer.shadowMap.needsUpdate=true
+ assert.equal(key.shadow.needsUpdate,true)
+ assert.equal(renderer.shadowMap.enabled,true)
+ studio.dispose()
+ const stats=createFrameStats(()=>0)
+ const gpu={isWebGPURenderer:true,info:{reset(){},render:{calls:38,drawCalls:9,triangles:12},memory:{geometries:1,textures:2}},getPixelRatio:()=>1,domElement:{width:4,height:3}}
+ stats.begin(gpu);stats.end(gpu)
+ assert.equal(stats.summary().calls,9)
+ const gl={...gpu,isWebGPURenderer:false,info:{...gpu.info,render:{calls:8,triangles:12}}}
+ stats.begin(gl);stats.end(gl)
+ assert.equal(stats.summary().calls,8)
+})

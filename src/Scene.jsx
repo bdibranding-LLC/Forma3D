@@ -52,6 +52,7 @@ import { rigOverlay } from './walkSkeleton.js'
 import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
+import { createRenderer } from './gpuRenderer.js'
 import { modelBytes } from './modelBytes.js'
 import { sharedModel } from './sharedModel.js'
 import ContextRecovery from './ContextRecovery.jsx'
@@ -363,8 +364,9 @@ export function createSceneAssembly(assembly) {
   return createViewer(null, assembly.report, noop, noop, noop, assembly.necklace, null, assembly.piercing, {assembly})
 }
 
-function createViewer(container, report, setLoading, onHairlineReady, setFitting, necklaceNotice, handle, piercingNotice, {quality,antialias,shadows,fps,assembly}) {
-  const renderer = assembly ? null : new THREE.WebGLRenderer({ alpha: true, antialias })
+function createViewer(container, report, setLoading, onHairlineReady, setFitting, necklaceNotice, handle, piercingNotice, {quality,antialias,shadows,fps,assembly,gpuRenderer}) {
+  // The object view can be handed a WebGPU renderer that is already started.
+  const renderer = assembly ? null : gpuRenderer ?? new THREE.WebGLRenderer({ alpha: true, antialias })
   const resolution = renderer && viewportResolution(renderer,quality,draw)
   resolution?.apply()
   const ready = frameGate(fps)
@@ -517,6 +519,8 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     }
     frame = requestAnimationFrame(function paint(now) {
       if (disposed) return
+      // A WebGPU view starts a moment before its first project data arrives.
+      if (!state) { frame = null; return }
       if (!ready(now)) {
         frame = requestAnimationFrame(paint)
         return
@@ -1238,7 +1242,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     delete canvas.garmentForExport
     if (!assembly) studio.dispose()
     renderer?.dispose()
-    renderer?.forceContextLoss()
+    renderer?.forceContextLoss?.()
     canvas.remove()
   }
   if (assembly) {
@@ -1308,7 +1312,10 @@ export default function Scene(props) {
 }
 function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
  const t=useText()
-  const {quality, antialias, shadows, fps} = usePreferences()
+  const {quality, antialias, shadows, fps, webgpu} = usePreferences()
+  // Only object projects use WebGPU: they have no custom shaders to port.
+  const gpu = !!webgpu && project.mode === 'object'
+  const [started, start] = useState(0)
   const handle = useRef(null)
   const host = useRef(null)
   const [loading, setLoading] = useState(false)
@@ -1321,35 +1328,52 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
   useLayoutEffect(() => { issue.current = onIssue }, [onIssue])
   useLayoutEffect(() => { hairlineReady.current = onHairlineReady }, [onHairlineReady])
   useLayoutEffect(() => {
-    try {
-      viewer.current = createViewer(host.current, message => issue.current?.(message), setLoading,
-        info => hairlineReady.current?.(info), setFitting, setNecklaceNotice, handle, setPiercingNotice,
-        {quality, antialias, shadows, fps})
-    } catch (error) {
-      issue.current?.('3D preview needs WebGL 2. Enable hardware acceleration or use a different browser.')
-      return
+    let closed = false
+    function open(gpuRenderer) {
+      try {
+        viewer.current = createViewer(host.current, message => issue.current?.(message), setLoading,
+          info => hairlineReady.current?.(info), setFitting, setNecklaceNotice, handle, setPiercingNotice,
+          {quality, antialias, shadows, fps, gpuRenderer})
+        host.current.dataset.renderer = gpuRenderer ? 'webgpu' : 'webgl'
+      } catch (error) {
+        issue.current?.('3D preview needs WebGL 2. Enable hardware acceleration or use a different browser.')
+      }
     }
+    if (gpu) {
+      // Starting WebGPU takes a moment. The other effects run again once the
+      // viewer exists. A WebGL result is released and made the usual way.
+      createRenderer({webgpu: true, alpha: true, antialias}).then(({renderer, kind}) => {
+        if (closed || kind !== 'webgpu') {
+          renderer.dispose()
+          renderer.forceContextLoss?.()
+        }
+        if (closed) return
+        open(kind === 'webgpu' ? renderer : undefined)
+        start(n => n + 1)
+      })
+    } else open()
     return () => {
-      viewer.current.dispose()
+      closed = true
+      viewer.current?.dispose()
       viewer.current = null
     }
-  }, [antialias])
+  }, [antialias, gpu])
   useLayoutEffect(() => {
     viewer.current?.setGraphics({quality, fps, shadows})
-  }, [quality, fps, antialias, shadows])
+  }, [quality, fps, antialias, shadows, gpu, started])
   useLayoutEffect(() => {
     if (!viewer.current || !onCameraReady) return
     onCameraReady(viewer.current.readCamera)
     return () => onCameraReady(null)
-  }, [onCameraReady, antialias])
+  }, [onCameraReady, antialias, gpu, started])
   useLayoutEffect(() => {
     if (!modelRef || !viewer.current) return
     modelRef.current = viewer.current.getModels
     return () => { modelRef.current = null }
-  }, [modelRef, antialias])
+  }, [modelRef, antialias, gpu, started])
   useLayoutEffect(() => {
     viewer.current?.update({ project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl })
-  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, antialias])
+  }, [project, view, zoom, onZoomChange, wire, resetKey, lighting, comparison, !!pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl, antialias, gpu, started])
   const status=piercingNotice || (piercingControl?.picking?
     'Tap the '+siteNames[piercingControl.piece.site].toLowerCase()+' to place · Drag to orbit':necklaceNotice)
   return <>
