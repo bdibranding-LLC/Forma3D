@@ -66,7 +66,16 @@ for(const path of tracked){
 }
 for(const name of bridges)trace('tools/'+name+'.mjs')
 // The KTX2 texture decoder is read as a file, not imported, so name it here.
-for(const name of ['basis_transcoder.js','basis_transcoder.wasm'])take(three+'examples/jsm/libs/basis/'+name)
+// Only the exact files reviewed for this three.js version are staged.
+const decoder={
+ 'basis_transcoder.js':'8478b5b6d6b74e7d3082b89f6417321d8d1dc0307f2b30d4484bb11b441696a1',
+ 'basis_transcoder.wasm':'6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a'
+}
+const decoderPath=name=>three+'examples/jsm/libs/basis/'+name
+for(const [name,digest] of Object.entries(decoder)){
+ assert.equal(createHash('sha256').update(readFileSync(decoderPath(name))).digest('hex'),digest,'Review '+name+' before packaging a new three.js version.')
+ take(decoderPath(name))
+}
 for(const path of walk('dist'))take(path)
 for(const name of ['@hono/node-server','@modelcontextprotocol/core','@modelcontextprotocol/server','@modelcontextprotocol/node','@opentelemetry/api','fflate','hono','zod','react','scheduler','three']){
  const base='node_modules/'+name
@@ -96,7 +105,8 @@ const manifest={}
 let bytes=0
 for(const [path,input] of [...files].sort(([a],[b])=>a.localeCompare(b))){
  // check_release verified this specific runtime by SHA-256 before staging.
- const runtime=/^dist\/assets\/vision_wasm_module_internal-[\w-]{8}\.wasm$/.test(path)
+ // The KTX2 decoder was verified by SHA-256 above.
+ const runtime=/^dist\/assets\/vision_wasm_module_internal-[\w-]{8}\.wasm$/.test(path)||path===decoderPath('basis_transcoder.wasm')
  assert(runtime||!/(?:^|\/)(?:\.git|.env|private|public|studio|data|backups|exports|tests|\.temp)(?:$|\/)|\.(?:mp4|dpapi|task|fbx|blend\d*|zip|bundle|pem|key|wasm|mp3|wav|webm|log)$/i.test(path),path)
  const output=join(staging,path)
  mkdirSync(dirname(output),{recursive:true})
