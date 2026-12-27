@@ -1,3 +1,5 @@
+import {PresetBar,attempt} from './Presets.jsx'
+import {poseData} from './assetPack.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Download,LoaderCircle,Play} from 'lucide-react'
@@ -79,6 +81,8 @@ function Performance({p,file,itemId,clock,getModels,modelRef,loading,mode,modeTo
      {Object.entries(actions).map(([id,label])=><option key={id} value={id}>{label}</option>)}
     </select>
    </label>}
+  <PresetBar kind="pose" label={s('Pose presets')} current={attempt(()=>poseData(value.hands))}
+   apply={hands=>{change({...value,hands});warn('')}}/>
   {!current&&<small>{file.studio?
    s('Includes the visible Studio outfit.'):
    native?s('Fits two cycles of the saved walk to the 8 s performance.'):

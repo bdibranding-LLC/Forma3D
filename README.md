@@ -60,6 +60,14 @@ For an installed copy of Forma3D, use **Settings → About** to compare the rele
 2. Select **Save .forma3d**. Forma3D reads each source file in chunks. You can cancel while it packages the project. The browser downloads one file with the selected source assets, embedded textures, material overrides, animations, lighting and project settings. A scene includes its placed snapshots and the original character behind each video take. Complete source files can contain identifying information. Review them before sharing.
 3. In the project picker or project menu, choose **Open .forma3d**, select the file and review the list. **Import as new copy** verifies the embedded files and creates fresh project and asset IDs. Scenes create editable sources for distinct snapshots. Repeated placements of the same snapshot share one source. Reopening a file makes another independent copy.
 
+### Asset packs
+
+A pack is one `.forma3dpack` file of reusable pieces: hair presets, pose presets, garments and materials. Save a hair preset under **Appearance → Hair presets** and a hand and arm pose under **Animation → Arms and fingers → Pose presets**; both are kept for every project in the workspace.
+
+Open the project menu and choose **Asset packs**. **Make a pack** lists your presets, the garments in the open character and the materials in your library; tick what to include, name the pack and download it. **Open a pack** checks the file, lists what it holds and adds what you tick. Anything that would replace a preset or material you already have starts unticked. Garments are added to the open character.
+
+A pack holds up to 200 items and 256 MB. Hair presets name a style in the hair library rather than carrying the hair itself, so they work for anyone with the same library installed.
+
 The first format supports up to 512 files, 200 MiB each, 256 MiB total and 4 MiB of metadata. During import, Forma3D writes incoming assets to temporary files and verifies each one before adding the project. Notes, undo history, credentials, generation tasks and application preferences stay local. Studio templates, library hair and studio-derived rigs cannot travel. Hide those placements or use standalone models. Keep regular workspace backups for the complete history. The earlier workflow ZIP remains a separate review export.
 
 ### Develop from source on two PCs

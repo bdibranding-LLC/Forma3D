@@ -17,6 +17,10 @@ import {OpenPortable} from './PortableProject.jsx'
 import HairLibrary from './HairLibrary'
 import HairlineEditor from './HairlineEditor'
 import {hairlinePatch} from './hairline'
+import {Presets} from './Presets.jsx'
+import {presetList,addPreset,removePreset} from './assetPack.js'
+import {Package} from 'lucide-react'
+const AssetPacks=React.lazy(()=>import('./AssetPacks.jsx'))
 import {browseLibrary} from './hair'
 import './style.css'
 import './hair.css'
@@ -77,6 +81,7 @@ function Header({db,save,saveIssue,choose,open,retry,stepBack,compare,loading,mi
     <button disabled={loading} onClick={()=>{open('portable');setShow(false)}}><FolderOpen/>{translator(language)('Open .forma3d')}</button>
     {db.projects.map(c=><button className="projectChoice" key={c.id} onClick={()=>{choose(c.id);setShow(false)}}>{c.mode==='scene'?<Layers3 aria-label={t('Scene mode')}/>:c.mode==='environment'?<Mountain aria-label={t('Environment mode')}/>:c.mode==='object'?<Box aria-label={t('Object mode')}/>:<UserRound aria-label={t('Character mode')}/>}<span>{c.name}</span>{db.current===c.id&&<Check size={16}/>}</button>)}
     {!missing&&libraryProjects([current]).length>0&&<button className="menuEnd" onClick={()=>{open('place');setShow(false)}}><Layers3/>{t('Add to scene')}</button>}
+    <button className="menuEnd" disabled={loading} onClick={()=>{open('packs');setShow(false)}}><Package/>{t('Asset packs')}</button>
     {!missing&&<button className="menuEnd" onClick={()=>{open('files');setShow(false)}}><FolderOpen/>{t('Project settings')}</button>}
     <button onClick={()=>{open('settings');setShow(false)}}><SettingsIcon/>{t('App settings')}</button>
     <button onClick={()=>{open('shortcuts');setShow(false)}}><Keyboard/>{translator(language)('Keyboard shortcuts')}</button></div>}
@@ -150,6 +155,12 @@ function App(){
   }).then(setCatalog).catch(()=>setCatalog({error:true}))
  },[assets,loaded])
  const library=useMemo(()=>catalog?.styles?browseLibrary(catalog.styles,db?.hairTags):[],[catalog,db?.hairTags])
+ const presetStore=useMemo(()=>({
+  list:presetList(db),
+  // The first call reports a problem to the caller; the second applies it to the latest workspace.
+  save(kind,name,data){addPreset(db,kind,name,data);setDb(old=>addPreset(old,kind,name,data))},
+  remove(id){setDb(old=>removePreset(old,id))}
+ }),[db?.presets])
  function tagHair(root,change){
   setDb(prev=>{
    const hairTags={...prev.hairTags}
@@ -343,7 +354,7 @@ function App(){
  }
  const common={p,assets,renderRequest,modelRef,update,add,reviewImport,addGenerated,addWalk,addPerformance,open,focus,modeTo,notify,loading,moves,mode:mode||initialView(p),library,catalogError:catalog?.error,compare,hideBeard,setHideBeard}
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
- return <Preferences.Provider value={preferences}><div className="shell">
+ return <Preferences.Provider value={preferences}><Presets.Provider value={presetStore}><div className="shell">
   <PerformanceOverlay/>
   <UpdateNotice/>
   {!choosing&&!missing&&<FirstProject project={p} versions={versionsFor(db)} modal={modal} busy={loading}
@@ -382,6 +393,7 @@ function App(){
   {modal==='create'&&<CreateDialog {...common} projects={db.projects} create={c=>switchProject(c.id,c)}/>}
   {modal==='place'&&<PlaceDialog {...common} projects={db.projects} place={placeInScene} create={c=>switchProject(c.id,c)}/>}
   {modal==='files'&&<FilesDialog {...common} projects={db.projects}/>}
+  {modal==='packs'&&<Modal title={t('Asset packs')} open={()=>{if(!loading)open(null)}}><React.Suspense fallback={null}><AssetPacks p={p} update={update}/></React.Suspense></Modal>}
   {modal==='hair'&&<HairLibrary {...common} tagHair={tagHair}/>}
   {modal==='hairline'&&<HairlineEditor p={p} onCancel={()=>open(null)} onApply={line=>{
    update({...hairlinePatch(p,line),active:null});modeTo('3D model');open(null);window.scrollTo(0,0)
@@ -397,7 +409,7 @@ function App(){
    notify(action==='copy'?kept:t('Loaded the latest workspace.'))
   }}/>}
   </EditorErrors>
- </div></Preferences.Provider>
+ </div></Presets.Provider></Preferences.Provider>
 }
 returnDialogFocus()
 const view=createRoot(document.getElementById('root'))
