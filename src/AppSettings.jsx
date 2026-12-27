@@ -15,6 +15,7 @@ import {profileNames,fronts,frameRates} from './gameProfiles.js'
 import TrackingSettings from './TrackingSettings.jsx'
 import LocalMaterials from './LocalMaterials.jsx'
 import CleanupSettings from './CleanupSettings.jsx'
+import ReportProblem from './ReportProblem.jsx'
 
 const sections=[
  ['blender',Box,'Blender','Blender',['blenderPath','device']],
@@ -33,7 +34,7 @@ const numeric=new Set(['retention','saveDelay','fps'])
 const languages=(es)=>(en,spanish)=>es?spanish:en
 const bytes=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':n>1023?Math.ceil(n/1024)+' KB':n+' B'
 
-export default function AppSettings({close,projects,save,flush,loading,recovery,changed,initialTab='blender'}){
+export default function AppSettings({close,projects,project,save,flush,loading,recovery,changed,initialTab='blender'}){
  const ref=useRef(),pane=useRef()
  const prefs=usePreferences()
  const [data,setData]=useState(null),[p,edit]=useState(prefs)
@@ -282,6 +283,7 @@ export default function AppSettings({close,projects,save,flush,loading,recovery,
      <div className="prefLine"><b>Forma3D</b><span>{s('Version','Versión')} {version}</span></div>
      <div className="prefLine"><b>{s('Build','Compilación')}</b><span>{typeof __FORMA_BUILD__==='string'?__FORMA_BUILD__:'local'}</span></div>
      <p>{s('Local editor for characters, objects and scenes with Blender and game export tools.','Editor local de personajes, objetos y escenas con herramientas de exportación para Blender y juegos.')}</p>
+     <ReportProblem preferences={prefs} project={project} s={s}/>
      <small>{s('The bdibranding logo is excluded from the MIT license. All rights reserved.','El logotipo de bdibranding queda excluido de la licencia MIT. Todos los derechos reservados.')}</small>
      <details><summary>{s('MIT license · Forma3D and Scout','Licencia MIT · Forma3D y Scout')}</summary><pre>{license}</pre></details>
      <details><summary>{s('Third-party licenses','Licencias de terceros')}</summary><pre>{notices}</pre></details>

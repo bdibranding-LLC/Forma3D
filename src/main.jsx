@@ -34,6 +34,7 @@ import {Preferences,usePreferences} from './preferences.jsx'
 import AppSettings from './AppSettings.jsx'
 import PerformanceOverlay from './PerformanceOverlay.jsx'
 import EditorErrors from './EditorErrors.jsx'
+import {watchErrors} from './problemReport.js'
 import ProjectPicker from './ProjectPicker.jsx'
 import StartupRecovery from './StartupRecovery.jsx'
 import {attachGenerated,newAssembly,walkingProject} from './generatedModel.js'
@@ -50,7 +51,7 @@ import './settings.css'
 import SaveStatus from './SaveStatus.jsx'
 
 const icons=[Picture,ScanFace,UserRound,Shirt,Bone,PersonStanding,Mountain,Box]
-const settingsTabs={settings:'blender',apiKeys:'keys',gameSettings:'game',generalSettings:'general',storageSettings:'storage'}
+const settingsTabs={settings:'blender',reportProblem:'about',apiKeys:'keys',gameSettings:'game',generalSettings:'general',storageSettings:'storage'}
 function Header({db,save,saveIssue,choose,open,retry,stepBack,compare,loading,missing,browse}){
  const {language}=usePreferences(),t=translator(language)
  const current=activeProject(db),scene=current.mode==='scene'
@@ -186,7 +187,7 @@ function App(){
    else{modeTo(initialView(activeProject(result.db)));window.scrollTo(0,0)}
   }finally{busy(false)}
  }
- const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} projects={db?.projects||summary?.projects||[]} save={save} flush={flush} loading={loading}
+ const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} project={db?activeProject(db):null} projects={db?.projects||summary?.projects||[]} save={save} flush={flush} loading={loading}
    close={()=>open(null)} recovery={db?()=>open('recovery'):summary?()=>fromPicker(null,'recovery'):null}
    changed={next=>{if((!db&&!summary)||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(next.preferences.language==='es'?'Configuración guardada':'Settings saved')}}/>
@@ -387,4 +388,5 @@ async function start(){
 // Reusing a tab at the same address changes only the fragment. Once mounted,
 // the editor refreshes its session in place to preserve pending edits.
 window.addEventListener('hashchange',start)
+watchErrors()
 start()
