@@ -1,3 +1,4 @@
+import {useText} from './preferences.jsx'
 import React,{useSyncExternalStore} from 'react'
 import {Check,Star} from 'lucide-react'
 import {beardFavoritesKey,beardPicks,beardStyle,isBeardStyle} from './beardStyles.js'
@@ -31,6 +32,7 @@ function BeardIcon({id,mustache}){
 }
 
 export default function BeardStyles({p,update,modeTo}){
+ const t=useText()
  const {keys,temporary}=useSyncExternalStore(store.subscribe,store.snapshot)
  const active=beardStyle(p)
  const sculpt=sculptFor(p), thickness=sculpt.mustacheThickness
@@ -40,26 +42,24 @@ export default function BeardStyles({p,update,modeTo}){
   update(patch)
   modeTo('3D model')
  }
- return <section className="beardStyles" aria-label="Facial hair">
+ return <section className="beardStyles" aria-label={t('Facial hair')}>
   <div className="row beardHeading">
-   <strong>Facial hair</strong>
+   <strong>{t('Facial hair')}</strong>
    <label className="beardOption">
     <input type="checkbox" checked={hasMustache(p)}
-     onChange={e=>apply(toggleMustache(p,e.target.checked))}/>
-    Show mustache
-   </label>
+     onChange={e=>apply(toggleMustache(p,e.target.checked))}/>{t('Show mustache')}</label>
   </div>
   <div className="beardGrid">
-   {beardPicks(keys).map(({id,label})=>{
-    const saved=keys.includes(id),patch=pickBeard(p,id)
+   {beardPicks(keys).map(({id,label:english})=>{
+    const saved=keys.includes(id),patch=pickBeard(p,id),label=t(english)
     return <div className="beardTile" key={id}>
      <button className="beardPick" type="button" aria-pressed={active===id} aria-label={label}
       onClick={()=>apply(patch)}>
       <BeardIcon id={id} mustache={hasMustache({...p,...patch})}/>{label}
       {active===id&&<Check className="beardCheck" aria-hidden="true"/>}
      </button>
-     <button className="beardStar" type="button" aria-pressed={saved} aria-label={'Favorite '+label}
-      title={saved?'Remove '+label+' from favorites':'Add '+label+' to favorites'} onClick={()=>store.toggle(id)}>
+     <button className="beardStar" type="button" aria-pressed={saved} aria-label={t('Favorite {name}',{name:label})}
+      title={saved?t('Remove {name} from favorites',{name:label}):t('Add {name} to favorites',{name:label})} onClick={()=>store.toggle(id)}>
       <Star aria-hidden="true" fill={saved?'currentColor':'none'}/>
      </button>
     </div>
@@ -67,30 +67,26 @@ export default function BeardStyles({p,update,modeTo}){
   </div>
   {hasMustache(p)&&<div className="lineRange beardWeight">
     <div className="row">
-     <label htmlFor="mustache-thickness">Mustache thickness</label>
+     <label htmlFor="mustache-thickness">{t('Mustache thickness')}</label>
      <output htmlFor="mustache-thickness">{thickness}%</output>
-     <button type="button" className="textButton" aria-label="Reset mustache thickness"
+     <button type="button" className="textButton" aria-label={t('Reset mustache thickness')}
       disabled={thickness===densityDefaults.mustacheThickness}
-      onClick={()=>changeThickness(densityDefaults.mustacheThickness)}>Reset</button>
+      onClick={()=>changeThickness(densityDefaults.mustacheThickness)}>{t('Reset')}</button>
     </div>
     <input id="mustache-thickness" type="range" min="0" max="100" value={thickness}
      style={{'--zero':'0%','--value':thickness+'%'}}
-     aria-valuetext={thickness+'% thickness'} onChange={e=>changeThickness(Number(e.target.value))}/>
+     aria-valuetext={t('{percent}% thickness',{percent:thickness})} onChange={e=>changeThickness(Number(e.target.value))}/>
   </div>}
   <HairColor facial value={color} linked={linked} onChange={beardColor=>apply({beardColor})}/>
-  <label className="beardOption" title="Follow the selected hair dye. With no dye, hair and facial hair keep their natural colors.">
+  <label className="beardOption" title={t('Follow the selected hair dye. With no dye, hair and facial hair keep their natural colors.')}>
    <input type="checkbox" checked={linked}
-    onChange={e=>apply({beardColor:e.target.checked?'hair':color})}/>
-   Match hair color
-  </label>
-  {active==='shaved'?<small>Color applies when you add facial hair.</small>:
-   linked&&!color&&<small>Facial hair stays natural until you choose a hair dye.</small>}
-  <label className="lipControl">
-   Lip preset
-   <select value={lipMode(p)} onChange={e=>apply(lipSettings(e.target.value))}>
-    <option value="matched">Photo match</option><option value="relaxed">Relaxed</option><option value="previous">Original shape</option>
+    onChange={e=>apply({beardColor:e.target.checked?'hair':color})}/>{t('Match hair color')}</label>
+  {active==='shaved'?<small>{t('Color applies when you add facial hair.')}</small>:
+   linked&&!color&&<small>{t('Facial hair stays natural until you choose a hair dye.')}</small>}
+  <label className="lipControl">{t('Lip preset')}<select value={lipMode(p)} onChange={e=>apply(lipSettings(e.target.value))}>
+    <option value="matched">{t('Photo match')}</option><option value="relaxed">{t('Relaxed')}</option><option value="previous">{t('Original shape')}</option>
    </select>
   </label>
-  {temporary&&<small className="warning" role="status">Browser storage is unavailable. Beard favorites will last until you reload.</small>}
+  {temporary&&<small className="warning" role="status">{t('Browser storage is unavailable. Beard favorites will last until you reload.')}</small>}
  </section>
 }

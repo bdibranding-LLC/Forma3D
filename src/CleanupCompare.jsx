@@ -34,17 +34,17 @@ export default function CleanupCompare({input,preview,s}){
  },[input,preview,retry])
  useEffect(()=>{viewer?.update({role,style:wire?'wire':'solid'})},[viewer,role,wire])
  if(failed)return <div role="alert">
-  <small>{s('Could not display both meshes. You can still use the original.','No se pudieron mostrar las dos mallas. Puedes usar el original.')}</small>
-  <button className="textButton" onClick={()=>{fail(false);reload(n=>n+1)}}>{s('Retry preview','Reintentar vista previa')}</button>
+  <small>{s('Could not display both meshes. You can still use the original.')}</small>
+  <button className="textButton" onClick={()=>{fail(false);reload(n=>n+1)}}>{s('Retry preview')}</button>
  </div>
- return <section className="cleanupComparison" aria-label={s('Compare meshes','Comparar mallas')}>
+ return <section className="cleanupComparison" aria-label={s('Compare meshes')}>
   <div className="inspectionCanvas" ref={host}/>
   <div className="inspectionActions">
-   <button className="outline" disabled={!viewer} aria-pressed={role==='main'} onClick={()=>select('main')}>{s('Before','Antes')}</button>
-   <button className="outline" disabled={!viewer} aria-pressed={role==='clean'} onClick={()=>select('clean')}>{s('After','Después')}</button>
-   <button className="outline" disabled={!viewer} aria-pressed={wire} onClick={()=>setWire(!wire)}>{s('Wireframe','Alambre')}</button>
-   <button className="textButton" disabled={!viewer} onClick={()=>viewer.reset()} aria-label={s('Reset view','Restablecer vista')} title={s('Reset view','Restablecer vista')}><RotateCcw/></button>
+   <button className="outline" disabled={!viewer} aria-pressed={role==='main'} onClick={()=>select('main')}>{s('Before')}</button>
+   <button className="outline" disabled={!viewer} aria-pressed={role==='clean'} onClick={()=>select('clean')}>{s('After')}</button>
+   <button className="outline" disabled={!viewer} aria-pressed={wire} onClick={()=>setWire(!wire)}>{s('Wireframe')}</button>
+   <button className="textButton" disabled={!viewer} onClick={()=>viewer.reset()} aria-label={s('Reset view')} title={s('Reset view')}><RotateCcw/></button>
   </div>
-  <small role="status">{viewer?viewer.stats[role].triangles.toLocaleString()+' '+s('triangles · Drag to orbit, scroll to zoom','triángulos · Arrastra para girar, usa la rueda para acercar'):s('Loading both meshes…','Cargando ambas mallas…')}</small>
+  <small role="status">{viewer?viewer.stats[role].triangles.toLocaleString()+' '+s('triangles · Drag to orbit, scroll to zoom'):s('Loading both meshes…')}</small>
  </section>
 }

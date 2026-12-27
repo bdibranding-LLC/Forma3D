@@ -463,7 +463,7 @@ export function bodyModel(options={},previous){
   if(design){
    // Anchor the shoulder seam. The lower edge and every detail on this
    // surface (including zipper and piping) follow the same edited profile.
-   const widthScale=1+(design.fit-1+layerChoices[design.layer][2])*ease(1440,1270,y)
+   const widthScale=1+(design.fit-1+layerChoices[design.layer][1])*ease(1440,1270,y)
    const hipEase=Math.max(0,design.length-1)*.48*ease(1130,952,y)
    x*=widthScale+hipEase
    z*=widthScale+hipEase

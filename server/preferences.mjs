@@ -7,11 +7,12 @@ import {createWorkspaceStore} from './workspace.mjs'
 import {studioLibrary,defaultBlenderPath,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume,longPath} from './studio.mjs'
 import {profileNames,validProfiles} from '../src/gameProfiles.js'
 import {validCleanupProfiles} from '../src/cleanupProfiles.js'
+import {languages} from '../src/languages.js'
 import {requireTrackingFolder} from './tracking.mjs'
 
 const root=longPath(resolve(import.meta.dirname,'..'))
 const options={
- theme:['dark','light','system'], language:['en','es'], saveDelay:[160,1000,5000,15000,30000],
+ theme:['dark','light','system'], language:Object.keys(languages), saveDelay:[160,1000,5000,15000,30000],
  retention:[5,10,30,60,100], quality:['auto','low','high'], fps:[0,30,60],
  exportFormat:['blend','png','zip','game'], renderQuality:['preview','final'],gameProfile:Object.keys(profileNames),
  naming:['character','date','custom'], integrations:['enabled','read','off']

@@ -1,3 +1,4 @@
+import {useText} from './preferences.jsx'
 import React from 'react'
 import {Focus,RotateCcw,Trash2} from 'lucide-react'
 import {Palette,Slider,metals,stones} from './NecklaceEditor'
@@ -11,7 +12,6 @@ const details={
 const straps=[['Black','#17191d'],['Cognac','#aa633a'],['Navy','#26374d'],['Forest','#2e5244'],['Ivory','#f5efdf']]
 const dials=[['Black','#17191d'],['Porcelain','#f9fafb'],['Navy','#182b43'],['Emerald','#167463'],['Burgundy','#822d40']]
 const accents={chain:'Accent links',beads:'Stones',cuff:'Inset'}
-const metalLabels={chain:'Links',beads:'Spacers',cuff:'Trim'}
 const originals={
  classic:{metal:'Warm gold',band:'Espresso',dial:'Ivory'},
  digital:{metal:'Graphite',band:'Charcoal',dial:'Mint'},
@@ -20,6 +20,8 @@ const originals={
  beads:{metal:'Warm gold',band:'Obsidian'},
  cuff:{metal:'Warm gold',band:'Slate'}
 }
+// Trim also names a part of a room, so the lookup key carries a note.
+const metalKeys={chain:'Links',beads:'Spacers',cuff:'Trim##bracelet'}
 
 // Small front views share the same color channels as the fitted parts.
 export function WristIcon({piece}){
@@ -62,8 +64,10 @@ export function WristIcon({piece}){
 }
 
 export default function WristEditor({piece,pieces,change,focus,remove}){
+ const t=useText()
  const {kind,style,side}=piece
- const watch=kind==='watch',title=watch?'Watch':'Bracelet'
+ const watch=kind==='watch',title=watch?t('Watch'):t('Bracelet')
+ const resetLabel=watch?t('Reset watch finishes'):t('Reset bracelet finishes')
  const defaults=wristFinishes[style]
  const bandPalette=style==='beads'?stones:watch&&style!=='diver'?straps:metals
  const controls={n:piece,change}
@@ -72,34 +76,34 @@ export default function WristEditor({piece,pieces,change,focus,remove}){
  return <div className="wristEditor">
   <div className="row"><h1>{title}</h1>
    <div className="row">
-    <button className="icon" title="Frame wrist" aria-label="Frame wrist" onClick={focus}><Focus/></button>
-    <button className="icon" title={'Reset '+kind+' finishes'} aria-label={'Reset '+kind+' finishes'} onClick={()=>change(defaults)}><RotateCcw/></button>
+    <button className="icon" title={t('Frame wrist')} aria-label={t('Frame wrist')} onClick={focus}><Focus/></button>
+    <button className="icon" title={resetLabel} aria-label={resetLabel} onClick={()=>change(defaults)}><RotateCcw/></button>
    </div>
   </div>
-  {!piece.enabled&&<div className="wardNotice">{title} hidden<button className="textButton" onClick={()=>change({enabled:true})}>Show {kind}</button></div>}
+  {!piece.enabled&&<div className="wardNotice">{watch?t('Watch hidden'):t('Bracelet hidden')}<button className="textButton" onClick={()=>change({enabled:true})}>{watch?t('Show watch'):t('Show bracelet')}</button></div>}
   <div className="row">
-   <strong>Wrist</strong>
-   <div className="wardTabs" role="group" aria-label="Character wrist">
+   <strong>{t('Wrist')}</strong>
+   <div className="wardTabs" role="group" aria-label={t('Character wrist')}>
     {wristSides.map(key=><button key={key} aria-pressed={key===side} disabled={both&&key!==side}
-     onClick={()=>change({side:key})}>{key==='left'?'Left':'Right'}</button>)}
+     onClick={()=>change({side:key})}>{key==='left'?t('Left'):t('Right')}</button>)}
    </div>
   </div>
-  {both&&<small>Both wrists have a {kind}. Select the other one in Worn to edit it.</small>}
-  <div className="wristStyles" role="group" aria-label={title+' style'}>
-   {Object.entries(wristStyles[kind]).map(([key,label])=>{
+  {both&&<small>{watch?t('Both wrists have a watch. Select the other one in Worn to edit it.'):t('Both wrists have a bracelet. Select the other one in Worn to edit it.')}</small>}
+  <div className="wristStyles" role="group" aria-label={watch?t('Watch style'):t('Bracelet style')}>
+   {Object.keys(wristStyles[kind]).map(key=>{
     const option=changeWristStyle(piece,key)
-    return <button key={key} title={details[key]} aria-pressed={key===style} onClick={()=>change(option)}>
-     <WristIcon piece={option}/>{label}
+    return <button key={key} title={t(details[key])} aria-pressed={key===style} onClick={()=>change(option)}>
+     <WristIcon piece={option}/>{t(wristStyles[kind][key])}
     </button>
    })}
   </div>
   <div className="chainForm">
-   <Palette {...controls} title={watch?'Case':metalLabels[style]} palette={finishes('metal',metals)} field="metal"/>
-   <Palette {...controls} title={watch?'Band':accents[style]} palette={finishes('band',bandPalette)} field="band"/>
-   {watch&&<Palette {...controls} title="Dial" palette={finishes('dial',dials)} field="dial"/>}
-   <Slider {...controls} title="Roughness" name="roughness" unit="" limits={roughnessRange}/>
+   <Palette {...controls} title={watch?t('Case'):t(metalKeys[style])} palette={finishes('metal',metals)} field="metal"/>
+   <Palette {...controls} title={watch?t('Band'):t(accents[style])} palette={finishes('band',bandPalette)} field="band"/>
+   {watch&&<Palette {...controls} title={t('Dial')} palette={finishes('dial',dials)} field="dial"/>}
+   <Slider {...controls} title={t('Roughness')} name="roughness" unit="" limits={roughnessRange}/>
    <div className="row wristActions">
-    <button className="textButton" onClick={remove}><Trash2/>Remove {kind}</button>
+    <button className="textButton" onClick={remove}><Trash2/>{watch?t('Remove watch'):t('Remove bracelet')}</button>
    </div>
   </div>
  </div>

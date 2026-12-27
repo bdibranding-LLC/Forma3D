@@ -1,3 +1,4 @@
+import {useText} from './preferences.jsx'
 import React from 'react'
 import {Check,Focus,RotateCcw,Trash2} from 'lucide-react'
 import {Palette,Slider,metals,stones} from './NecklaceEditor'
@@ -10,6 +11,9 @@ const details={
  band:'Smooth metal band',signet:'Signet with an inset stone',solitaire:'Single raised stone',
  pave:'A row of small stones',inlay:'Contrasting center stripe'
 }
+// Lookup key for a style label kept in ./rings. A watch also has a band.
+const styleKey=style=>style==='band'?'Band##ring':ringStyles[style]
+const fingerText={thumb:'Thumb',index:'Index',middle:'Middle',ring:'Ring##finger',pinky:'Pinky'}
 
 export function RingIcon({piece}){
  const {style,metal,stone,width}=piece
@@ -41,19 +45,20 @@ export function RingIcon({piece}){
 }
 
 function FingerPicker({piece,pieces,change}){
- return <div className="ringPositions" role="group" aria-label="Finger placement">
+ const t=useText()
+ return <div className="ringPositions" role="group" aria-label={t('Finger placement')}>
   <span/>
-  {fingers.map(finger=><span key={finger}>{finger}</span>)}
+  {fingers.map(finger=><span key={finger}>{t(fingerText[finger])}</span>)}
   {ringSides.map(side=><React.Fragment key={side}>
-   <strong>{side}</strong>
+   <strong>{side==='left'?t('Left'):t('Right')}</strong>
    {fingers.map(finger=>{
     const place={side,finger}
-    const name=fingerName(place)
+    const name=t(fingerName(place))
     const selected=side===piece.side&&finger===piece.finger
     const taken=pieces.find(p=>p.id!==piece.id&&p.side===side&&p.finger===finger)
-    const title=taken?name+' · '+ringStyles[taken.style]+(taken.enabled?'':' · Hidden'):name
+    const title=taken?name+' · '+t(styleKey(taken.style))+(taken.enabled?'':' · '+t('Hidden')):name
     return <button key={finger} disabled={!!taken} aria-pressed={selected} title={title} aria-label={name}
-      aria-description={taken?'Occupied by '+ringStyles[taken.style]:undefined}
+      aria-description={taken?t('Occupied by {style}',{style:t(styleKey(taken.style))}):undefined}
       onClick={()=>{if(!selected)change(place)}}>
      {selected?<Check/>:taken?<RingIcon piece={taken}/>:<i/>}
     </button>
@@ -63,33 +68,34 @@ function FingerPicker({piece,pieces,change}){
 }
 
 export default function RingEditor({piece,pieces,change,focus,remove}){
+ const t=useText()
  const {style}=piece
  const controls={n:piece,change}
  return <div className="ringEditor">
   <div className="row">
-   <h1>Ring</h1>
+   <h1>{t('Ring')}</h1>
    <div className="row">
-    <button className="icon" title="Frame ring" aria-label="Frame ring" onClick={focus}><Focus/></button>
-    <button className="icon" title="Reset ring design" aria-label="Reset ring design" onClick={()=>change(ringDefaults[style])}><RotateCcw/></button>
+    <button className="icon" title={t('Frame ring')} aria-label={t('Frame ring')} onClick={focus}><Focus/></button>
+    <button className="icon" title={t('Reset ring design')} aria-label={t('Reset ring design')} onClick={()=>change(ringDefaults[style])}><RotateCcw/></button>
    </div>
   </div>
-  {!piece.enabled&&<div className="wardNotice">Ring hidden<button className="textButton" onClick={()=>change({enabled:true})}>Show ring</button></div>}
+  {!piece.enabled&&<div className="wardNotice">{t('Ring hidden')}<button className="textButton" onClick={()=>change({enabled:true})}>{t('Show ring')}</button></div>}
   <FingerPicker {...{piece,pieces,change}}/>
-  {pieces.length>1&&<small>Choose a free finger to move this ring. Edit other rings in Worn.</small>}
-  <div className="ringStyles" role="group" aria-label="Ring style">
-   {Object.entries(ringStyles).map(([key,label])=>{
+  {pieces.length>1&&<small>{t('Choose a free finger to move this ring. Edit other rings in Worn.')}</small>}
+  <div className="ringStyles" role="group" aria-label={t('Ring style')}>
+   {Object.keys(ringStyles).map(key=>{
     const option=changeRingStyle(piece,key)
-    return <button key={key} title={details[key]} aria-pressed={key===style} onClick={()=>change(option)}>
-     <RingIcon piece={option}/>{label}
+    return <button key={key} title={t(details[key])} aria-pressed={key===style} onClick={()=>change(option)}>
+     <RingIcon piece={option}/>{t(styleKey(key))}
     </button>
    })}
   </div>
   <div className="chainForm">
-   <Slider {...controls} title="Width" name="width" limits={ringRanges.width}/>
-   <Palette {...controls} title="Metal" palette={metalPalette} field="metal"/>
-   {style!=='band'&&<Palette {...controls} title={style==='inlay'?'Inlay':'Stone'} palette={stonePalette} field="stone"/>}
-   <Slider {...controls} title="Roughness" name="roughness" unit="" limits={ringRanges.roughness}/>
-   <div className="row wristActions"><button className="textButton" onClick={remove}><Trash2/>Remove ring</button></div>
+   <Slider {...controls} title={t('Width')} name="width" limits={ringRanges.width}/>
+   <Palette {...controls} title={t('Metal')} palette={metalPalette} field="metal"/>
+   {style!=='band'&&<Palette {...controls} title={style==='inlay'?t('Inlay'):t('Stone')} palette={stonePalette} field="stone"/>}
+   <Slider {...controls} title={t('Roughness')} name="roughness" unit="" limits={ringRanges.roughness}/>
+   <div className="row wristActions"><button className="textButton" onClick={remove}><Trash2/>{t('Remove ring')}</button></div>
   </div>
  </div>
 }

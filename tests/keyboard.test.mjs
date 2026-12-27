@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {PerspectiveCamera,Vector3} from 'three'
 import {cameraKey} from '../src/cameraKeys.js'
 import {asksForShortcuts,shortcutGroups} from '../src/shortcuts.js'
+import {translator} from '../src/languages.js'
 
 function rig(){
  const camera=new PerspectiveCamera(28,1,.01,100),target=new Vector3(0,1,0)
@@ -79,6 +80,7 @@ test('the keyboard guide lists exactly the shortcuts the editor shows',async()=>
  assert.deepEqual(listed,shown)
  for(const group of shortcutGroups){
   assert.ok(guide.includes('## '+group.en),group.en)
-  assert.ok(group.es&&group.items.every(item=>item.es&&item.keys.length),'every entry has Spanish text and keys')
+  for(const text of [group.en,...group.items.map(item=>item.en)])assert.notEqual(translator('es')(text),text,text+' has Spanish text')
+  assert.ok(group.items.every(item=>item.keys.length),'every entry has keys')
  }
 })

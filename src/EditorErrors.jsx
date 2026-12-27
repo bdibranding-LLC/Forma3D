@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import React from 'react'
 import {errorReport} from './contextRecovery.js'
 import {noteError} from './problemReport.js'
@@ -24,7 +25,7 @@ export default class EditorErrors extends React.Component{
  render(){
   const {error,copied}=this.state
   if(!error)return this.props.children
-  const {language,undo,browse,flush}=this.props,es=language==='es'
+  const {language,undo,browse,flush}=this.props,tr=translator(language)
   const then=action=>()=>{action();this.clear()}
   const reload=async()=>{
    try{await flush?.()}catch{}
@@ -34,20 +35,19 @@ export default class EditorErrors extends React.Component{
    try{await navigator.clipboard.writeText(this.details());this.setState({copied:true})}catch{}
   }
   return <section className="errorScreen" role="alert">
-   <h2>{es?'Esta vista dejó de funcionar':'This view stopped working'}</h2>
-   <p>{flush?(es?'Tus proyectos guardados están intactos y los cambios pendientes se siguen guardando.':
-    'Your saved projects are intact and pending edits are still being saved.'):
-    (es?'Vuelve a cargar Forma3D para continuar.':'Reload Forma3D to continue.')}</p>
+   <h2>{tr('This view stopped working')}</h2>
+   <p>{flush?(tr('Your saved projects are intact and pending edits are still being saved.')):
+    (tr('Reload Forma3D to continue.'))}</p>
    <div className="errorActions">
-    <button className="primary" onClick={this.clear}>{es?'Intentar de nuevo':'Try again'}</button>
-    {undo&&<button className="outline" onClick={then(undo)}>{es?'Deshacer el último cambio':'Undo last edit'}</button>}
-    {browse&&<button className="outline" onClick={then(browse)}>{es?'Ver proyectos':'Browse projects'}</button>}
-    <button className="outline" onClick={reload}>{es?'Recargar Forma3D':'Reload Forma3D'}</button>
+    <button className="primary" onClick={this.clear}>{tr('Try again')}</button>
+    {undo&&<button className="outline" onClick={then(undo)}>{tr('Undo last edit')}</button>}
+    {browse&&<button className="outline" onClick={then(browse)}>{tr('Browse projects')}</button>}
+    <button className="outline" onClick={reload}>{tr('Reload Forma3D')}</button>
    </div>
    <details>
-    <summary>{es?'Detalles del error':'Error details'}</summary>
+    <summary>{tr('Error details')}</summary>
     <pre>{this.details()}</pre>
-    <button className="outline" onClick={copy}>{copied?(es?'Copiado':'Copied'):(es?'Copiar detalles':'Copy details')}</button>
+    <button className="outline" onClick={copy}>{copied?(tr('Copied')):(tr('Copy details'))}</button>
    </details>
   </section>
  }

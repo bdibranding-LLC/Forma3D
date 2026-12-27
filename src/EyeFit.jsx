@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Check,Hand,LoaderCircle,Maximize,Minus,Plus,RefreshCw,Undo2} from 'lucide-react'
 import {DirectionalLight,HemisphereLight,OrthographicCamera,Scene,WebGLRenderer} from 'three'
@@ -92,14 +93,14 @@ function Guide({box,fit,i,selected}){
 }
 
 export default function EyeFit({asset,yaw,initial,review,cancel}){
- const {language}=usePreferences(),s=(en,es)=>language==='es'?es:en
+ const {language}=usePreferences(),s=translator(language)
  const canvas=useRef(),drag=useRef()
  const [boxes,mark]=useState(initial?.boxes??[null,null])
  const [color,tint]=useState(initial?.color??'#38221a')
  const [slot,select]=useState(0),[pan,moveView]=useState(false)
  const [frame,focus]=useState(home)
  const {fit,failed}=useHead(canvas,asset,yaw,frame)
- const names=[s('Screen left','Izquierda en pantalla'),s('Screen right','Derecha en pantalla')]
+ const names=[s('Screen left'),s('Screen right')]
  const count=boxes.filter(Boolean).length
  function change(i,box){mark(current=>current.map((value,index)=>index===i?box:value))}
  function point(e){
@@ -171,57 +172,54 @@ export default function EyeFit({asset,yaw,initial,review,cancel}){
  const ordered=boxes.filter(Boolean).sort((a,b)=>a[0]-b[0])
  const overlap=count===2&&ordered[0][2]>ordered[1][0]
  function issue([x,y,r,b]){
-  if(r-x<.015-Number.EPSILON)return s('Make the box wider.','Aumenta el ancho del recuadro.')
-  if(r-x>.30+Number.EPSILON)return s('Narrow the box to one eye.','Reduce el ancho del recuadro a un solo ojo.')
+  if(r-x<.015-Number.EPSILON)return s('Make the box wider.')
+  if(r-x>.30+Number.EPSILON)return s('Narrow the box to one eye.')
   const ratio=(r-x)*fit.width/((b-y)*fit.height)
-  if(ratio<1.4)return s('Reduce the box height or make it wider.','Reduce la altura del recuadro o aumenta su ancho.')
-  if(ratio>6)return s('Increase the box height or make it narrower.','Aumenta la altura del recuadro o reduce su ancho.')
+  if(ratio<1.4)return s('Reduce the box height or make it wider.')
+  if(ratio>6)return s('Increase the box height or make it narrower.')
  }
- const hint=overlap?s('Separate the two boxes.','Separa los dos recuadros.'):
+ const hint=overlap?s('Separate the two boxes.'):
   fit&&ordered.map(issue).find(Boolean)
  return <div className="eyeFit">
   <div>
-   <h2>{s('Replace eyes and lashes','Reemplazar ojos y pestañas')}</h2>
-   <p>{s('Drag around each visible eye, from corner to corner and up to the lash line. Include the white and iris only.',
-    'Marca cada ojo de lado a lado hasta las pestañas. Incluye solo la parte blanca y el iris.')}</p>
-   <small>{s('Forma3D cuts the openings on a copy and fits static eyes, lid margins and individual lashes.',
-    'Forma3D recorta las aberturas en una copia y ajusta ojos estáticos, bordes de párpados y pestañas individuales.')}</small>
+   <h2>{s('Replace eyes and lashes')}</h2>
+   <p>{s('Drag around each visible eye, from corner to corner and up to the lash line. Include the white and iris only.')}</p>
+   <small>{s('Forma3D cuts the openings on a copy and fits static eyes, lid margins and individual lashes.')}</small>
   </div>
   <div className="eyeFitTools">
    {names.map((name,i)=><button key={i} disabled={!fit} aria-pressed={!pan&&slot===i}
     onClick={()=>{select(i);moveView(false)}}><span>{boxes[i]?<Check/>:i+1}</span>{name}</button>)}
-   <button disabled={!count} aria-label={s('Clear','Borrar')} onClick={()=>{mark([null,null]);select(0);moveView(false)}}>
-    <Undo2/><span className="eyeFitClear">{s('Clear','Borrar')}</span></button>
+   <button disabled={!count} aria-label={s('Clear')} onClick={()=>{mark([null,null]);select(0);moveView(false)}}>
+    <Undo2/><span className="eyeFitClear">{s('Clear')}</span></button>
   </div>
   <div className={'eyeFitStage'+(pan?' panning':'')} tabIndex={0} role="group"
-   aria-label={s('Front view of original head','Vista frontal de la cabeza original')} aria-describedby="eyeFitHelp"
+   aria-label={s('Front view of original head')} aria-describedby="eyeFitHelp"
    onPointerDown={begin} onPointerMove={adjust} onPointerUp={finish} onLostPointerCapture={finish}
    onPointerCancel={finish} onKeyDown={nudge}>
    <canvas ref={canvas}/>
-   {!fit&&<p role="status">{failed?s('Could not display the local model.','No se pudo mostrar el modelo local.'):
-    <><LoaderCircle className="spin"/>{s('Opening head…','Abriendo cabeza…')}</>}</p>}
+   {!fit&&<p role="status">{failed?s('Could not display the local model.'):
+    <><LoaderCircle className="spin"/>{s('Opening head…')}</>}</p>}
    {fit&&<svg aria-hidden="true">{[1-slot,slot].map(i=>boxes[i]&&<Guide key={i} i={i} fit={fit} box={boxes[i]} selected={i===slot}/>)}</svg>}
    {hint&&<small role="status">{hint}</small>}
   </div>
   <div className="eyeFitTools">
-   <button disabled={!fit} aria-pressed={pan} onClick={()=>moveView(!pan)}><Hand/>{s('Pan','Desplazar')}</button>
-   <button disabled={!fit} onClick={()=>{focus(home);moveView(false)}}><Maximize/>{s('Fit','Centrar')}</button>
-   <button disabled={!fit||frame.zoom===1} onClick={()=>zoom(-1)} aria-label={s('Zoom out','Alejar')}><Minus/></button>
+   <button disabled={!fit} aria-pressed={pan} onClick={()=>moveView(!pan)}><Hand/>{s('Pan')}</button>
+   <button disabled={!fit} onClick={()=>{focus(home);moveView(false)}}><Maximize/>{s('Fit')}</button>
+   <button disabled={!fit||frame.zoom===1} onClick={()=>zoom(-1)} aria-label={s('Zoom out')}><Minus/></button>
    <output>{frame.zoom}×</output>
-   <button disabled={!fit||frame.zoom===8} onClick={()=>zoom(1)} aria-label={s('Zoom in','Acercar')}><Plus/></button>
+   <button disabled={!fit||frame.zoom===8} onClick={()=>zoom(1)} aria-label={s('Zoom in')}><Plus/></button>
   </div>
-  <small id="eyeFitHelp">{s('Drag a box to move it or pull a corner to resize. Arrow keys move the selection. Shift + arrows resize it.',
-   'Arrastra un recuadro para moverlo o una esquina para ajustarlo. Las flechas mueven la selección. Mayús + flechas cambian el tamaño.')}</small>
+  <small id="eyeFitHelp">{s('Drag a box to move it or pull a corner to resize. Arrow keys move the selection. Shift + arrows resize it.')}</small>
   <div className="eyeFitColor">
-   <label>{s('Iris tint','Color del iris')} <input type="color" value={color} onChange={e=>tint(e.target.value)}/></label>
+   <label>{s('Iris tint')} <input type="color" value={color} onChange={e=>tint(e.target.value)}/></label>
    {['#38221a','#744925','#596b44','#537993','#6f7877'].map((hex,i)=>
-    <button key={hex} aria-label={s(['Dark brown','Amber','Green','Blue','Grey'][i],['Marrón oscuro','Ámbar','Verde','Azul','Gris'][i])}
+    <button key={hex} aria-label={[s('Dark brown'),s('Amber'),s('Green'),s('Blue'),s('Grey')][i]}
      aria-pressed={color===hex} style={{backgroundColor:hex}} onClick={()=>tint(hex)}/>)}
   </div>
   <div className="eyeFitActions">
-   <button className="outline" onClick={cancel}>{s('Cancel','Cancelar')}</button>
+   <button className="outline" onClick={cancel}>{s('Cancel')}</button>
    <button className="primary" disabled={!fit||count!==2||!!hint} onClick={()=>review({boxes:ordered,color})}>
-    <RefreshCw/>{s('Review with new eyes','Revisar con ojos nuevos')}</button>
+    <RefreshCw/>{s('Review with new eyes')}</button>
   </div>
  </div>
 }

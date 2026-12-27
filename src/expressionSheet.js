@@ -1,5 +1,5 @@
-export const expressions={neutral:['Neutral','Neutra'],smile:['Smile','Sonrisa'],focus:['Focus','Concentración'],
- surprise:['Surprise','Sorpresa'],concern:['Concern','Preocupación'],puff:['Puff cheeks','Inflar mejillas'],blink:['Blink','Parpadeo']}
+export const expressions={neutral:['Neutral##expression'],smile:['Smile##expression'],focus:['Focus##expression'],
+ surprise:['Surprise'],concern:['Concern'],puff:['Puff cheeks'],blink:['Blink']}
 export const tileSize=600
 
 export function sheetPoses(selection,intensity){

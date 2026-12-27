@@ -1,7 +1,7 @@
 import React,{useLayoutEffect,useRef} from 'react'
 import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {cameraKeyHint,cameraKeys} from './cameraKeys.js'
+import {cameraKeyHint,cameraKeys,pageText} from './cameraKeys.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {createSceneAssembly,sceneObjectPool} from './Scene.jsx'
 import {usePreferences} from './preferences.jsx'
@@ -80,7 +80,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   resolution.apply()
   const canvas = renderer.domElement
   Object.assign(canvas.style,{display:'block',width:'100%',height:'100%',cursor:'grab'})
-  canvas.setAttribute('aria-label','3D scene. Select an item, drag to orbit or scroll to zoom.'+cameraKeyHint)
+  canvas.setAttribute('aria-label',pageText()('3D scene. Select an item, drag to orbit or scroll to zoom.')+cameraKeyHint())
   host.append(canvas)
   const scene = new THREE.Scene(), models = new THREE.Group()
   const camera = new THREE.PerspectiveCamera(35, 1, .001, 500)

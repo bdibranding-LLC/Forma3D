@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,Pause,Play,RotateCcw} from 'lucide-react'
 import {usePreferences} from './preferences.jsx'
@@ -24,22 +25,22 @@ function InspectionPlayback({player,s}){
   return ()=>cancelAnimationFrame(frame)
  },[playing,player])
  return <div className="inspectionPlayback">
-  <select aria-label={s('Animation clip','Clip de animación')} value={index} onChange={e=>{
+  <select aria-label={s('Animation clip')} value={index} onChange={e=>{
    play(false);select(Number(e.target.value))
   }}>
-   {player.clips.map((clip,i)=><option key={i} value={i}>{i+1} · {clip.name||'Clip'}</option>)}
+   {player.clips.map((clip,i)=><option key={i} value={i}>{i+1} · {clip.name||s('Clip')}</option>)}
   </select>
   <button className="outline" onClick={()=>play(!playing)}>
-   {playing?<><Pause/>{s('Pause','Pausar')}</>:<><Play/>{s('Play','Reproducir')}</>}
+   {playing?<><Pause/>{s('Pause')}</>:<><Play/>{s('Play')}</>}
   </button>
-  <input type="range" min={0} step="any" max={duration} value={time} aria-label={s('Clip time','Tiempo del clip')}
+  <input type="range" min={0} step="any" max={duration} value={time} aria-label={s('Clip time')}
    aria-valuetext={time.toFixed(3)+' s'} onChange={e=>{play(false);setTime(player.seek(e.target.valueAsNumber))}}/>
   <output>{time.toFixed(2)} / {duration.toFixed(2)} s</output>
  </div>
 }
 
 export default function AssetInspector({preview,kind,profile,scale,close}){
- const {language}=usePreferences(),s=(en,es)=>language==='es'?es:en
+ const {language}=usePreferences(),s=translator(language)
  const [view,change]=useState(initialView)
  const [viewer,show]=useState(null),[error,warn]=useState('')
  const stats=viewer?.stats,player=viewer?.players[view.role]
@@ -76,7 +77,7 @@ export default function AssetInspector({preview,kind,profile,scale,close}){
   return true
  }):[]
  const levels=['main','lod1','lod2']
- const roleName=key=>key==='collision'?s('Collision','Colisión'):'LOD '+levels.indexOf(key)
+ const roleName=key=>key==='collision'?s('Collision'):'LOD '+levels.indexOf(key)
  const levelWarnings=[],general=[]
  for(const key of problems){
   const [role,issue]=key.includes('.')?key.split('.'):['main',key]
@@ -84,59 +85,58 @@ export default function AssetInspector({preview,kind,profile,scale,close}){
   else general.push(key)
  }
  const labels={
-  floor:s('Base is off the ground','La base no está en el suelo'),
-  height:s('Height differs from target','Altura diferente del objetivo'),
-  normals:s('Missing normals','Faltan normales'),
-  triangles:s('Over triangle target','Se supera el límite de triángulos'),
-  texture:s('Large texture','Textura grande'),
-  rig:kind==='take'?s('Check the skeletal or facial animation','Revisa la animación del esqueleto o la cara'):
-   s('Check skeleton and clip','Revisa el esqueleto y el clip'),
-  collision:saved?s('Missing collision','Falta colisión'):s('Collision pending export','Colisión pendiente de exportación'),
-  lods:saved?s('LOD pair unavailable','Faltan niveles LOD'):s('LODs pending export','LOD pendientes de exportación'),
-  alignment:s('LOD bounds differ','Dimensiones LOD diferentes'),
-  reduction:s('LOD did not reduce triangles','LOD sin reducción de triángulos'),
-  box:s('Check collision bounds','Revisa la caja de colisión')
+  floor:s('Base is off the ground'),
+  height:s('Height differs from target'),
+  normals:s('Missing normals'),
+  triangles:s('Over triangle target'),
+  texture:s('Large texture'),
+  rig:kind==='take'?s('Check the skeletal or facial animation'):
+   s('Check skeleton and clip'),
+  collision:saved?s('Missing collision'):s('Collision pending export'),
+  lods:saved?s('LOD pair unavailable'):s('LODs pending export'),
+  alignment:s('LOD bounds differ'),
+  reduction:s('LOD did not reduce triangles'),
+  box:s('Check collision bounds')
  }
  return <section className="assetInspection">
-  <div className="row"><h2>{saved?s('Export inspection','Inspección de archivos'):s('Game readiness','Preparación para juegos')}</h2>
-   <button className="textButton" onClick={close}><ArrowLeft/>{s('Back to export','Volver a exportar')}</button></div>
+  <div className="row"><h2>{saved?s('Export inspection'):s('Game readiness')}</h2>
+   <button className="textButton" onClick={close}><ArrowLeft/>{s('Back to export')}</button></div>
   <div className="inspectionBody">
    <div>
     <div className="inspectionCanvas" ref={host}/>
     {info&&<div className="inspectionActions">
-     <select aria-label={s('View mode','Vista')} value={view.style} onChange={e=>change({...view,style:e.target.value})}>
-      <option value="lit">{s('Shaded','Sombreado')}</option><option value="wire">{s('Wireframe','Malla')}</option><option value="normal">{s('Normals','Normales')}</option>
+     <select aria-label={s('View mode')} value={view.style} onChange={e=>change({...view,style:e.target.value})}>
+      <option value="lit">{s('Shaded')}</option><option value="wire">{s('Wireframe')}</option><option value="normal">{s('Normals')}</option>
      </select>
-     <button className="icon" aria-label={s('Reset camera','Restablecer cámara')} onClick={()=>viewer.reset()}><RotateCcw/></button>
-     <button className="outline" aria-pressed={view.origin} onClick={()=>change({...view,origin:!view.origin})}>{s('Origin','Origen')}</button>
-     {stats.collision&&<button className="outline" aria-pressed={view.collision} onClick={()=>change({...view,collision:!view.collision})}>{s('Collision','Colisión')}</button>}
+     <button className="icon" aria-label={s('Reset camera')} onClick={()=>viewer.reset()}><RotateCcw/></button>
+     <button className="outline" aria-pressed={view.origin} onClick={()=>change({...view,origin:!view.origin})}>{s('Origin')}</button>
+     {stats.collision&&<button className="outline" aria-pressed={view.collision} onClick={()=>change({...view,collision:!view.collision})}>{s('Collision')}</button>}
     </div>}
     {player&&<InspectionPlayback key={view.role} player={player} s={s}/>}
    </div>
-   {error?<p className="warning" role="alert">{error}</p>:!info?<p role="status">{s('Reading geometry…','Leyendo geometría…')}</p>:<div>
+   {error?<p className="warning" role="alert">{error}</p>:!info?<p role="status">{s('Reading geometry…')}</p>:<div>
     <div className="inspectionActions">{levels.map(key=>(stats[key]||pending.includes(key))&&
      <button key={key} className="outline" disabled={!stats[key]} aria-pressed={view.role===key} onClick={()=>change({...view,role:key})}>{roleName(key)}</button>)}</div>
-    {pending.length>0&&<small role="status">{s('Loading','Cargando')} · {pending.map(roleName).join(', ')}…</small>}
+    {pending.length>0&&<small role="status">{s('Loading')} · {pending.map(roleName).join(', ')}…</small>}
     {failed.length>0&&<p className="warning" role="alert">{failed.map(roleName).join(', ')} · {s(
-     'Could not inspect these files. Save the asset again and reopen the inspector.',
-     'No se pudieron inspeccionar estos archivos. Vuelve a guardar el recurso y abre el inspector.')}</p>}
+     'Could not inspect these files. Save the asset again and reopen the inspector.')}</p>}
     <dl>
-     <dt>{s('Triangles','Triángulos')}</dt><dd>{info.triangles.toLocaleString(language)}</dd>
-     <dt>{s('Meshes · materials','Mallas · materiales')}</dt><dd>{info.meshes} · {info.materials}</dd>
-     <dt>{s('Textures','Texturas')}</dt><dd>{info.textures}{info.textureSize&&' · '+info.textureSize.join(' × ')+' px'}</dd>
-     <dt>{s('Height','Altura')}</dt><dd>{fmt(info.size.y)} m</dd>
-     <dt>{s('Base Y','Base Y')}</dt><dd>{fmt(info.bounds.min.y)} m</dd>
-     <dt>{s('Centre X / Z','Centro X / Z')}</dt><dd>{fmt(info.center.x)} / {fmt(info.center.z)} m</dd>
-     <dt>{s('Bones · clips','Huesos · clips')}</dt><dd>{info.bones} · {info.clips}</dd>
+     <dt>{s('Triangles')}</dt><dd>{info.triangles.toLocaleString(language)}</dd>
+     <dt>{s('Meshes · materials')}</dt><dd>{info.meshes} · {info.materials}</dd>
+     <dt>{s('Textures')}</dt><dd>{info.textures}{info.textureSize&&' · '+info.textureSize.join(' × ')+' px'}</dd>
+     <dt>{s('Height')}</dt><dd>{fmt(info.size.y)} m</dd>
+     <dt>{s('Base Y')}</dt><dd>{fmt(info.bounds.min.y)} m</dd>
+     <dt>{s('Centre X / Z')}</dt><dd>{fmt(info.center.x)} / {fmt(info.center.z)} m</dd>
+     <dt>{s('Bones · clips')}</dt><dd>{info.bones} · {info.clips}</dd>
     </dl>
-    {stats.lod1&&stats.lod2&&<small>{s('LOD heights','Alturas LOD')} · {[stats.main,stats.lod1,stats.lod2].map(x=>fmt(x.size.y)).join(' / ')} m</small>}
+    {stats.lod1&&stats.lod2&&<small>{s('LOD heights')} · {[stats.main,stats.lod1,stats.lod2].map(x=>fmt(x.size.y)).join(' / ')} m</small>}
     {levelWarnings.map(({role,issue})=><button key={role+issue} className="textButton inspectionWarning"
      onClick={()=>change({...view,role})}>
      LOD {levels.indexOf(role)} · {labels[issue]}{issue==='texture'?' ('+stats[role].longest+' > '+profile.texture+' px)':''}
     </button>)}
     {general.length>0&&<p className="warning">{general.map(k=>labels[k]).join(' · ')}</p>}
-    {!pending.length&&!failed.length&&!problems.length&&<p className="inspectPass">{s('Geometry checks passed','Comprobaciones superadas')}</p>}
-    <small>{s('Local checks only. Verify scale, pivot and materials in Unreal.','Solo comprobaciones locales. Verifica la escala, el pivote y los materiales en Unreal.')}</small>
+    {!pending.length&&!failed.length&&!problems.length&&<p className="inspectPass">{s('Geometry checks passed')}</p>}
+    <small>{s('Local checks only. Verify scale, pivot and materials in Unreal.')}</small>
    </div>}
   </div>
  </section>

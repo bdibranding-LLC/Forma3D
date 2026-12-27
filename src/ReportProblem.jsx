@@ -21,15 +21,14 @@ export default function ReportProblem({preferences,project,s}){
  async function copy(){
   try{await navigator.clipboard.writeText(report);setCopied(true)}catch{setCopied(false)}
  }
- return <section className="reportProblem" aria-label={s('Report a problem','Informar de un problema')}>
-  <h3>{s('Report a problem','Informar de un problema')}</h3>
-  <p>{s('Copy this summary into your report and describe what you were doing. Nothing is sent from here. It holds no project names, file names or folders.',
-   'Copia este resumen en tu informe y describe lo que estabas haciendo. Desde aquí no se envía nada. No incluye nombres de proyectos, archivos ni carpetas.')}</p>
-  <pre tabIndex={0} aria-label={s('Report summary','Resumen del informe')}>{report}</pre>
+ return <section className="reportProblem" aria-label={s('Report a problem')}>
+  <h3>{s('Report a problem')}</h3>
+  <p>{s('Copy this summary into your report and describe what you were doing. Nothing is sent from here. It holds no project names, file names or folders.')}</p>
+  <pre tabIndex={0} aria-label={s('Report summary')}>{report}</pre>
   <div className="reportActions">
-   <button className="primary" onClick={copy}>{copied?s('Copied','Copiado'):s('Copy report','Copiar informe')}</button>
-   <a className="outline" href={issues} target="_blank" rel="noreferrer">{s('Open an issue on GitHub','Abrir una incidencia en GitHub')}</a>
+   <button className="primary" onClick={copy}>{copied?s('Copied'):s('Copy report')}</button>
+   <a className="outline" href={issues} target="_blank" rel="noreferrer">{s('Open an issue on GitHub')}</a>
   </div>
-  <small>{s('Recent errors are kept only until this tab is closed.','Los errores recientes solo se conservan hasta cerrar esta pestaña.')}</small>
+  <small>{s('Recent errors are kept only until this tab is closed.')}</small>
  </section>
 }

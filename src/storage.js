@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import {useCallback,useEffect,useLayoutEffect,useState,useRef} from 'react'
 import {character,restoreOutfit} from './model.js'
 import {pinHead} from './headLock.js'
@@ -127,7 +128,7 @@ export async function importAfterSave(queue,file,request=api,language='en'){
  const project=queue.latest?.current
  await queue.flush()
  const revision=queue.savedRevision,local=queue.latest
- if(!revision||local.current!==project)throw Error(language==='es'?'Termina de guardar el espacio de trabajo antes de importar.':'Finish saving the current workspace before importing.')
+ if(!revision||local.current!==project)throw Error(translator(language)('Finish saving the current workspace before importing.'))
  const saved=await request('portable?revision='+encodeURIComponent(revision),'POST',file)
  return {saved,local,revision}
 }
@@ -199,7 +200,7 @@ export function useWorkspace(){
   const previous=writer.current
   const {saved,local,revision}=await importAfterSave(previous,file,api,preferences.language)
   if(writer.current!==previous||previous.savedRevision!==revision||previous.latest!==local)
-   throw Error(preferences.language==='es'?'Se importó el proyecto, pero esta pestaña cambió. Recarga para ver la copia.':'The project was imported, but this tab changed. Reload to see the copy.')
+   throw Error(translator(preferences.language)('The project was imported, but this tab changed. Reload to see the copy.'))
   const {projects,current}=saved
   install({...local,revision:saved.revision,projects:[...local.projects,...projects],current})
   return projects.find(p=>p.id===current)

@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import React,{useRef,useState} from 'react'
 import {usePreferences} from './preferences.jsx'
 import './buildMap.css'
@@ -12,14 +13,14 @@ function proximity(point,w){
  return dist(point,[x+dx*f,y+dy*f])
 }
 export default function BuildMap({settings:p,change}){
- const es=usePreferences().language==='es',s=(en,tr)=>es?tr:en
+ const tr=translator(usePreferences().language),s=tr
  const room=p.kind==='room'
  const [tool,select]=useState(0),[draft,preview]=useState(null),ref=useRef()
  const [radius,resize]=useState(3)
  const base=p.walls??[[0,0,12,0,p.window?2:0],[0,0,0,12,p.door?1:0]]
  const walls=draft?.walls??base,grove=draft?.grove??p.grove??[],heights=draft?.heights??p.heights??[]
- const labels=room?[s('Wall','Muro'),s('Door','Puerta'),s('Window','Ventana'),s('Erase','Borrar')]:
-  [s('Raise','Elevar'),s('Lower','Bajar'),s('Trees','Árboles'),s('Clear trees','Quitar árboles')]
+ const labels=room?[s('Wall'),s('Door'),s('Window'),s('Erase')]:
+  [s('Raise'),s('Lower'),s('Trees'),s('Clear trees')]
  function xy(e){
   const b=e.currentTarget.getBoundingClientRect()
   return [clamp((e.clientX-b.x)/b.width,0,1),clamp((e.clientY-b.y)/b.height,0,1)]
@@ -68,9 +69,9 @@ export default function BuildMap({settings:p,change}){
  }
  const short=walls.some(([a,b,c,d,m])=>m&&Math.hypot((c-a)*p.width/12,(d-b)*p.depth/12)<1.4)
  return <details className="buildMap">
-  <summary>{room?s('Draw floor plan','Dibujar plano'):s('Sculpt terrain','Esculpir terreno')}</summary>
+  <summary>{room?s('Draw floor plan'):s('Sculpt terrain')}</summary>
   <div className="brushTools">{labels.map((name,i)=><button key={i} aria-pressed={i===tool} onClick={()=>select(i)}>{name}</button>)}</div>
-  <svg role="application" aria-label={room?'Floor plan':'Terrain brush'} viewBox="0 0 240 240" preserveAspectRatio="none"
+  <svg role="application" aria-label={room?tr('Floor plan'):tr('Terrain brush')} viewBox="0 0 240 240" preserveAspectRatio="none"
    style={{aspectRatio:p.width/p.depth}} onPointerDown={begin} onPointerMove={drag} onPointerUp={finish}
    onPointerCancel={()=>{preview(null);ref.current=null}}>
    {!room&&heights.map((h,i)=>h!==0&&<rect key={i} x={i%33*7.5-3.75} y={Math.floor(i/33)*7.5-3.75} width={7.6} height={7.6}
@@ -82,15 +83,15 @@ export default function BuildMap({settings:p,change}){
    </g>):grove.map(([u,v],i)=><circle key={i} cx={u*.24} cy={v*.24} r="4" fill="#6fd4a0" stroke="#baf6d3"/>)}
   </svg>
   {room?<><div className="row">
-   <button className="textButton" onClick={()=>change({walls:border})}>{s('Enclose room','Cerrar sala')}</button>
-   <button className="textButton" onClick={()=>change({walls:[]})}>{s('Clear walls','Borrar muros')}</button></div>
-   <small>{s('Drag between grid points. Tap a wall to add a door (gold) or window (blue).','Arrastra entre puntos. Toca un muro para colocar puertas o ventanas.')}</small>
-   {short&&<small role="status">{s('Openings need a wall at least 1.4 m long.','Los huecos requieren un muro de 1,4 m.')}</small>}
-   {p.walls&&<button className="textButton" onClick={()=>change({walls:undefined})}>{s('Restore preset walls','Restaurar muros')}</button>}
+   <button className="textButton" onClick={()=>change({walls:border})}>{s('Enclose room')}</button>
+   <button className="textButton" onClick={()=>change({walls:[]})}>{s('Clear walls')}</button></div>
+   <small>{s('Drag between grid points. Tap a wall to add a door (gold) or window (blue).')}</small>
+   {short&&<small role="status">{s('Openings need a wall at least 1.4 m long.')}</small>}
+   {p.walls&&<button className="textButton" onClick={()=>change({walls:undefined})}>{s('Restore preset walls')}</button>}
   </>:<>
-   <label className="row">{s('Brush radius','Radio')}<input type="range" min="1" max="9" value={radius} onChange={e=>resize(+e.target.value)}/></label>
-   <small>{s('Drag to sculpt or plant. Clearing trees removes painted trees only.','Arrastra para esculpir o plantar. Solo se quitan árboles pintados.')}</small>
-   <button className="textButton" onClick={()=>change({heights:undefined,grove:undefined})}>{s('Reset brush edits','Restablecer pincel')}</button>
+   <label className="row">{s('Brush radius')}<input type="range" min="1" max="9" value={radius} onChange={e=>resize(+e.target.value)}/></label>
+   <small>{s('Drag to sculpt or plant. Clearing trees removes painted trees only.')}</small>
+   <button className="textButton" onClick={()=>change({heights:undefined,grove:undefined})}>{s('Reset brush edits')}</button>
   </>}
  </details>
 }

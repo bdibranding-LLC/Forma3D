@@ -115,65 +115,64 @@ export default function CyclesAnimation({s,project,connected,busy,blocked,save,p
    value={options[field]??frames-1} onChange={e=>change({[field]:e.target.value===''?'':Number(e.target.value)})}/>
  </label>
  return <>
-  <div className="row"><h2>{s('Cycles animation','Animación de Cycles')}</h2><span className="renderEngine">Blender 5.2</span></div>
+  <div className="row"><h2>{s('Cycles animation')}</h2><span className="renderEngine">Blender 5.2</span></div>
   {pending?<div className="exportSpace" role="status">
-   <div><strong>{job.status==='queued'?s('Queued','En cola'):s('Rendering in Cycles','Renderizando en Cycles')}</strong>
+   <div><strong>{job.status==='queued'?s('Queued'):s('Rendering in Cycles')}</strong>
     <span>{job.completed??0} / {job.frames??'…'}</span></div>
    <progress style={{width:'100%'}} max={job.frames||1} value={job.completed||0}/>
-   <small>{s('You can close this panel. Reopen Cycles animation here to check progress.','Puedes cerrar el panel. Abre Animación de Cycles para ver el progreso.')}</small>
-   <button className="outline full" disabled={!!job.cancelling} onClick={cancel}>{s('Cancel render','Cancelar renderizado')}</button>
+   <small>{s('You can close this panel. Reopen Cycles animation here to check progress.')}</small>
+   <button className="outline full" disabled={!!job.cancelling} onClick={cancel}>{s('Cancel render')}</button>
   </div>:<>
-   <small>{s('Render numbered PNGs to a new local exports folder. Download a silent WebM afterward.','Guarda PNG numerados en una carpeta local nueva. Después descarga un WebM sin sonido.')}</small>
+   <small>{s('Render numbered PNGs to a new local exports folder. Download a silent WebM afterward.')}</small>
    <div className="row">
-    <label className="field" style={{flex:1}}>{s('Long edge','Lado largo')}
+    <label className="field" style={{flex:1}}>{s('Long edge')}
      <select value={options.edge} disabled={locked} onChange={e=>change({edge:+e.target.value})}>
       {movieEdges.map(n=><option key={n} value={n}>{n} px</option>)}
      </select>
     </label>
-    <label className="field" style={{flex:1}}>{s('Samples','Muestras')}
+    <label className="field" style={{flex:1}}>{s('Samples')}
      <select value={options.quality} disabled={locked} onChange={e=>change({quality:e.target.value})}>
-      {Object.entries(qualitySamples).map(([id,n],i)=><option key={id} value={id}>{[s('Draft','Borrador'),s('Standard','Normal'),'Final'][i]} · {n}</option>)}
+      {Object.entries(qualitySamples).map(([id,n],i)=><option key={id} value={id}>{[s('Draft'),s('Standard'),'Final'][i]} · {n}</option>)}
      </select>
     </label>
    </div>
-   <label className="field">{s('Shutter angle','Ángulo del obturador')} · {options.shutter}°
+   <label className="field">{s('Shutter angle')} · {options.shutter}°
     <input type="range" min="0" max="360" step="5" value={options.shutter} disabled={locked} onChange={e=>change({shutter:+e.target.value})}/>
    </label>
-   <div className="row">{frameInput('first',s('First frame','Inicio'))}{frameInput('last',s('Last frame','Fin'))}</div>
+   <div className="row">{frameInput('first',s('First frame'))}{frameInput('last',s('Last frame'))}</div>
    <div className="row">
-    <button className="textButton" disabled={locked} onClick={()=>change({first:0,last:null})}>{s('All frames','Todo')} · {frames}</button>
-    <button className="textButton" disabled={locked} onClick={()=>change({first:0,last:0})}>{s('First frame only','Solo el primer fotograma')}</button>
+    <button className="textButton" disabled={locked} onClick={()=>change({first:0,last:null})}>{s('All frames')} · {frames}</button>
+    <button className="textButton" disabled={locked} onClick={()=>change({first:0,last:0})}>{s('First frame only')}</button>
    </div>
-   {!camera?<small className="warning">{s('Save a camera view in the scene first.','Guarda una vista de cámara en la escena.')}</small>:
-    !render?<small className="warning">{s('Check the frame range.','Revisa el intervalo.')}</small>:
-    <small className="stageHint">{project.director?.shots?.length?s('Director sequence','Secuencia'):camera.name} · {render.width} × {render.height} · {fps} fps · {render.last-render.first+1} PNG</small>}
-   <small>{s('Includes camera cuts, motion, scene lights, weather and supported hair and clothing movement. Preview HDR links and audio are excluded.',
-    'Incluye cortes de cámara, movimiento, luces, clima y movimiento de pelo y tela compatibles. Se omiten HDR vinculados y audio.')}</small>
-   {connected===false&&<small className="warning">{s('Check the Blender path in Settings.','Revisa la ruta de Blender en Ajustes.')}</small>}
+   {!camera?<small className="warning">{s('Save a camera view in the scene first.')}</small>:
+    !render?<small className="warning">{s('Check the frame range.')}</small>:
+    <small className="stageHint">{project.director?.shots?.length?s('Director sequence'):camera.name} · {render.width} × {render.height} · {fps} fps · {render.last-render.first+1} PNG</small>}
+   <small>{s('Includes camera cuts, motion, scene lights, weather and supported hair and clothing movement. Preview HDR links and audio are excluded.')}</small>
+   {connected===false&&<small className="warning">{s('Check the Blender path in Settings.')}</small>}
    <button className="primary full" disabled={locked||blocked||!render||!connected} onClick={start}>
-    {busy?<><LoaderCircle className="spin"/>{progress}</>:<><Clapperboard/>{s('Render with Cycles','Renderizar con Cycles')}</>}
+    {busy?<><LoaderCircle className="spin"/>{progress}</>:<><Clapperboard/>{s('Render with Cycles')}</>}
    </button>
   </>}
-  {preview&&<img style={{width:'100%',maxHeight:240,objectFit:'contain'}} src={preview} alt={s('Rendered frame ','Fotograma renderizado ')+last}/>}
+  {preview&&<img style={{width:'100%',maxHeight:240,objectFit:'contain'}} src={preview} alt={s('Rendered frame ')+last}/>}
   {job?.path&&<div className="result">
    {!pending&&<strong>{job.completed} PNG · {job.render.width} × {job.render.height} · {job.render.fps} fps</strong>}
    <code>{job.path}</code>
    {job.status==='done'&&(encoding===null?
-    <><button className="outline full" disabled={busy} onClick={()=>webm()}><Download/>{s('Download WebM','Descargar WebM')}</button>
+    <><button className="outline full" disabled={busy} onClick={()=>webm()}><Download/>{s('Download WebM')}</button>
     <details className="aiFinish" open={finishing} onToggle={e=>setFinishing(e.currentTarget.open)}>
-     <summary>{s('AI finishing','Acabado con IA')}</summary>
+     <summary>{s('AI finishing')}</summary>
      {Math.max(job.render.width,job.render.height)<=2048?
-      <button className="outline full" disabled={busy} onClick={()=>webm('ai')}>{s('Local AI · 2× WebM','IA local · WebM 2×')}</button>:
-      <small>{s('Choose up to 1920 px for 2×.','Usa hasta 1920 px para 2×.')}</small>}
+      <button className="outline full" disabled={busy} onClick={()=>webm('ai')}>{s('Local AI · 2× WebM')}</button>:
+      <small>{s('Choose up to 1920 px for 2×.')}</small>}
      {job.frames>=2&&job.frames<=81?<>
-      <label className="field">{s('Visual direction','Estilo visual')}<input value={prompt} onChange={e=>describe(e.target.value)} maxLength={640}/></label>
-      <button className="outline full" disabled={!prompt.trim()||busy} onClick={()=>webm('wan')}>{s('Wan video-to-video kit','Kit de vídeo a vídeo Wan')}</button>
-      <small>{s('Includes the PNGs and a local runner. Requires CUDA and separate Wan 2.1 weights.','Incluye PNG y un script local. Requiere CUDA y pesos de Wan 2.1.')}</small>
-     </>:<small>{s('Render 2–81 frames for a Wan kit.','Renderiza de 2 a 81 fotogramas para Wan.')}</small>}
+      <label className="field">{s('Visual direction')}<input value={prompt} onChange={e=>describe(e.target.value)} maxLength={640}/></label>
+      <button className="outline full" disabled={!prompt.trim()||busy} onClick={()=>webm('wan')}>{s('Wan video-to-video kit')}</button>
+      <small>{s('Includes the PNGs and a local runner. Requires CUDA and separate Wan 2.1 weights.')}</small>
+     </>:<small>{s('Render 2–81 frames for a Wan kit.')}</small>}
     </details></>:
-    <button className="outline full" onClick={()=>abort.current?.abort()}>{s('Cancel encoding','Cancelar codificación')} · {encoding} / {job.frames}</button>)}
+    <button className="outline full" onClick={()=>abort.current?.abort()}>{s('Cancel encoding')} · {encoding} / {job.frames}</button>)}
   </div>}
-  {job?.status==='cancelled'&&<small role="status">{s('Render cancelled. Completed frames were kept.','Renderizado cancelado. Se conservaron los fotogramas completos.')}</small>}
+  {job?.status==='cancelled'&&<small role="status">{s('Render cancelled. Completed frames were kept.')}</small>}
   {(error||job?.error)&&<p role="alert" className="warning long">{error||job?.error}</p>}
  </>
 }

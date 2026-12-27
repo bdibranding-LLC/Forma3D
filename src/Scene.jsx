@@ -1,3 +1,4 @@
+import {useText} from './preferences.jsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { usePreferences } from './preferences.jsx'
 import { assetURL } from './workspaceSession.js'
@@ -6,7 +7,7 @@ import { previewOptics } from './portraitOptics.js'
 import { frameGate, viewportResolution } from './graphicsSettings.js'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { cameraKeyHint, cameraKeys } from './cameraKeys.js'
+import { cameraKeyHint, cameraKeys, pageText } from './cameraKeys.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { included, isFittedShoe, shoeOffset, garmentSlot, garmentOffset, isFittedGarment } from './model.js'
@@ -371,7 +372,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   // never bound to the editor's shared canvas.
   const canvas = assembly ? document.createElement('div') : renderer.domElement
   Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', cursor: 'grab' })
-  const orbitHint = '3D model. Drag to orbit, scroll to zoom, right-drag to pan.' + cameraKeyHint
+  const orbitHint = pageText()('3D model. Drag to orbit, scroll to zoom, right-drag to pan.') + cameraKeyHint()
   canvas.setAttribute('aria-label', orbitHint)
   container?.append(canvas)
   const scene = assembly ? null : new THREE.Scene()
@@ -1124,7 +1125,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     if (!assembly && previous?.view !== state.view) {
       controls.enabled = !(editing || guide || state.comparison)
       canvas.style.cursor = controls.enabled ? 'grab' : 'default'
-      canvas.setAttribute('aria-label', editing ? 'Hairline adjustment. Locked front view.' : guide ? 'Front view with body centerline' : orbitHint)
+      canvas.setAttribute('aria-label', editing ? pageText()('Hairline adjustment. Locked front view.') : guide ? pageText()('Front view with body centerline') : orbitHint)
     }
     if (previous?.project.hairColor !== state.project.hairColor) dye.set(state.project.hairColor)
     const parts = new Map(visible.map(part => [part.key, part]))
@@ -1306,6 +1307,7 @@ export default function Scene(props) {
   return <ContextRecovery><SceneView {...props}/></ContextRecovery>
 }
 function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
+ const t=useText()
   const {quality, antialias, shadows, fps} = usePreferences()
   const handle = useRef(null)
   const host = useRef(null)
@@ -1358,6 +1360,6 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
       borderRadius:7,color:piercingControl?.picking&&!piercingNotice?'#e0d4ff':'#ffdb9d',background:'#19191ee6',pointerEvents:'none'}}>{status}</span>}
     {(loading || fitting) && <span role="status" style={{ position: 'absolute', left: '50%', top: '20%',
       transform: 'translateX(-50%)', padding: '8px 12px', color: '#eee', fontSize: 13,
-      borderRadius: 7, background: '#19191ee6', pointerEvents: 'none' }}>{fitting?'Fitting clothing…':'Loading full hair…'}</span>}
+      borderRadius: 7, background: '#19191ee6', pointerEvents: 'none' }}>{fitting?t('Fitting clothing…'):t('Loading full hair…')}</span>}
   </>
 }

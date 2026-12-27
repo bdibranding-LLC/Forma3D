@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import {useEffect,useRef,useState} from 'react'
 import {Modal} from './Panels'
 import {usePreferences} from './preferences.jsx'
@@ -11,7 +12,7 @@ const megabytes=bytes=>(bytes/1024/1024).toFixed(bytes<1024*1024*10?1:0)+' MB'
 // Reduces the triangle count of one GLB file and adds the result as a copy.
 // The count shown is the count the copy will really have.
 export default function ReduceDetail({file,update,close}){
- const {language}=usePreferences(),es=language==='es',s=(en,other)=>es?other:en
+ const {language}=usePreferences(),tr=translator(language),s=tr
  const [source,setSource]=useState(null),[keep,setKeep]=useState(50)
  const [result,setResult]=useState(null),[error,setError]=useState(''),[saving,setSaving]=useState(false)
  const tools=useRef(null),run=useRef(0)
@@ -21,7 +22,7 @@ export default function ReduceDetail({file,update,close}){
   ;(async()=>{
    const [{MeshoptSimplifier},reduce,reply]=await Promise.all([import('three/addons/libs/meshopt_simplifier.module.js'),import('./reduceGLB.js'),
     fetch(asset(file),{headers:editorHeaders()})])
-   if(!reply.ok)throw Error(s('The file could not be read.','No se pudo leer el archivo.'))
+   if(!reply.ok)throw Error(s('The file could not be read.'))
    const bytes=new Uint8Array(await reply.arrayBuffer())
    await MeshoptSimplifier.ready
    const {json}=(await import('./expandGLB.js')).readGLB(bytes)
@@ -56,24 +57,24 @@ export default function ReduceDetail({file,update,close}){
  }
  const unchanged=result&&result.after>=result.before
  const short=result&&!unchanged&&result.after>result.before*keep/100*1.15
- return <Modal title={s('Reduce detail','Reducir detalle')} open={()=>{if(!saving)close()}}>
+ return <Modal title={s('Reduce detail')} open={()=>{if(!saving)close()}}>
   <div className="reduceDetail">
    <p>{file.name}</p>
-   {!source&&!error&&<p role="status">{s('Reading the model…','Leyendo el modelo…')}</p>}
+   {!source&&!error&&<p role="status">{s('Reading the model…')}</p>}
    {source&&<>
-    <label htmlFor="reduceKeep">{s('Triangles to keep','Triángulos que se conservan')} · {keep}%</label>
+    <label htmlFor="reduceKeep">{s('Triangles to keep')} · {keep}%</label>
     <input id="reduceKeep" type="range" min="5" max="100" step="5" value={keep} disabled={saving} onChange={e=>setKeep(Number(e.target.value))}/>
     <dl aria-live="polite">
-     <div><dt>{s('Now','Ahora')}</dt><dd>{number(source.triangles)} {s('triangles','triángulos')} · {megabytes(source.bytes.length)}</dd></div>
-     <div><dt>{s('After','Después')}</dt><dd>{result?<>{number(result.after+(source.triangles-result.before))} {s('triangles','triángulos')} · {megabytes(result.bytes.length)}</>:s('Calculating…','Calculando…')}</dd></div>
+     <div><dt>{s('Now')}</dt><dd>{number(source.triangles)} {s('triangles')} · {megabytes(source.bytes.length)}</dd></div>
+     <div><dt>{s('After')}</dt><dd>{result?<>{number(result.after+(source.triangles-result.before))} {s('triangles')} · {megabytes(result.bytes.length)}</>:s('Calculating…')}</dd></div>
     </dl>
-    {short&&<small>{s('This model cannot go lower without tearing its surface, so it stops here.','Este modelo no puede bajar más sin romper su superficie, así que se detiene aquí.')}</small>}
-    {unchanged&&keep<100&&<small>{s('Nothing can be removed from this model.','No se puede quitar nada de este modelo.')}</small>}
-    <small>{s('A reduced copy is added and shown. The original stays in the project, hidden, and you can switch back to it.','Se añade y se muestra una copia reducida. El original queda en el proyecto, oculto, y puedes volver a él.')}</small>
+    {short&&<small>{s('This model cannot go lower without tearing its surface, so it stops here.')}</small>}
+    {unchanged&&keep<100&&<small>{s('Nothing can be removed from this model.')}</small>}
+    <small>{s('A reduced copy is added and shown. The original stays in the project, hidden, and you can switch back to it.')}</small>
    </>}
    {error&&<p role="alert" className="error">{error}</p>}
-   <div className="choices"><button className="outline" disabled={saving} onClick={close}>{s('Cancel','Cancelar')}</button>
-    <button className="primary" disabled={!result||unchanged||saving} onClick={apply}>{saving?s('Adding…','Añadiendo…'):s('Add reduced copy','Añadir copia reducida')}</button></div>
+   <div className="choices"><button className="outline" disabled={saving} onClick={close}>{s('Cancel')}</button>
+    <button className="primary" disabled={!result||unchanged||saving} onClick={apply}>{saving?s('Adding…'):s('Add reduced copy')}</button></div>
   </div>
  </Modal>
 }

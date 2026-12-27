@@ -49,7 +49,7 @@ export function PlaceDialog({p,projects,open,create,place}){
   const scene=sceneProject(name.trim())
   create({...scene,...addInstance(scene,p)})
  }
- return <Modal title="Add to scene" open={open}>
+ return <Modal title={t('Add to scene')} open={open}>
   <form onSubmit={submit}>
    <strong className="instanceTitle">{p.name}</strong>
    <label className="field">{t('Destination')}
@@ -146,7 +146,7 @@ function AssetRail({projects,assets,drawer,open,place,disabled,askImport}){
 function ImportAsset({initial,close,submit}){
  const t=useText(),[kind,select]=useState('object')
  const [file,pick]=useState(initial.file)
- return <Modal open={close} title="Import asset">
+ return <Modal open={close} title={t('Import asset')}>
   <div className="genProviders">
    <button aria-pressed={kind==='character'} onClick={()=>select('character')}><UserRound/>{t('Character')}</button>
    <button aria-pressed={kind==='object'} onClick={()=>select('object')}><Box/>{t('Object')}</button>

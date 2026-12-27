@@ -1,7 +1,7 @@
 export const dialogueDefaults={mouth:100,expression:55,gesture:50,offset:0,mood:'warm',style:'hands',cues:[]}
-export const cueLabels={closed:['Close lips','Cerrar labios'],open:['Open jaw','Abrir mandíbula'],round:['Round lips','Redondear labios'],
- smile:['Smile','Sonreír'],brow:['Raise brows','Levantar cejas'],nod:['Nod','Asentir'],
- Left:['Left hand','Mano izquierda'],Right:['Right hand','Mano derecha']}
+export const cueLabels={closed:['Close lips'],open:['Open jaw'],round:['Round lips'],
+ smile:['Smile'],brow:['Raise brows'],nod:['Nod'],
+ Left:['Left hand'],Right:['Right hand']}
 export function dialogueRecord(settings){
  function check(valid){
   if(!valid)throw Object.assign(Error('Check dialogue settings.'),{status:400})

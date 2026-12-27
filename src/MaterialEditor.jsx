@@ -1,3 +1,4 @@
+import {translator} from './locale.js'
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {Palette,Scan,ImagePlus} from 'lucide-react'
 import {editMaterial,editObject,addTexturedCopy} from './objectModel.js'
@@ -18,14 +19,14 @@ function TexturePicker({file,slot,update,select,s}){
   const scope=activeScope
   try{
    if(!['image/png','image/jpeg'].includes(image.type)||image.size>20*1024*1024)
-    throw Error(s('Choose a PNG or JPEG up to 20 MB.','Elige un PNG o JPEG de hasta 20 MB.'))
+    throw Error(s('Choose a PNG or JPEG up to 20 MB.'))
    const bitmap=await createImageBitmap(image)
    const large=Math.max(bitmap.width,bitmap.height)>8192
    bitmap.close()
-   if(large)throw Error(s('Use an image up to 8192 × 8192.','Usa una imagen de hasta 8192 × 8192.'))
+   if(large)throw Error(s('Use an image up to 8192 × 8192.'))
    if(!input.current||scope!==activeScope)return
    const response=await fetch(asset(file),{mode:'same-origin',redirect:'error'})
-   if(!response.ok)throw Error(s('Could not read this model.','No se pudo leer este modelo.'))
+   if(!response.ok)throw Error(s('Could not read this model.'))
    const bytes=replaceMaterialTexture(await response.arrayBuffer(),slot.index,new Uint8Array(await image.arrayBuffer()),image.type)
    if(!input.current||scope!==activeScope)return
    const {key}=await api('assets/glb','POST',new Blob([bytes],{type:'model/gltf-binary'}))
@@ -35,23 +36,22 @@ function TexturePicker({file,slot,update,select,s}){
   }catch(e){warn(e.message)}
   finally{setBusy(false)}
  }
- if(!slot.uv)return <small>{s('A base color texture requires UVs on every surface.','Cada superficie necesita UV para usar una textura de color.')}</small>
+ if(!slot.uv)return <small>{s('A base color texture requires UVs on every surface.')}</small>
  return <div className="materialTexture">
   <button className="outline full" disabled={busy} onClick={()=>input.current.click()}><ImagePlus/>
-   {busy?s('Making a copy…','Creando copia…'):slot.texture?s('Replace texture','Reemplazar textura'):s('Add texture','Añadir textura')}
+   {busy?s('Making a copy…'):slot.texture?s('Replace texture'):s('Add texture')}
   </button>
   <input hidden type="file" ref={input} accept="image/png,image/jpeg" onChange={e=>{
    replace(e.target.files[0]);e.target.value=''
   }}/>
-  <small>{s('PNG or JPEG · Saves a new GLB. Select the previous model to restore its texture.',
-   'PNG o JPEG · Crea otro GLB. Elige el modelo anterior para recuperar su textura.')}</small>
+  <small>{s('PNG or JPEG · Saves a new GLB. Select the previous model to restore its texture.')}</small>
   {error&&<small role="alert">{error}</small>}
  </div>
 }
 
 export default function MaterialEditor({file,update,t,slots,selection,select}){
  const {language}=usePreferences()
- const s=(en,es)=>language==='es'?es:en
+ const s=translator(language)
  const edits=file.objectEdits??{}
  const slot=slots.find(item=>item.index===selection?.index)
  const local=slot?edits.materials?.[slot.index]:null
@@ -96,29 +96,28 @@ export default function MaterialEditor({file,update,t,slots,selection,select}){
   <PaintTool {...{file,update}} index={slot?.index}/>
   {slots.length>0&&<>
    <div className="materialSlot">
-    <select aria-label={s('Material slot','Material seleccionado')} value={slot?.index??''} onChange={e=>choose(e.target.value)}>
-     <option value="">{s('All materials','Todos los materiales')}</option>
+    <select aria-label={s('Material slot')} value={slot?.index??''} onChange={e=>choose(e.target.value)}>
+     <option value="">{s('All materials')}</option>
      {slots.map(item=><option key={item.index} value={item.index}>
       {Number(item.index)+1} · {item.name||t('Material')}{edits.materials?.[item.index]?' *':''}
      </option>)}
     </select>
-    {slot&&<button className="icon" aria-label={s('Highlight','Resaltar')} title={s('Highlight','Resaltar')} onClick={()=>choose(slot.index)}><Scan/></button>}
+    {slot&&<button className="icon" aria-label={s('Highlight')} title={s('Highlight')} onClick={()=>choose(slot.index)}><Scan/></button>}
    </div>
-   {!slot&&<small>{s('Click a surface to edit its material. Individual settings override shared values.',
-    'Haz clic en una superficie para editar su material. Sus ajustes tienen prioridad.')}</small>}
+   {!slot&&<small>{s('Click a surface to edit its material. Individual settings override shared values.')}</small>}
   </>}
-  {limit?<small>{s('Reset another slot to edit more materials.','Restablece otro material para editar más.')}</small>:<>
-   {slot&&<div className="materialPresets" role="group" aria-label={s('Finish presets','Acabados')}>
-    <button className="outline" onClick={()=>change({roughness:.9,metalness:0,intensity:0})}>{s('Matte','Mate')}</button>
-    <button className="outline" onClick={()=>change({roughness:.26,metalness:1,intensity:0})}>Metal</button>
-    <button className="outline" onClick={()=>change({roughness:.28,metalness:0,emissive:value.color??slot.color,intensity:3})}>{s('Neon','Neón')}</button>
+  {limit?<small>{s('Reset another slot to edit more materials.')}</small>:<>
+   {slot&&<div className="materialPresets" role="group" aria-label={s('Finish presets')}>
+    <button className="outline" onClick={()=>change({roughness:.9,metalness:0,intensity:0})}>{s('Matte')}</button>
+    <button className="outline" onClick={()=>change({roughness:.26,metalness:1,intensity:0})}>{s('Metal')}</button>
+    <button className="outline" onClick={()=>change({roughness:.28,metalness:0,emissive:value.color??slot.color,intensity:3})}>{s('Neon')}</button>
    </div>}
-   {color('color',slot?s('Base color','Color base'):t('Texture tint'),slot?.color??'#ffffff')}
+   {color('color',slot?s('Base color'):t('Texture tint'),slot?.color??'#ffffff')}
    {slider('roughness',t('Roughness'),edits.roughness??slot?.roughness??.5)}
    {slider('metalness',t('Metalness'),edits.metalness??slot?.metalness??0)}
    {slot&&<>
-    {color('emissive',s('Emissive color','Color de emisión'),slot.emissive)}
-    {slider('intensity',s('Glow strength','Intensidad de emisión'),slot.intensity,8)}
+    {color('emissive',s('Emissive color'),slot.emissive)}
+    {slider('intensity',s('Glow strength'),slot.intensity,8)}
     <TexturePicker key={slot.index} {...{file,slot,update,select,s}}/>
    </>}
   </>}

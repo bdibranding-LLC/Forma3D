@@ -29,7 +29,7 @@ function Movie({p,duration,sequence,audio,controls,close}){
  const [progress,show]=useState(null),[message,report]=useState(''),[busy,lock]=useState(false)
  const [boost,enhance]=useState(false),[strength,setStrength]=useState(.3),[seed,setSeed]=useState(107)
  const [prompt,describe]=useState('Photorealistic cinematic footage, natural skin and fabric texture, soft light, consistent identity and camera movement.')
- const s=(a,b)=>prefs.language==='es'?b:a
+ const s=translator(prefs.language)
  const job=useRef()
  useEffect(()=>()=>job.current?.abort(),[])
  const [width,height]=sizes[size],frames=Math.ceil((end-start)*fps-1e-7)
@@ -62,13 +62,13 @@ function Movie({p,duration,sequence,audio,controls,close}){
   }catch(e){report(e.message)}
   finally{lock(false)}
  }
- return <Modal title="Render movie" open={()=>{job.current?.abort();close()}}>
+ return <Modal title={t('Render movie')} open={()=>{job.current?.abort();close()}}>
   <div className="movieRender">
    <fieldset disabled={busy}>
     <div className="filmFields">
      <label>{t('Format')}<select value={format} onChange={e=>setFormat(e.target.value)}>
       <option value="webm">{t('WebM video')}</option><option value="png">{t('PNG sequence (ZIP)')}</option>
-      <option value="wan">{s('Wan video-to-video kit','Kit de vídeo a vídeo Wan')}</option>
+      <option value="wan">{s('Wan video-to-video kit')}</option>
      </select></label>
      <label>{t('Size')}<select value={size} onChange={e=>setSize(+e.target.value)}>
       {sizes.map(([w,h],i)=><option key={i} value={i}>{w} × {h}</option>)}
@@ -85,15 +85,15 @@ function Movie({p,duration,sequence,audio,controls,close}){
     <small>{samples===1?t('Use 4 or more samples for depth of field and motion blur.'):t('Set the shutter to 0° for depth of field alone.')}</small>
     {!!sequence&&<label><input type="checkbox" checked={directed} onChange={e=>direct(e.target.checked)}/>{t('Follow camera sequence')}</label>}
     {wan?<div className="aiGuide">
-     <label>{s('Visual direction','Estilo visual')}<textarea rows={3} maxLength={640} value={prompt} onChange={e=>describe(e.target.value)}/></label>
+     <label>{s('Visual direction')}<textarea rows={3} maxLength={640} value={prompt} onChange={e=>describe(e.target.value)}/></label>
      <div className="filmFields">
-      <Numeric label={s('Strength','Intensidad')} value={strength} change={setStrength} min={.1} max={.9} step={.05}/>
-      <Numeric label={s('Seed','Semilla')} value={seed} change={v=>setSeed(Math.round(v))} max={2147483647} step={1}/>
+      <Numeric label={s('Strength')} value={strength} change={setStrength} min={.1} max={.9} step={.05}/>
+      <Numeric label={s('Seed')} value={seed} change={v=>setSeed(Math.round(v))} max={2147483647} step={1}/>
      </div>
-     <small>{s('Includes original PNGs, settings and a Python runner. Requires local Wan 2.1 weights and CUDA for a separate generative pass. No upload.','Incluye PNG originales, ajustes y un script Python. La generación requiere pesos locales de Wan 2.1 y CUDA. Sin subir datos.')}</small>
+     <small>{s('Includes original PNGs, settings and a Python runner. Requires local Wan 2.1 weights and CUDA for a separate generative pass. No upload.')}</small>
     </div>:<>
-     <label><input type="checkbox" checked={boost} onChange={e=>enhance(e.target.checked)}/>{s('Local AI enhancement · 2×','Mejora con IA local · 2×')}</label>
-     {ai&&<small>{width*2} × {height*2} · {s('Neural super-resolution runs locally on each frame. Try a short range first.','Superresolución neuronal local en cada fotograma. Prueba primero un intervalo breve.')}</small>}
+     <label><input type="checkbox" checked={boost} onChange={e=>enhance(e.target.checked)}/>{s('Local AI enhancement · 2×')}</label>
+     {ai&&<small>{width*2} × {height*2} · {s('Neural super-resolution runs locally on each frame. Try a short range first.')}</small>}
     </>}
     {format==='webm'&&audio.toggleSound&&<label><input type="checkbox" checked={dialogue} onChange={e=>mix(e.target.checked)}/>
      {audio.solo?t('Include solo dialogue'):t('Include linked dialogue')}</label>}
@@ -103,8 +103,8 @@ function Movie({p,duration,sequence,audio,controls,close}){
    {progress&&<div className="movieStatus"><progress max={progress.frames} value={progress.done}/>
     <small>{progress.done} / {progress.frames} · {progress.restored} {t('reused')}</small></div>}
    {message&&<p role="status">{message}</p>}
-   {!valid&&<small>{wan?s('Add visual direction and choose 2–81 frames.','Añade una descripción y elige de 2 a 81 fotogramas.'):
-    ai&&Math.max(width,height)>2048?s('Choose an input up to 2048 px.','Elige una entrada de hasta 2048 px.'):t('Choose a range of 1 to 36,000 frames.')}</small>}
+   {!valid&&<small>{wan?s('Add visual direction and choose 2–81 frames.'):
+    ai&&Math.max(width,height)>2048?s('Choose an input up to 2048 px.'):t('Choose a range of 1 to 36,000 frames.')}</small>}
    {busy?<button className="outline full" onClick={()=>job.current?.abort()} disabled={!job.current}>{t('Stop render')}</button>:
     <button className="primary full" onClick={render} disabled={!valid}><Download/>{t('Render and download')}{valid?' · '+frames+' '+t('frames'):''}</button>}
   </div>

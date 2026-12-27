@@ -91,7 +91,7 @@ export default function VideoMotion(props){
 
 function FileMotion({item,close,onGenerate,hint}){
  const {trackingPath,language}=usePreferences()
- const t=translator(language),s=(en,es)=>language==='es'?es:en
+ const t=translator(language),s=translator(language)
  const [probe,showProbe]=useState(null),[check,refresh]=useState(0)
  const current=probe?.path===trackingPath&&probe.attempt===check?probe:null
  const reportModels=trackingPath?current?.report:bundledReport
@@ -273,7 +273,7 @@ function FileMotion({item,close,onGenerate,hint}){
   job.current.abort()
  }
  const percent=Math.round(clamp(progress?.progress||0,0,1)*100)
- return <Modal title="Video to animation" open={dismiss}>
+ return <Modal title={t('Video to animation')} open={dismiss}>
   <div className="videoMotion">
    <p>{t('Animate {name} in place. Only this scene copy changes.',{name:item.name})}</p>
    <input type="file" ref={picker} hidden accept="video/*" onChange={choose} disabled={!!progress}/>
@@ -321,9 +321,9 @@ function FileMotion({item,close,onGenerate,hint}){
    </>}
    {!progress&&<div className="motionOptions" role="group" aria-label={t('What to track')} aria-describedby="motionTip">
     {(trackingPath||reportModels?.missing.length||reportModels?.invalid.length)?<>
-     <div className="row"><strong>{s('Tracking models','Modelos de seguimiento')}</strong>
+     <div className="row"><strong>{s('Tracking models')}</strong>
       {trackingPath&&<button className="textButton" disabled={!current} onClick={()=>refresh(n=>n+1)}>
-       {s('Check again','Volver a verificar')}</button>}
+       {s('Check again')}</button>}
      </div>
      {reportModels&&<TrackerStatus report={reportModels} s={s}/>}
     </>:null}
@@ -343,10 +343,10 @@ function FileMotion({item,close,onGenerate,hint}){
       <button className="textButton" onClick={()=>retry(n=>n+1)}>{t('Retry')}</button>
      </div>:
      !compatible?<small id="motionTip" className="warning" role="alert">{t('No compatible tracks. Choose a humanoid rig, named facial shapes or finger joints.')}</small>:
-     current?.error?<small id="motionTip" className="warning" role="alert">{s('Tracking folder unavailable. Check Settings → Assets.','Carpeta de seguimiento no disponible. Revisa Ajustes → Recursos.')}</small>:
-     !reportModels?<small id="motionTip" role="status">{s('Checking tracking models…','Verificando modelos…')}</small>:
+     current?.error?<small id="motionTip" className="warning" role="alert">{s('Tracking folder unavailable. Check Settings → Assets.')}</small>:
+     !reportModels?<small id="motionTip" role="status">{s('Checking tracking models…')}</small>:
      !(support.body||support.face||support.fingers||support.lipSync)?<small id="motionTip" className="warning" role="alert">
-      {s('No verified tracker matches this rig. Check Settings → Assets.','Ningún modelo verificado es compatible con este esqueleto. Revisa Ajustes → Recursos.')}</small>:
+      {s('No verified tracker matches this rig. Check Settings → Assets.')}</small>:
      !selected?<small id="motionTip" className="warning" role="alert">{t('Choose at least one type of movement.')}</small>:
      <small id="motionTip">{t(!body?'Use a clear, well-lit close-up of the face or hands. The body stays in its resting pose.':
       face||fingers||lipSync?'Show one well-lit person head to toe, with face and hands clear. Turn off Body movement for close-ups.':

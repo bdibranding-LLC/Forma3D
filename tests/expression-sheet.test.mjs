@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {sheetPoses,sheetLayout,capturePoses,paintSheet,tileSize} from '../src/expressionSheet.js'
+import {translator} from '../src/languages.js'
 import {portraitWeights} from '../src/portraitExpressions.js'
 
 test('portrait comparison labels and renders the neutral reference and selected expressions at the same scale',()=>{
@@ -14,7 +15,7 @@ test('portrait comparison labels and renders the neutral reference and selected 
  assert.equal(images.blink.eyeBlinkLeft,.5)
  assert.equal(images.smile.mouthSmileLeft,.425)
  assert.deepEqual(images.neutral,portraitWeights('neutral'))
- paintSheet(target,images,poses,en=>en)
+ paintSheet(target,images,poses,translator('en'))
  assert.deepEqual(labels,['Neutral','0%','Smile','50%','Blink','50%'])
  assert.equal(frames.length,3)
  assert.equal(new Set(frames.map(f=>f[2])).size,1)
