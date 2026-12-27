@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {SpaceReport,preflight} from './ExportSpace.jsx'
 import {Box,Check,ChevronDown,Copy,Download,FileArchive,Folder,LoaderCircle,Plus,Trash2,UserRound,X} from 'lucide-react'
@@ -182,7 +183,7 @@ export function ExportDialog({p,open,update,job,onJob,notify,moves,library,asset
   if(format==='blend'&&!staged&&!empty&&supported(p)){
    submit(preflight)
     .then(report=>{if(active)setSpace(report)})
-    .catch(error=>{if(active)setSpace({error:error.message})})
+    .catch(error=>{if(active)setSpace({error:say(error.message)})})
   }
   return ()=>{active=false}
  },[format,p,empty,check,preferences,job?.status])
@@ -196,7 +197,7 @@ export function ExportDialog({p,open,update,job,onJob,notify,moves,library,asset
     next=await api('build/'+next.id);onJob(next)
    }
    notify(t(next.status==='done'?'{name} saved to the exports folder.':'Blender export failed. Open Export for details.',{name:p.name}))
-  }catch(e){onJob({status:'error',error:e.message})}
+  }catch(e){onJob({status:'error',error:say(e.message)})}
  }
  const object=p.mode==='object'
  return <Modal title={scene?t('Export scene'):environment?t('Export environment'):object?t('Export object'):t('Export character')} open={open}>

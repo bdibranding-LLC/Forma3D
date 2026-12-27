@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Volume2} from 'lucide-react'
 import {checkAudioSource,sceneAudio} from './takeAudio.js'
@@ -67,7 +68,7 @@ export default function TakeSound({item,audio,t}){
   try{
    await checkAudioSource(file,trim.end,controller.signal)
    if(!controller.signal.aborted)audio.connect(item,file,trim)
-  }catch(e){if(!controller.signal.aborted)warn(e.message)}
+  }catch(e){if(!controller.signal.aborted)warn(say(e.message))}
   finally{if(!controller.signal.aborted)check(false)}
  }
  return <div className="takeSound">

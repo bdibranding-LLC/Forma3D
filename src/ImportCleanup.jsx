@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {Check,Eye,LoaderCircle,RefreshCw,Shapes} from 'lucide-react'
@@ -27,7 +28,7 @@ export function useImportCleanup(preferences){
     // A skipped file can still occupy Blender until its process exits.
     // Wait before starting the next review, skipping queued work on cancel.
     let skipped=false
-    const result=queue.current.then(()=>skipped?null:api('cleanup','POST',input)).catch(error=>({error:error.message}))
+    const result=queue.current.then(()=>skipped?null:api('cleanup','POST',input)).catch(error=>({error:say(error.message)}))
     queue.current=result.then(()=>{})
     show({id:++sequence.current,file,input,yaw,manual,result,run,finish:copy=>{skipped=true;show(null);resolve(copy)}})
    }
@@ -64,7 +65,7 @@ export default function ImportCleanup({review}){
    const copy=await api('cleanup','POST',{...input,preview})
    if(!copy.asset)throw Error(s('Run cleanup again.'))
    finish(copy)
-  }catch(error){setResult({error:error.message});save(false);waiting.current=false}
+  }catch(error){setResult({error:say(error.message)});save(false);waiting.current=false}
  }
  function keep(){if(fitting)fit(false);else if(!waiting.current)finish(null)}
  return <dialog className={'genDialog importCleanup'+(fitting?' eyeFitOpen':'')} ref={dialog} onCancel={e=>{e.preventDefault();keep()}}

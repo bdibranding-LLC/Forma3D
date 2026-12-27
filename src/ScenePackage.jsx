@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {FileArchive,LoaderCircle} from 'lucide-react'
@@ -63,7 +64,7 @@ export default function ScenePackage({project,busy,setBusy,notify,flush,savedRev
    }
    download(blob,exportStem(manifest.name,preferences)+'-scene.zip')
    notify(s('Scene download started.')+' '+manifest.assets.length+' GLB · '+(blob.size/1024**2).toFixed(1)+' MB')
-  }catch(e){if(!signal.aborted)warn(e.message)}
+  }catch(e){if(!signal.aborted)warn(say(e.message))}
   finally{current.current=null;setBusy(false);report('')}
  }
  return <div className="exportBlock gameExport">

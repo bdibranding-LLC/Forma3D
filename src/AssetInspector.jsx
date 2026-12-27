@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,Pause,Play,RotateCcw} from 'lucide-react'
@@ -65,7 +66,7 @@ export default function AssetInspector({preview,kind,profile,scale,close}){
      publish()
     })
    }
-  }).catch(e=>{if(!signal.aborted)warn(e.message)})
+  }).catch(e=>{if(!signal.aborted)warn(say(e.message))})
   return ()=>{controller.abort();loaded?.dispose()}
  },[preview,webgpu])
  useEffect(()=>{viewer?.update(view)},[viewer,view])

@@ -90,11 +90,24 @@ export function browseLibrary(styles,overrides={}){
 export function makeLibrary(styles,overrides={},measures={}){
  return browseLibrary(buildTags(styles,measures),overrides)
 }
-export function matchStyle(s,{presentation,length,type,family,q,shape}){
+// Accents are dropped on both sides, so "rizado" finds "Rizado" and "pequeno" finds "pequeño".
+const plain=value=>normalize(value.normalize('NFD').replace(/\p{M}+/gu,''))
+const shown=new WeakMap()
+// The same terms as the search words, in the language on screen.
+function shownWords(s,t){
+ let cache=shown.get(t)
+ if(!cache)shown.set(t,cache=new WeakMap())
+ let words=cache.get(s)
+ if(words===undefined)cache.set(s,words=plain([styleName(t,s),s.family,s.presentation,s.length,...s.types,...s.tags].map(x=>t(x)).join(' ')))
+ return words
+}
+export function matchStyle(s,{presentation,length,type,family,q,shape},t){
  if((presentation&&s.presentation!==presentation)||(length&&s.length!==length)||(type&&!s.types.includes(type))||(family&&s.family!==family)||(shape&&!s.tags.includes(shape)))return false
  if(!q)return true
- return normalize(q).split(' ').every(w=>{
+ const local=t?shownWords(s,t):''
+ return plain(q).split(' ').every(w=>{
   if(['male','female','neutral'].includes(w))return s.presentation.toLowerCase()===w
-  return s.words.includes(w)||(Object.hasOwn(synonyms,w)&&s.words.includes(synonyms[w].toLowerCase()))
+  if(t&&['Male','Female','Neutral'].some(p=>plain(t(p))===w))return plain(t(s.presentation))===w
+  return s.words.includes(w)||local.includes(w)||(Object.hasOwn(synonyms,w)&&s.words.includes(synonyms[w].toLowerCase()))
  })
 }

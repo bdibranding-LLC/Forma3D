@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {useText} from './preferences.jsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { usePreferences } from './preferences.jsx'
@@ -762,7 +763,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
         if (shoe) wearing = true
       } catch (error) {
         entry.group.visible = false
-        report(entry.part.name + ' — ' + error.message)
+        report(entry.part.name + ' — ' + say(error.message))
       }
     }
     const body = entries.get(STUDIO)?.group
@@ -828,7 +829,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       if (controller.signal.aborted) return disposeModel(group)
       request.group = group
     }).catch(error => {
-      request.error = 'Pendant — ' + error.message
+      request.error = 'Pendant — ' + say(error.message)
     }).finally(() => {
       request.loading = false
       if (!controller.signal.aborted) draw()
@@ -892,7 +893,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       clearNecklace()
       necklaceKey = stamp
       canvas.dataset.necklace = 'error'
-      necklaceNotice('Necklace — ' + error.message)
+      necklaceNotice('Necklace — ' + say(error.message))
     }
   }
 
@@ -990,7 +991,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     const pending = isHair(key) ? loadGroom(key,controller.signal,dye,studio.uniforms,pose).catch(error=>{
       controller.signal.throwIfAborted()
       canvas.dataset.quality='fallback'
-      report(error.message+' Showing a reduced preview without hairline adjustments.')
+      report(say(error.message)+' Showing a reduced preview without hairline adjustments.')
       if (key.startsWith('hair:studio-')) {
         entry.fallback=state.project.hair
         const base=entries.get(STUDIO)?.group
@@ -1069,7 +1070,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       entry.failed=true
       syncClothes()
       const label = isHair(key) ? 'Hair' : entry.part?.name || 'Brandon'
-      const detail = /DRACO|meshopt/i.test(error.message) ? 'This GLB was added compressed by an earlier version. Import the file again and Forma3D will convert it.' : error.message
+      const detail = /DRACO|meshopt/i.test(error.message) ? 'This GLB was added compressed by an earlier version. Import the file again and Forma3D will convert it.' : say(error.message)
       report(label + ' — ' + detail)
       if (assembly) draw()
     }).finally(() => {
@@ -1276,7 +1277,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
           if (entry.walk.sample(elapsed / 1000, entry.part.videoMotion)) changed = true
         } catch (error) {
           entry.walkError = true
-          report(error.message)
+          report(say(error.message))
         }
       }
       return changed

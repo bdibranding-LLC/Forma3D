@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {usePreferences} from './preferences.jsx'
 import {translator} from './locale.js'
@@ -100,7 +101,7 @@ export function RenderOptions({request,lighting,disabled=false,close,activeJob,p
    // Timing, camera angle and lighting don't affect PNG storage allowances.
    Promise.resolve().then(()=>renderJob(project,renderSettings(frame,lighting,quality),preflight))
     .then(report=>{if(active)setSpace(report)})
-    .catch(error=>{if(active)setSpace({error:error.message})})
+    .catch(error=>{if(active)setSpace({error:say(error.message)})})
   }
   return ()=>{active=false}
  },[checkSize,project,frame?.width,frame?.height,quality,check,job?.status])
@@ -109,7 +110,7 @@ export function RenderOptions({request,lighting,disabled=false,close,activeJob,p
   const id=job.id
   setStopping({id})
   try{await api('build/'+id+'/cancel','POST',{})}
-  catch(error){setStopping({id,error:error.message})}
+  catch(error){setStopping({id,error:say(error.message)})}
  }
  useEffect(()=>{if(!paused)selectCurrent(false)},[paused])
  useEffect(()=>{
@@ -190,7 +191,7 @@ export default function RenderTools({p,update,lighting,cameraReader,wire,renderR
     if(next.status==='done')show(current=>current==='render'?'result':current)
     if(['error','cancelled'].includes(next.status))sessionStorage.removeItem(storageKey)
    }catch(e){
-    if(alive){sessionStorage.removeItem(storageKey);setJob({status:'error',error:e.message})}
+    if(alive){sessionStorage.removeItem(storageKey);setJob({status:'error',error:say(e.message)})}
    }
   },job.stage?1100:550)
   return()=>{alive=false;clearTimeout(timer)}
@@ -216,7 +217,7 @@ export default function RenderTools({p,update,lighting,cameraReader,wire,renderR
    const next=await renderJob(p,render)
    sessionStorage.setItem(storageKey,next.id)
    setJob(next)
-  }catch(e){setJob({status:'error',error:e.message})}
+  }catch(e){setJob({status:'error',error:say(e.message)})}
  }
  function toggle(key){show(value=>value===key?null:key)}
  return <div className="renderTools" ref={toolbar}>

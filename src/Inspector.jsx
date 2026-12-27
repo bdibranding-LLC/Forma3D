@@ -1,3 +1,5 @@
+import {PresetBar,attempt} from './Presets.jsx'
+import {hairFrom,applyHair} from './assetPack.js'
 import React,{useRef,useState} from 'react'
 import {ArrowUpRight,Check,ChevronRight,CirclePlay,Copy,Eye,EyeOff,FileImage,RotateCcw,Upload,Box,Film,Undo2} from 'lucide-react'
 import {steps,hairStyles,chapter,clock,isMesh,isPhoto,promptFor,isFootwear,isFittedShoe,shoeOffset,
@@ -138,6 +140,8 @@ function Hair({p,update,modeTo,mode,library,catalogError,open,assets}){
    </div>
   </section>}
   {base&&<BeardStyles p={p} update={update} modeTo={modeTo}/>}
+  <PresetBar kind="hair" label={t('Hair presets')} current={attempt(()=>hairFrom(p))}
+   apply={data=>{update(applyHair(p,data,library.map(s=>s.root)));modeTo('3D model')}}/>
  </div>
 }
 

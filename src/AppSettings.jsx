@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {AlertCircle,Box,Check,ChevronRight,CircleCheck,Clock3,FolderOpen,HardDrive,Info,Layers,LoaderCircle,Monitor,PackageOpen,RefreshCw,RotateCcw,Save,Settings2,ShieldCheck,SlidersHorizontal,Trash2,X} from 'lucide-react'
 import {api} from './storage'
@@ -53,7 +54,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
   api('settings').then(result=>{
    if(!result.preferences?.cleanupProfiles)throw Error('Restart Forma3D to use the updated settings.')
    if(live){setData(result);edit(result.preferences)}
-  }).catch(e=>{if(live)warn(e.message)})
+  }).catch(e=>{if(live)warn(say(e.message))})
   return ()=>{live=false;dialog.close()}
  },[])
  function go(key){
@@ -70,7 +71,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
  async function run(key,fn){
   if(pending)return
   busy(key);warn('');message('')
-  try{await fn()}catch(error){warn(error.message)}finally{busy('')}
+  try{await fn()}catch(error){warn(say(error.message))}finally{busy('')}
  }
  function apply(){
   run('save',async()=>{

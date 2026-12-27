@@ -91,11 +91,18 @@ function cloth(original) {
 
 // Only tune Forma's known studio materials. Names from user GLBs are not
 // reliable identifiers, and imported materials must retain their own maps.
-export function prepareLighting(root, studio, uniforms, beardDye=null) {
-  const clothBySource = new Map()
+// `nodes` is the eyeNodes.js module when the view is drawn with WebGPU.
+export function prepareLighting(root, studio, uniforms, beardDye=null, nodes=null) {
+  const clothBySource = new Map(), eyes = new Map()
   function setup(material) {
     if (!material?.isMeshStandardMaterial || !studio) return material
-    if (/^Eye_[LR]$/.test(material.name)) cornea(material, uniforms)
+    if (/^Eye_[LR]$/.test(material.name)) {
+      if (!nodes) cornea(material, uniforms)
+      else {
+        if (!eyes.has(material)) eyes.set(material, nodes.eyeMaterial(material, uniforms))
+        return eyes.get(material)
+      }
+    }
     // The preview's single shadow map can't resolve the occlusion between
     // individual cheek and chin fibers that Cycles sees.
     if (material.name === 'BeardUndercoat') material.color.setRGB(.46, .42, .4)
@@ -142,7 +149,7 @@ export function prepareLighting(root, studio, uniforms, beardDye=null) {
     node.castShadow = [node.material].flat().some(m => !m.transparent || m.alphaTest > 0 || m.opacity >= .95)
     node.receiveShadow = !node.material?.isShaderMaterial
   })
-  for (const original of clothBySource.keys()) original.dispose()
+  for (const original of [...clothBySource.keys(), ...eyes.keys()]) original.dispose()
 }
 
 // Transparent shadow receiver anchored to the studio shoes. No horizon or

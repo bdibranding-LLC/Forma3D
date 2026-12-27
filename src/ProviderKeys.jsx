@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,CheckCircle2,KeyRound,LoaderCircle,Trash2} from 'lucide-react'
 import {api} from './storage.js'
@@ -34,7 +35,7 @@ function Credential({provider,mode,rememberAvailable,localOnly,s,refresh}){
     persist(status.keys[provider]==='saved')
     inform(action==='save'?s('Key updated'):s('Key removed'))
    }
-  }catch(e){warn(e.message)}finally{wait('')}
+  }catch(e){warn(say(e.message))}finally{wait('')}
  }
  const label={environment:s('Environment variable'),saved:s('Saved on Windows'),
   session:s('This server session')}[mode]
@@ -65,7 +66,7 @@ export default function ProviderKeys({s,localOnly}){
  const [status,refresh]=useState(null),[error,warn]=useState('')
  useEffect(()=>{
   let live=true
-  generation('providers').then(info=>{if(live)refresh(info)}).catch(e=>{if(live)warn(e.message)})
+  generation('providers').then(info=>{if(live)refresh(info)}).catch(e=>{if(live)warn(say(e.message))})
   return ()=>{live=false}
  },[])
  if(!status)return error?<small role="alert" className="warning">{error}</small>:<LoaderCircle className="spin"/>

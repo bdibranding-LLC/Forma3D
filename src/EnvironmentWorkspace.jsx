@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {Camera,Check,ChevronDown,Dices,Download,Focus,Folder,Grid2X2,Grid3X3,House,Layers3,LoaderCircle,Maximize2,Minimize2,Mountain,RotateCcw,X} from 'lucide-react'
 import {environmentDefaults,environmentRanges,normalizeEnvironment} from './environmentSettings.js'
@@ -85,7 +86,7 @@ function EnvironmentInspector({t,p,settings,update,open,request,notify,preferenc
    const {environmentGLB}=await import('./environmentExport.js')
    const bytes=await environmentGLB(settings)
    download(new Blob([bytes],{type:'model/gltf-binary'}),exportStem(p.name,preferences)+'.glb')
-  }catch(error){notify(error.message)}finally{pack(false)}
+  }catch(error){notify(say(error.message))}finally{pack(false)}
  }
  return <aside className="inspector environmentInspector">
   <div className="scroll" key={settings.kind}>

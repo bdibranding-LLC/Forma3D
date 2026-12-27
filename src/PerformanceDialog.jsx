@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Modal} from './Panels.jsx'
 import {usePreferences} from './preferences.jsx'
@@ -31,7 +32,7 @@ export default function PerformanceDialog({initialMode,item,getModels,onGenerate
    focus(zoom);viewer.focus(zoom)
    ready(rig)
   }
-  load().catch(e=>{if(!signal.aborted)fail(e.message)})
+  load().catch(e=>{if(!signal.aborted)fail(say(e.message))})
   return ()=>{
    controller.abort()
    job.current?.abort();preview.current?.dispose();preview.current=null
@@ -46,7 +47,7 @@ export default function PerformanceDialog({initialMode,item,getModels,onGenerate
    await onGenerate({capture,file,prepared,signal,body:capture.body,fingers:!!capture.hands,
     face:!!capture.coverage.face,lipSync:!!capture.coverage.lips,tongue:capture.sync?.tongue,
     onProgress:value=>{if(!signal.aborted)report(value)}})
-  }catch(e){if(!signal.aborted)fail(e.message)}
+  }catch(e){if(!signal.aborted)fail(say(e.message))}
   finally{job.current=null;if(!signal.aborted)report(null)}
  }
  function dismiss(){job.current?.abort();close()}

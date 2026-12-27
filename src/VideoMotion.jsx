@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {FileVideo,LoaderCircle,LockKeyhole,Pause,PersonStanding,Play,Volume2,VolumeX} from 'lucide-react'
 import {captureFps,facialFps} from './videoCapture.js'
@@ -132,7 +133,7 @@ function FileMotion({item,close,onGenerate,hint}){
   prepareMotion(item,signal).then(result=>{
    if(!signal.aborted)setInspection(result)
   }).catch(e=>{
-   if(!signal.aborted)setInspection({item,error:e.message||'Could not load the original body.'})
+   if(!signal.aborted)setInspection({item,error:say(e.message)||'Could not load the original body.'})
   })
   return ()=>controller.abort()
  },[item,attempt])
@@ -255,7 +256,7 @@ function FileMotion({item,close,onGenerate,hint}){
      analyze(e.tracking)
      jump((e.tracking.gaps.find(g=>g.long)??e.tracking.gaps[0]).from)
     }
-    fail(e.message||'Could not generate animation.')
+    fail(say(e.message)||'Could not generate animation.')
    }
   }finally{
    job.current=null

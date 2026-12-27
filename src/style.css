@@ -226,3 +226,18 @@ header .create,header .primary{flex-shrink:0}
 @media(max-width:475px){.selectName span{max-width:calc(100vw - 265px)}.thumb img{transform:scale(1.27);transform-origin:50% 30%}}
 @media(max-width:360px){header{padding:0 8px;gap:6px}.brand,.separator{display:none}.selectName span{max-width:calc(100vw - 220px)}.camera{max-width:48%;font-size:.79rem}.camera svg:first-child{display:none}.viewControls{left:.6rem;right:.6rem}.tabs{top:7px}.heroPhoto:not(.refPhoto){top:7px}.viewport.studio{background:#233543}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.presetBar{display:flex;flex-direction:column;gap:.55rem;border-top:1px solid var(--border);padding-top:.9rem;margin-top:.4rem}
+.presetBar .row{gap:.5rem}
+.presetBar select,.presetBar input{flex:1;min-width:0}
+.assetPacks{display:flex;flex-direction:column;gap:.85rem}
+.assetPacks p{margin:0}
+.assetPacks .row{gap:.5rem}
+.assetPacks .row input{flex:1;min-width:0}
+.packTabs{display:flex;gap:.4rem}
+.packTabs button{flex:1;justify-content:center;gap:.5rem;height:2.3rem;border-radius:6px;border:1px solid var(--border)}
+.packTabs button[aria-pressed=true]{background:#51515b}
+.packList{display:flex;flex-direction:column;gap:.7rem;max-height:42vh;overflow:auto}
+.packList fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:.3rem}
+.packList legend{font-weight:600;font-size:.86rem;padding:0;margin-bottom:.3rem}
+.packList label{display:flex;gap:.6rem;align-items:flex-start}
+.packList label span{display:flex;flex-direction:column;overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import {useEffect,useRef,useState} from 'react'
 import {Modal} from './Panels'
@@ -29,7 +30,7 @@ export default function ReduceDetail({file,update,close}){
    if(!live)return
    tools.current={simplifier:MeshoptSimplifier,reduce:reduce.reduceGLB}
    setSource({bytes,...reduce.countTriangles(json)})
-  })().catch(e=>{if(live)setError(e.message)})
+  })().catch(e=>{if(live)setError(say(e.message))})
   return()=>{live=false}
  },[file.key])
  // Recalculate shortly after the slider stops, so dragging stays smooth.
@@ -41,7 +42,7 @@ export default function ReduceDetail({file,update,close}){
    try{
     const next=tools.current.reduce(source.bytes,keep/100,tools.current.simplifier)
     if(run.current===id){setResult(next);setError('')}
-   }catch(e){if(run.current===id)setError(e.message)}
+   }catch(e){if(run.current===id)setError(say(e.message))}
   },180)
   return()=>clearTimeout(timer)
  },[source,keep])
@@ -53,7 +54,7 @@ export default function ReduceDetail({file,update,close}){
    const {key}=await api('assets/glb','POST',new File([result.bytes],name,{type:'model/gltf-binary'}))
    update(old=>attachReduced(old,file,{key,size:result.bytes.length}))
    close()
-  }catch(e){setError(e.message);setSaving(false)}
+  }catch(e){setError(say(e.message));setSaving(false)}
  }
  const unchanged=result&&result.after>=result.before
  const short=result&&!unchanged&&result.after>result.before*keep/100*1.15

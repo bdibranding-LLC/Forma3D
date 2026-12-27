@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {useText} from './preferences.jsx'
 import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowLeft,Bookmark,Check,Eye,EyeOff,Footprints,Gem,Layers,Link2,Plus,Shirt,Star,Trash2,Upload,X} from 'lucide-react'
@@ -287,7 +288,7 @@ export default function Wardrobe(props){
      changePiercing(item,{style:'import',piercingKey:added.key,enabled:true}):item)}
    })
    modeTo('3D model')
-  }catch(e){notify(e.message)}finally{importing(false)}
+  }catch(e){notify(say(e.message))}finally{importing(false)}
  }
  async function importCharm(file){
   importing(true)
@@ -296,7 +297,7 @@ export default function Wardrobe(props){
    update(old=>({files:[...old.files,charm],necklace:{...necklaceDefaults,...old.necklace,
     enabled:true,pendant:true,shape:'import',pendantKey:charm.key,loopX:0,loopY:0,turn:0}}))
    select({id:'pendant'})
-  }catch(e){notify(e.message)}finally{importing(false)}
+  }catch(e){notify(say(e.message))}finally{importing(false)}
  }
  function save(name){
   const item=wardrobeItem(p,name,saving,piece||wrist||ring)

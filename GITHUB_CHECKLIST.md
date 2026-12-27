@@ -147,6 +147,23 @@ The published installer was rebuilt on 25 December 2026 from a fresh clone of `a
 
 Not checked: a fresh wizard install and an uninstall with the `a0610a1` build, which were checked on `82d5193` only, and a download and run of the published file on another PC.
 
+### Windows installer checks for 1.3.0
+
+Built on 27 December 2026 from a local clone of `7f505eb` with Node 24.14.1 and NSIS. The installer is `Forma3D-Setup-1.3.0-7f505eb-x64.exe`, 74,018,218 bytes, SHA-256 starting `1e9753999ed14901`. It is unsigned. This is a test build and stayed local. Build the published installer again from the commit the `v1.3.0` tag points at.
+
+| Check | Result |
+| --- | --- |
+| Staging | 1,369 files. The bundled runtime reported Node 24.14.1. |
+| Launcher self-check on a copy of the staged files | Passed: the server started, `/api/health` answered and the editor page was served. |
+| Staged build in Edge | The project menu listed Asset packs. A GLB with KTX2 textures imported with no page errors. Settings → About showed version 1.3.0. |
+
+Not checked for 1.3.0: running the setup wizard, a silent install and uninstall, an upgrade over an installed 1.2.0, and shortcuts. The 1.2.0 checks used Windows Sandbox for these.
+
+Fix needed before 1.3.0 could be packaged:
+
+- `7f505eb` lets packaging include the KTX2 texture decoder, pinned by SHA-256. The guard had rejected its `.wasm` file.
+
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.

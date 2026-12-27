@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Download,Footprints,LoaderCircle,Play} from 'lucide-react'
@@ -52,7 +53,7 @@ export default function RigWalk({p,mode,update,modeTo,loading,addWalk,assets}){
    controller.signal.throwIfAborted()
    const saved=native?await brandonWalk(p.name,key,controller.signal):{key,size:data.byteLength}
    if(!controller.signal.aborted)addWalk(body,saved)
-  }catch(e){if(!controller.signal.aborted)warn(e.message)}
+  }catch(e){if(!controller.signal.aborted)warn(say(e.message))}
   finally{if(request.current===controller){request.current=null;setBusy(false)}}
  }
  return <div className="genJob">

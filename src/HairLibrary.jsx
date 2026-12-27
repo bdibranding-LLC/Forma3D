@@ -82,7 +82,7 @@ export default function HairLibrary({p,library,open,update,modeTo,tagHair}){
  const [filters,filter]=useState(initial),[page,go]=useState(0),[editing,edit]=useState(false)
  const {keys,temporary}=useFavorites()
  const favorites=useMemo(()=>new Set(keys),[keys])
- const matches=useMemo(()=>library.filter(s=>(!filters.favorites||favorites.has(s.root))&&matchStyle(s,filters)),[library,filters,favorites])
+ const matches=useMemo(()=>library.filter(s=>(!filters.favorites||favorites.has(s.root))&&matchStyle(s,filters,t)),[library,filters,favorites,t])
  const shapes=useMemo(()=>Array.from(new Set(library.flatMap(x=>x.tags))).sort(),[library])
  const pages=Math.max(1,Math.ceil(matches.length/perPage))
  const current=Math.min(page,pages-1),rows=matches.slice(current*perPage,(current+1)*perPage)

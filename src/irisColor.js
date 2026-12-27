@@ -44,12 +44,13 @@ export function applyIrisColor(group, hex) {
   }
   for (const name of ['Eye_L', 'Eye_R']) {
     const material = group.getObjectByName(name)?.material
-    if (!material?.isMeshStandardMaterial || !material.map || material.name !== name) continue
+    if (!(material?.isMeshStandardMaterial || material?.isMeshStandardNodeMaterial) || !material.map || material.name !== name) continue
     if (!color) {
-      const tint = tints.get(material)
+      const tint = material.formaIrisTint ?? tints.get(material)
       if (tint) tint.value.w = 0
     } else {
-      const tint = tints.get(material) ?? bindIris(material)
+      // A WebGPU eye (eyeNodes.js) carries its own tint value.
+      const tint = material.formaIrisTint ?? tints.get(material) ?? bindIris(material)
       tint.value.set(color.r, color.g, color.b, 1)
     }
   }

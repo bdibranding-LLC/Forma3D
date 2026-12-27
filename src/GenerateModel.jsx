@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowRightLeft,Box,ImagePlus,KeyRound,LoaderCircle,RefreshCw,Sparkles,Trash2,X} from 'lucide-react'
 import {asset} from './storage.js'
@@ -143,7 +144,7 @@ function Generator({p,open,close,addGenerated,s}){
     const preview=await projectReference(initialPhoto)
     if(live)setSingle(putPhotos(emptyViews(),0,[preview]))
    }
-  }).catch(e=>{if(live)warn(e.message)}).finally(()=>{if(live)setBusy(false)})
+  }).catch(e=>{if(live)warn(say(e.message))}).finally(()=>{if(live)setBusy(false)})
   return ()=>{live=false;element.close()}
  },[projectId,stage])
  useEffect(()=>{
@@ -156,7 +157,7 @@ function Generator({p,open,close,addGenerated,s}){
     setJobs(old=>old.map(job=>job.id===tracking?next:job))
     if(next.status==='pending'&&++rounds<180)timer=setTimeout(poll,5000)
     else track(null)
-   }catch(e){if(live){warn(e.message);track(null)}}
+   }catch(e){if(live){warn(say(e.message));track(null)}}
   }
   timer=setTimeout(poll,1000)
   return ()=>{live=false;clearTimeout(timer)}
@@ -187,7 +188,7 @@ function Generator({p,open,close,addGenerated,s}){
    for(const file of files)prepared.push(file.key?await projectReference(file):{name:file.name,data:await reference(file)})
    change(putPhotos(views,index,prepared))
    focus(index)
-  }catch(e){warn(e.message)}finally{setBusy(false)}
+  }catch(e){warn(say(e.message))}finally{setBusy(false)}
  }
  async function start(){
   if(!confirmed||!payload||!connected||busy||waiting.current||tracking)return
@@ -197,7 +198,7 @@ function Generator({p,open,close,addGenerated,s}){
    setJobs(old=>[job,...old])
    if(job.status==='pending'){track(job.id);setSingle(emptyViews());setMultiple(emptyViews());focus(0)}
   }catch(e){
-   warn(e.message+' '+s('Check recent tasks before submitting again.'))
+   warn(say(e.message)+' '+s('Check recent tasks before submitting again.'))
   }finally{setBusy(false);waiting.current=false}
  }
  function settings(){close();open('apiKeys')}
@@ -209,7 +210,7 @@ function Generator({p,open,close,addGenerated,s}){
    if(!copy.asset)throw Error(s('Run cleanup again.'))
    addGenerated({...job,asset:copy.asset,original:job.asset,cleanup:copy.cleanup})
    close()
-  }catch(e){showReview({id:job.id,error:e.message})}
+  }catch(e){showReview({id:job.id,error:say(e.message)})}
   finally{waiting.current=false;setBusy(false)}
  }
  async function prepare(job){
@@ -219,7 +220,7 @@ function Generator({p,open,close,addGenerated,s}){
   try{
    const result=await generation('clean',{projectId,stage,id:job.id})
    showReview({...result,id:job.id})
-  }catch(e){showReview({id:job.id,error:e.message})}
+  }catch(e){showReview({id:job.id,error:say(e.message)})}
   finally{waiting.current=false;setBusy(false);setCleaning('')}
  }
  return <dialog ref={dialog} className={'genDialog'+(multi?' genMulti':'')} aria-label={s('Image to 3D')}

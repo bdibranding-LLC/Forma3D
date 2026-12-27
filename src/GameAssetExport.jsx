@@ -1,3 +1,4 @@
+import {say} from './locale.js'
 import {translator} from './locale.js'
 import React,{useEffect,useState} from 'react'
 import {Check,Copy,Download,Gamepad2,LoaderCircle,Settings2} from 'lucide-react'
@@ -24,7 +25,7 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
   api('settings').then(data=>{
    if(!data.preferences?.gameProfiles)throw Error('Restart Forma3D to use Game asset exports.')
    if(live)setSettings(data)
-  }).catch(e=>{if(live)warn(e.message)})
+  }).catch(e=>{if(live)warn(say(e.message))})
   return ()=>{live=false}
  },[])
  const profile=settings?.preferences.gameProfile
@@ -70,7 +71,7 @@ export default function GameAssetExport({project,open,notify,busy,setBusy,savedR
    const params=new URLSearchParams({project:project.id,instance:item.instance??'',revision,settings:settings.revision??''})
    const payload=new Blob(bytes?[bytes]:[],{type:'model/gltf-binary'})
    done(await api('handoff?'+params,'POST',payload))
-  }catch(e){warn(e.message)}finally{setBusy(false)}
+  }catch(e){warn(say(e.message))}finally{setBusy(false)}
  }
  if(preview)return <React.Suspense fallback={<LoaderCircle className="spin"/>}>
   <AssetInspector preview={preview} kind={item.kind} profile={extra} scale={options.scale} close={()=>inspect(null)}/>
