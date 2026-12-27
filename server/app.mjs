@@ -403,6 +403,14 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
    if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:!!blenderExecutable(preferences.blenderPath),
     assets:installed,scope,...(bridge?{integrations:preferences.integrations,gameProfile:preferences.gameProfile,settingsRevision:settings.active.revision}:{preferences,jobSession:settings.active.jobSession,workspaceSummary:true}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true,sceneTakeOffsets:true,sceneCameras:true,glbMetadata:true})
    if(path==='/api/settings'&&req.method==='GET')return send(res,await settings.describe())
+   // The sample robot that ships with every copy, for the guided first project.
+   if(path==='/api/sample'){
+    demand(req.method==='GET'&&!url.search,'Invalid sample request.',400)
+    return await stream(req,res,join(root,'examples','Scout.glb')).catch(error=>{
+     if(error.code==='ENOENT')demand(false,'The Scout sample is not part of this installation.',404)
+     throw error
+    })
+   }
    if(path==='/api/updates'){
     demand(role==='editor'&&req.method==='POST','Invalid update request.',403)
     const input=JSON.parse((await body(req,256)).toString())

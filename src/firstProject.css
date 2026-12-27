@@ -1,0 +1,22 @@
+/* Floats over the lower left of the 3D view, above the camera controls and
+   clear of the step rail, which sits to its left on wide screens. */
+.firstProject{position:fixed;left:1rem;bottom:1rem;z-index:29;width:min(19rem,100% - 2rem);padding:.8rem .9rem .9rem;
+ border:1px solid var(--border);border-radius:11px;background:var(--bg);box-shadow:0 6px 25px #0004;font-size:.9rem}
+@media(min-width:761px){.firstProject{left:21.25rem;bottom:5.4rem}}
+.firstProject header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.45rem}
+.firstProject header button{padding:.25rem;min-height:0}
+.firstProject ol{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.firstProject li{display:grid;grid-template-columns:1.25rem 1fr;gap:.55rem;align-items:start;opacity:.72}
+.firstProject li.current,.firstProject li.done{opacity:1}
+.firstProject li.done b{font-weight:500;text-decoration:line-through;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.firstProject .tick{width:1.15rem;height:1.15rem;margin-top:.1rem;border:1.5px solid var(--border);border-radius:50%;display:grid;place-items:center}
+.firstProject li.current .tick{border-color:var(--accent)}
+.firstProject li.done .tick{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.firstProject small{display:block;margin-top:.15rem;line-height:1.35;opacity:.85}
+.firstProject p{margin:.7rem 0}
+.firstProject p.offer{margin:.2rem 0 .8rem;line-height:1.4}
+.firstProject .choices{display:flex;gap:.5rem;flex-wrap:wrap}
+.firstProject .srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pickerSample{display:flex;align-items:center;gap:1rem;margin:0 0 1.4rem;padding:.9rem 1rem;border:1px solid var(--border);border-radius:.7rem;background:var(--hover)}
+.pickerSample p{margin:0;flex:1;line-height:1.4}
+.pickerSample strong{display:block}

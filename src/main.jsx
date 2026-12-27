@@ -8,7 +8,7 @@ import {importBatch,runImportBatch} from './importBatch.js'
 import ImportResults from './ImportResults.jsx'
 import mark from './mark.svg?no-inline'
 import {useWorkspace,upload} from './storage'
-import {openEditor} from './editorSession.js'
+import {openEditor,editorHeaders} from './editorSession.js'
 import Viewport from './Viewport'
 import Inspector from './Inspector'
 import Wardrobe from './Wardrobe.jsx'
@@ -35,6 +35,8 @@ import AppSettings from './AppSettings.jsx'
 import PerformanceOverlay from './PerformanceOverlay.jsx'
 import EditorErrors from './EditorErrors.jsx'
 import UpdateNotice from './UpdateNotice.jsx'
+import FirstProject from './FirstProject.jsx'
+import {sampleName,writeGuide} from './firstProject.js'
 import {watchErrors} from './problemReport.js'
 import ProjectPicker from './ProjectPicker.jsx'
 import StartupRecovery from './StartupRecovery.jsx'
@@ -184,9 +186,24 @@ function App(){
    if(result.summary)return notify(preferences.language==='es'?
     'Los proyectos cambiaron. Revisa la lista actualizada y vuelve a elegir.':
     'Projects changed. Review the updated list and choose again.')
-   if(action)open(action)
+   if(action==='sample')await openSample(result.db.projects)
+   else if(action)open(action)
    else{modeTo(initialView(activeProject(result.db)));window.scrollTo(0,0)}
   }finally{busy(false)}
+ }
+ // Adds Scout as an ordinary character project and starts the guide on it.
+ async function openSample(projects){
+  busy(true);open(null)
+  try{
+   const reply=await fetch('/api/sample',{headers:editorHeaders(),redirect:'error',mode:'same-origin'})
+   if(!reply.ok)throw Error((await reply.json().catch(()=>null))?.error||t('Could not open the Scout sample.'))
+   const mesh=await upload(new File([await reply.blob()],'Scout.glb',{type:'model/gltf-binary'}),'Body',3)
+   const base=character(sampleName(projects))
+   const sample={...base,stage:3,...attachImport(base,mesh,null)}
+   setDb(old=>({...old,current:sample.id,projects:[...old.projects,pinHead(sample)]}))
+   showProjects(false);setWardrobe(false);modeTo('3D model');window.scrollTo(0,0)
+   writeGuide({project:sample.id,done:[],closed:false})
+  }catch(e){notify(e.message)}finally{busy(false)}
  }
  const settings=settingsTabs[modal]&&<AppSettings initialTab={settingsTabs[modal]} project={db?activeProject(db):null} projects={db?.projects||summary?.projects||[]} save={save} flush={flush} loading={loading}
    close={()=>open(null)} recovery={db?()=>open('recovery'):summary?()=>fromPicker(null,'recovery'):null}
@@ -321,9 +338,11 @@ function App(){
  return <Preferences.Provider value={preferences}><div className="shell">
   <PerformanceOverlay/>
   <UpdateNotice/>
+  {!choosing&&!missing&&<FirstProject project={p} versions={versionsFor(db)} modal={modal} busy={loading}
+   fresh={db.projects.length===1&&!p.files.length} start={()=>openSample(db.projects)}/>}
   <EditorErrors language={preferences.language} resetKey={p.id+'|'+choosing} where={(p.mode||'character')+', '+(choosing?'projects':mode||'stage '+p.stage)} flush={flush}
    undo={timeline(db).past.length?()=>stepBack(false):null} browse={choosing?null:()=>showProjects(true)}>
-  {choosing?<ProjectPicker db={db} choose={switchProject} open={open}/>:
+  {choosing?<ProjectPicker db={db} choose={switchProject} open={action=>action==='sample'?openSample(db.projects):open(action)}/>:
    !missing&&modal==='compare'?<Compare {...common} p={preview} versions={versionsFor(db)} reference={reference} save={save} close={()=>open(null)}/>:<>
   <Header db={db} save={save} saveIssue={saveIssue} choose={switchProject} open={open} retry={retry} compare={compare} stepBack={stepBack} loading={loading} missing={missing} browse={()=>showProjects(true)}/>
   {missing?<section className="empty">

@@ -230,6 +230,10 @@ Open **Create body locally → Portrait → Head → Compare expressions**. Choo
 
 ## Try the included character
 
+The quickest way is the guide. On a new workspace, Forma3D offers **Try the sample**. It adds Scout as a character project and shows four short steps: look around, turn Scout, save a version and open Export. Each step ticks itself when you do it. Close the guide at any time. Afterwards, **Open the Scout sample** in the project list adds a fresh copy. The guide's progress is kept in your browser and nothing about it is written to the project.
+
+To do the same by hand:
+
 1. From a blank character, open **Body & outfit**. Leave **Part or reference** set to **Body**.
 2. Click **Import files** and open [Scout.glb](examples/Scout.glb). Drag to orbit and use the wheel to zoom.
 3. In **Fit part**, set the Y rotation to 18°. Wait for **Saved locally**, then refresh. The character and rotation should return.
