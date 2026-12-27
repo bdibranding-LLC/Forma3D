@@ -34,6 +34,7 @@ import {Preferences,usePreferences} from './preferences.jsx'
 import AppSettings from './AppSettings.jsx'
 import PerformanceOverlay from './PerformanceOverlay.jsx'
 import EditorErrors from './EditorErrors.jsx'
+import UpdateNotice from './UpdateNotice.jsx'
 import {watchErrors} from './problemReport.js'
 import ProjectPicker from './ProjectPicker.jsx'
 import StartupRecovery from './StartupRecovery.jsx'
@@ -319,6 +320,7 @@ function App(){
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><div className="shell">
   <PerformanceOverlay/>
+  <UpdateNotice/>
   <EditorErrors language={preferences.language} resetKey={p.id+'|'+choosing} where={(p.mode||'character')+', '+(choosing?'projects':mode||'stage '+p.stage)} flush={flush}
    undo={timeline(db).past.length?()=>stepBack(false):null} browse={choosing?null:()=>showProjects(true)}>
   {choosing?<ProjectPicker db={db} choose={switchProject} open={open}/>:

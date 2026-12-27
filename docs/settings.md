@@ -146,6 +146,8 @@ The editor uses a private session for this server run. The Windows shortcut open
 
 **Local-only mode** is on by default. It blocks external generation and API key checks and hides external service links. **Local app access** separately controls the optional [MCP bridge](mcp.md). Choose **Blocked** to disable access through the bridge.
 
+**Check for updates** is off by default and works independently of local-only mode. When it is on, Forma3D asks GitHub once a day for the latest release and shows a notice when a newer version exists. The request carries nothing about your computer or projects. **Release notes and download** opens the release page in your browser. Forma3D never downloads or installs an update itself. **Dismiss** hides the notice until the next release. While it is off, Forma3D contacts nothing, and **Settings → About → Updates** links to the releases page instead.
+
 In **API keys**, key changes take effect immediately. Session keys expire when the server stops. Windows can remember keys under your account. Online generation requires turning off local-only mode, saving the change and confirming an image upload that may cost provider credits.
 
 ## About

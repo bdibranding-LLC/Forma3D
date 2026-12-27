@@ -16,6 +16,7 @@ import TrackingSettings from './TrackingSettings.jsx'
 import LocalMaterials from './LocalMaterials.jsx'
 import CleanupSettings from './CleanupSettings.jsx'
 import ReportProblem from './ReportProblem.jsx'
+import {UpdateCheck} from './UpdateNotice.jsx'
 
 const sections=[
  ['blender',Box,'Blender','Blender',['blenderPath','device']],
@@ -26,7 +27,7 @@ const sections=[
  ['graphics',Monitor,'Graphics','Gráficos',['quality','fps','shadows','antialias','frameStats']],
  ['export',PackageOpen,'Export','Exportar',['exportFormat','renderQuality','naming','prefix']],
  ['game',Gamepad2,'Game Development','Desarrollo de juegos',['handoffPath','gameProfile','gameProfiles','cleanupProfiles']],
- ['privacy',ShieldCheck,'Privacy','Privacidad',['localOnly','integrations']],
+ ['privacy',ShieldCheck,'Privacy','Privacidad',['localOnly','integrations','updateCheck']],
  ['keys',KeyRound,'API keys','Claves API',[]],
  ['about',Info,'About','Acerca de',[]]
 ]
@@ -274,6 +275,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
     return <>
      <p>{s('Projects stay on this computer. The editor only listens on the loopback address.','Los proyectos se guardan en este equipo. El editor solo escucha en la dirección local.')}</p>
      {toggle('localOnly',s('Local-only mode','Modo local'),s('Block generation, key checks and links to external services.','Bloquea la generación, la verificación de claves y los enlaces a servicios externos.'))}
+     {toggle('updateCheck',s('Check for updates','Buscar actualizaciones'),s('Ask GitHub once a day for the latest release. Nothing about your computer or projects is sent, and nothing is downloaded.','Consulta en GitHub una vez al día la última versión. No se envía nada sobre tu equipo ni tus proyectos, y no se descarga nada.'))}
      {picker('integrations',s('Local app access','Acceso de apps locales'),[['off',s('Blocked','Bloqueado')],['read',s('Read only','Solo lectura')],['enabled',s('Use client permissions','Permisos del cliente')]])}
      <small>{s('Limits the optional Forma3D MCP bridge. A write-enabled client also needs explicit permission at startup. This setting never starts a connection.','Limita la integración MCP de Forma3D. Para escribir se requiere también permiso explícito al iniciar el cliente. Esta opción no inicia conexiones.')}</small>
     </>
@@ -283,6 +285,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
      <div className="prefLine"><b>Forma3D</b><span>{s('Version','Versión')} {version}</span></div>
      <div className="prefLine"><b>{s('Build','Compilación')}</b><span>{typeof __FORMA_BUILD__==='string'?__FORMA_BUILD__:'local'}</span></div>
      <p>{s('Local editor for characters, objects and scenes with Blender and game export tools.','Editor local de personajes, objetos y escenas con herramientas de exportación para Blender y juegos.')}</p>
+     <UpdateCheck s={s}/>
      <ReportProblem preferences={prefs} project={project} s={s}/>
      <small>{s('The bdibranding logo is excluded from the MIT license. All rights reserved.','El logotipo de bdibranding queda excluido de la licencia MIT. Todos los derechos reservados.')}</small>
      <details><summary>{s('MIT license · Forma3D and Scout','Licencia MIT · Forma3D y Scout')}</summary><pre>{license}</pre></details>

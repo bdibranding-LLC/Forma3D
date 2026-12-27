@@ -39,6 +39,7 @@ import {renderGameAsset} from './renderGameAsset.mjs'
 import {chooseLocalPath} from './picker.mjs'
 import {studioLibrary,blenderExecutable,blenderEnvironment} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
+import {createUpdateCheck} from './updates.mjs'
 import {inspectTrackingFolder,serveTrackingModel} from './tracking.mjs'
 import {exportStem} from '../src/exportName.js'
 import {validSculpt,sculptFor} from '../src/sculpt.js'
@@ -365,6 +366,7 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
  base??=locations.data
  const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
+ const updates=createUpdateCheck(generationOptions?.fetcher?{fetcher:generationOptions.fetcher}:{})
  const imports=cleanupPreview()
  const inspection=inspectionCache()
  const renders=new Map()
@@ -401,6 +403,11 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
    if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:!!blenderExecutable(preferences.blenderPath),
     assets:installed,scope,...(bridge?{integrations:preferences.integrations,gameProfile:preferences.gameProfile,settingsRevision:settings.active.revision}:{preferences,jobSession:settings.active.jobSession,workspaceSummary:true}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true,sceneTakeOffsets:true,sceneCameras:true,glbMetadata:true})
    if(path==='/api/settings'&&req.method==='GET')return send(res,await settings.describe())
+   if(path==='/api/updates'){
+    demand(role==='editor'&&req.method==='POST','Invalid update request.',403)
+    const input=JSON.parse((await body(req,256)).toString())
+    return send(res,await updates(preferences,input?.manual===true))
+   }
    if(req.method==='POST'&&path.startsWith('/api/settings')){
     const input=JSON.parse((await body(req,16384)).toString())
     if(path==='/api/settings')return send(res,await settings.update(input))
