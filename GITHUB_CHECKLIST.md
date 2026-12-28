@@ -195,7 +195,18 @@ Built on 28 December 2026 from a local clone of `66db3fe`, the merge of pull req
 | Silent install and uninstall | Both exited 0. The silent install passed the launcher self-check and read the project saved earlier. As designed, it adds no shortcuts and no Apps entry. |
 | Upgrade from 1.3.0 | The 1.4.0 wizard ran over an installed 1.3.0 (dcaca38). The Apps entry changed to 1.4.0 (66db3fe), 114 editor bundles became 118, and all files matched the payload digests. Setup left the project data unchanged, and the project made in 1.3.0 was listed in the 1.4.0 project picker. |
 
-Not checked on this build: the WebGPU setting inside the installed editor (the sandbox has no graphics card), a tag or published release, and Windows SmartScreen.
+Not checked on this build: the WebGPU setting inside the installed editor (the sandbox has no graphics card), and Windows SmartScreen.
+
+### Release v1.4.0
+
+The published installer is the `66db3fe` build checked above. The annotated tag `v1.4.0` points at `66db3fe`.
+
+| Check | Result |
+| --- | --- |
+| CI on the merged branch | The `check` job passed on pull request 10, for the push and for the pull request, before the merge. |
+| Published release, checked signed out on 28 December 2026 | `releases/latest` opens `v1.4.0`, published and not a pre-release. GitHub reports the installer at 74,056,186 bytes with the SHA-256 above, and its digest for the published `SHA256.txt` matches the local file. |
+
+Not checked: a download and run of the published file on another PC, and Windows SmartScreen, which needs a downloaded file.
 
 
 ## Recheck the exact commit before sharing
