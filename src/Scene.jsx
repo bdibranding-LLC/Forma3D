@@ -1247,10 +1247,10 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
 }
 
-// Not a setting yet: characters under WebGPU are still missing hair strands
-// and the full-screen effects. Set forma3d-gpu-characters to 1 in the page's
-// local storage, with the WebGPU setting on, to try them.
-function gpuCharacters() {
+// Not a setting yet: characters and scenes under WebGPU are still being
+// checked. Set forma3d-gpu-characters to 1 in the page's local storage, with
+// the WebGPU setting on, to try them.
+export function gpuCharacters() {
   try { return globalThis.localStorage?.getItem('forma3d-gpu-characters') === '1' } catch { return false }
 }
 

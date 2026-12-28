@@ -280,7 +280,7 @@ export function strandNodes({t,MeshBasicNodeMaterial},u,face,ear){
  }
  const look=normalize(eye.negate())
  const minWidth=min(pixelSize.mul(.175),scale.mul(.00029)).mul(smoothstep(0,31,microns))
- const material=new MeshBasicNodeMaterial({side:THREE.DoubleSide})
+ const material=new MeshBasicNodeMaterial({side:THREE.DoubleSide,fog:false})
  material.positionNode=ribbon(look,max(radius.mul(1.36),minWidth).mul(number('motionScale')))
  // The shadow map uses one strand per six, widened to preserve coverage.
  material.castShadowPositionNode=ribbon(vec3(0,0,1),radius.mul(5.5))

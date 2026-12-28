@@ -340,3 +340,23 @@ test('the film finish and depth of field have WebGPU versions with the WebGL int
  assert.equal(drawn,2,'inside another target the scene is drawn plainly')
  focus.dispose()
 })
+
+test('the scene sky and the walking foot shadow have WebGPU versions that build',async()=>{
+ const {atmosphere}=await import('../src/atmosphere.js')
+ const {nodeVersion}=await import('../src/nodeEdits.js')
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const scene=new THREE.Scene()
+ const weather=atmosphere(scene,()=>{},null,new THREE.Vector3())
+ let sky
+ scene.traverse(node=>{if(node.material?.isShaderMaterial)sky=node})
+ assert.ok(nodeVersion(sky.material))
+ const built=nodeMaterial(sky.material,sky)
+ assert.ok(built.isMeshBasicNodeMaterial&&built.vertexNode&&built.colorNode)
+ assert.equal(built.side,THREE.BackSide)
+ assert.equal(built.depthWrite,false)
+ assert.equal(built.fog,false)
+ weather.dispose()
+ const source=readFileSync(new URL('../src/walkPlayback.js',import.meta.url),'utf8')
+ assert.match(source,/setNodeVersion\(material,/)
+ assert.match(readFileSync(new URL('../src/SceneCanvas.jsx',import.meta.url),'utf8'),/setNodeVersion\(material, /)
+})
