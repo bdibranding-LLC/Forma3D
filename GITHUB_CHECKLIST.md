@@ -182,6 +182,32 @@ Fix needed before 1.3.0 could be packaged:
 
 - `7f505eb` lets packaging include the KTX2 texture decoder, pinned by SHA-256. The guard had rejected its `.wasm` file.
 
+### Windows installer checks for 1.4.0
+
+Built on 28 December 2026 from a local clone of `66db3fe`, the merge of pull request 10, with Node 24.14.1 and NSIS. The installer is `Forma3D-Setup-1.4.0-66db3fe-x64.exe`, 74,056,186 bytes, SHA-256 `deabb4d5d203e489a05e61f7b6d682a31561f909ae65707f4ade4c1af49df219`. It is unsigned. The clone reused the packages installed for the 1.3.0 build, since the dependencies in `package-lock.json` are unchanged; `npm ci` was not run again. The checks below ran on that file the same day in Windows Sandbox with networking off.
+
+| Check | Result |
+| --- | --- |
+| Staging | 1,374 files. The bundled runtime reported Node 24.14.1. |
+| Fresh install with the setup wizard | The wizard ran its three pages and closed. The Apps entry read 1.4.0 (66db3fe). All 1,374 installed files matched the payload digests, with the marker and the uninstaller as the only extras. The launcher self-check passed. |
+| Shortcuts | The desktop shortcut and the three Start menu shortcuts were created. The desktop shortcut started the server and opened the editor in Edge. |
+| Uninstall with the wizard | The program files, the shortcuts and the Apps entry were removed. The marker file stayed, as designed. The saved project data was unchanged. |
+| Silent install and uninstall | Both exited 0. The silent install passed the launcher self-check and read the project saved earlier. As designed, it adds no shortcuts and no Apps entry. |
+| Upgrade from 1.3.0 | The 1.4.0 wizard ran over an installed 1.3.0 (dcaca38). The Apps entry changed to 1.4.0 (66db3fe), 114 editor bundles became 118, and all files matched the payload digests. Setup left the project data unchanged, and the project made in 1.3.0 was listed in the 1.4.0 project picker. |
+
+Not checked on this build: the WebGPU setting inside the installed editor (the sandbox has no graphics card), and Windows SmartScreen.
+
+### Release v1.4.0
+
+The published installer is the `66db3fe` build checked above. The annotated tag `v1.4.0` points at `66db3fe`.
+
+| Check | Result |
+| --- | --- |
+| CI on the merged branch | The `check` job passed on pull request 10, for the push and for the pull request, before the merge. |
+| Published release, checked signed out on 28 December 2026 | `releases/latest` opens `v1.4.0`, published and not a pre-release. GitHub reports the installer at 74,056,186 bytes with the SHA-256 above, and its digest for the published `SHA256.txt` matches the local file. |
+
+Not checked: a download and run of the published file on another PC, and Windows SmartScreen, which needs a downloaded file.
+
 
 ## Recheck the exact commit before sharing
 
