@@ -128,7 +128,7 @@ const cavityLight=`
 function skinNodes(material,tissueName,scan,cavities){
  return {stage:'map',
   ...(scan&&{roughness:t=>t.attribute('_forma_roughness','float').clamp(.1,1)}),
-  lighting(t,model){
+  lighting(t,model,own,sampled){
    const direct=model.direct
    model.direct=function(input,builder){
     direct.call(this,input,builder)
@@ -151,7 +151,8 @@ function skinNodes(material,tissueName,scan,cavities){
    model.indirect=function(builder){
     indirect.call(this,builder)
     const {reflectedLight}=builder.context
-    const nasal=t.materialReference('roughnessMap','texture').r
+    // The lookup the roughness itself uses, including the close-up detail.
+    const nasal=(sampled?sampled('roughnessMap'):t.materialReference('roughnessMap','texture')).r
     reflectedLight.directDiffuse.mulAssign(nasal)
     reflectedLight.directSpecular.mulAssign(nasal.mul(nasal))
     if(!material.aoMap)reflectedLight.indirectDiffuse.mulAssign(nasal)

@@ -191,13 +191,13 @@ test('skin lighting wraps the lighting model for WebGPU, with cavity light and s
 // WebGPU. Each file that edits a shader must say how it is handled.
 test('every file that edits a WebGL shader is either ported to nodes or listed as still to do',()=>{
  const ported=['cheekShading.js','lowerLip.js','meshyReferenceMaterial.js','strandColor.js','scalpShading.js','studioLighting.js','irisColor.js',
-  'piercingPreview.js','portraitOptics.js','weatherSurfaces.js','portraitDiffusion.js']
- const pending=['portraitInspect.js','Motion.jsx']
+  'piercingPreview.js','portraitOptics.js','weatherSurfaces.js','portraitDiffusion.js','portraitInspect.js','Motion.jsx']
+ const pending=[]
  const found=readdirSync(new URL('../src/',import.meta.url)).filter(name=>/\.jsx?$/.test(name)&&
   /\.onBeforeCompile\s*=/.test(readFileSync(new URL('../src/'+name,import.meta.url),'utf8')))
  assert.deepEqual(found.sort(),[...ported,...pending].sort())
  for(const name of ported.filter(name=>name!=='irisColor.js'))
-  assert.match(readFileSync(new URL('../src/'+name,import.meta.url),'utf8'),/addNodeEdit\(/,name)
+  assert.match(readFileSync(new URL('../src/'+name,import.meta.url),'utf8'),name==='Motion.jsx'?/setNodeVersion\(grid\.material/:/addNodeEdit\(/,name)
 })
 
 test('a WebGPU frame swaps in node versions of edited materials and puts the originals back',async()=>{
@@ -399,4 +399,37 @@ test('editor overlays drawn without tone mapping are swapped for WebGPU versions
  assert.equal(seen[0].opacity,.9)
  assert.equal(seen[0].color.getHexString(),'ffff00')
  swap.dispose()
+})
+
+test('a sample edit replaces what the colour, bump and roughness lookups return, and the close-up uses it',async()=>{
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const {inspectionPreview}=await import('../src/portraitInspect.js')
+ const pixel=()=>{const texture=new THREE.DataTexture(new Uint8Array([9,9,9,255]),1,1);texture.needsUpdate=true;return texture}
+ const kinds=[]
+ const plain=new THREE.MeshStandardMaterial({map:pixel(),normalMap:pixel(),roughnessMap:pixel()})
+ addNodeEdit(plain,{stage:'map',sample(t,kind,texel,uv){kinds.push(kind);assert.ok(uv.isNode);return texel}})
+ const built=nodeMaterial(plain,new THREE.Mesh(new THREE.BoxGeometry(),plain))
+ assert.deepEqual(kinds.sort(),['map','normalMap','roughnessMap'])
+ assert.ok(built.colorNode&&built.normalNode&&built.roughnessNode)
+ const bare=new THREE.MeshStandardMaterial({map:pixel()})
+ kinds.length=0
+ addNodeEdit(bare,{stage:'map',sample(t,kind,texel){kinds.push(kind);return texel}})
+ const light=nodeMaterial(bare,new THREE.Mesh(new THREE.BoxGeometry(),bare))
+ assert.deepEqual(kinds,['map'])
+ assert.ok(light.colorNode&&!light.normalNode&&!light.roughnessNode)
+
+ // The close-up adds its edit to atlas materials only, once.
+ const closeup=inspectionPreview(()=>{},()=>{})
+ const skin=new THREE.MeshStandardMaterial({map:pixel(),normalMap:pixel(),roughnessMap:pixel()}),cloth=new THREE.MeshStandardMaterial({map:pixel()})
+ skin.userData.formaAtlas=true
+ const model=new THREE.Group()
+ model.add(new THREE.Mesh(new THREE.BoxGeometry(),skin),new THREE.Mesh(new THREE.BoxGeometry(),cloth))
+ const samples={base:{}}
+ closeup.update(model,samples)
+ closeup.update(model,samples)
+ assert.equal(nodeEdits(skin).length,1)
+ assert.equal(nodeEdits(cloth).length,0)
+ const face=nodeMaterial(skin,model.children[0])
+ assert.ok(face.colorNode&&face.normalNode&&face.roughnessNode)
+ closeup.dispose()
 })

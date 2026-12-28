@@ -1,4 +1,5 @@
-import {ShaderChunk,Vector4} from 'three'
+import {DataTexture,SRGBColorSpace,ShaderChunk,Vector4} from 'three'
+import {addNodeEdit} from './nodeEdits.js'
 import {portraitMapSize} from './bodyOptions.js'
 import {mapTexture} from './portraitAtlas.js'
 
@@ -30,6 +31,32 @@ export function inspectionPreview(redraw,status){
  const uniforms={formaDetailBounds:{value:new Vector4(x/n,y/n,n/width,n/height)},formaDetailReady:{value:0}}
  for(const [,,,uniform] of layers)uniforms[uniform]={value:null}
  const prepared=new WeakSet()
+ // The same blend for WebGPU. Until the detail maps arrive, each sampler reads
+ // a one-pixel stand-in of the same kind (the colour one is sRGB, like the map).
+ const standIn=srgb=>{
+  const texture=new DataTexture(new Uint8Array([128,128,255,255]),1,1)
+  if(srgb)texture.colorSpace=SRGBColorSpace
+  texture.needsUpdate=true
+  return texture
+ }
+ const blank={formaDetailColor:standIn(true),formaDetailNormal:standIn(false),formaDetailFinish:standIn(false)}
+ // Every sampler node made so far, by uniform name. They are handed the new
+ // maps directly: a node made before the maps arrived must not keep the stand-in.
+ const samplers={formaDetailColor:new Set(),formaDetailNormal:new Set(),formaDetailFinish:new Set()}
+ function show(name,texture){
+  uniforms[name].value=texture
+  for(const node of samplers[name])node.value=texture??blank[name]
+ }
+ const nodeEdit={stage:'map',sample(t,kind,texel,uv){
+  const layer=layers.find(([,map])=>map===kind)
+  if(!layer)return texel
+  const name=layer[3],bounds=t.uniform(uniforms.formaDetailBounds.value)
+  const p=uv.sub(bounds.xy).mul(bounds.zw),edge=t.min(p,p.oneMinus())
+  const detail=t.texture(uniforms[name].value??blank[name],p)
+  samplers[name].add(detail)
+  const fade=t.smoothstep(.004,.055,t.min(edge.x,edge.y))
+  return t.mix(texel,detail,fade.mul(t.reference('value','float',uniforms.formaDetailReady)))
+ }}
  function prepare(material){
   if(!material||prepared.has(material))return
   const tag=material.userData
@@ -47,6 +74,7 @@ export function inspectionPreview(redraw,status){
    }
    shader.fragmentShader=source
   }
+  addNodeEdit(material,nodeEdit)
   material.needsUpdate=true
   prepared.add(material)
  }
@@ -58,7 +86,7 @@ export function inspectionPreview(redraw,status){
   uniforms.formaDetailReady.value=0
   for(const [,,,key] of layers){
    uniforms[key].value?.dispose()
-   uniforms[key].value=null
+   show(key,null)
   }
  }
  function bake(){
@@ -69,7 +97,7 @@ export function inspectionPreview(redraw,status){
     worker.terminate()
     pending=null
     for(const [,,,uniform,layer] of layers)
-     uniforms[uniform].value=mapTexture(data[layer],width,height,layer==='diffuse')
+     show(uniform,mapTexture(data[layer],width,height,layer==='diffuse'))
     uniforms.formaDetailReady.value=1
     redraw()
     status('ready')

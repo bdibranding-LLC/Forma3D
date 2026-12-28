@@ -3,6 +3,7 @@ import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {LoaderCircle,RotateCcw,Undo2,UserRoundPlus,X,ZoomIn,ZoomOut} from 'lucide-react'
 import {usePreferences} from './preferences.jsx'
+import {createRenderer,gpuCharacters} from './gpuRenderer.js'
 import {api} from './storage.js'
 import {bodyChoices,bodyDefaults,portraitPreviewSize,portraitMapSize,filmDefaults,filmBeards} from './bodyOptions.js'
 import {portraitNames,portraitPerson} from './portraitPeople.js'
@@ -59,7 +60,7 @@ function FilmControls({film,hair,cut,s,onChange}){
 }
 
 function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
- const {quality}=usePreferences()
+ const {quality,webgpu}=usePreferences()
  const dialog=useRef(),canvas=useRef(),preview=useRef(),discard=useRef()
  const bodies=p.files.filter(f=>f.enabled&&f.bodySettings)
  const previous=(bodies.find(f=>f.key===p.active)??bodies[0])?.bodySettings
@@ -120,9 +121,17 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
   let live=true
   const element=dialog.current
   element.showModal()
-  import('./bodyPreview.js').then(({previewBody})=>{
-   if(!live)return
-   preview.current=previewBody(canvas.current,quality,setResolution)
+  // WebGPU only through the developer switch, like the main character view.
+  const gpu=webgpu&&gpuCharacters()?Promise.all([createRenderer({webgpu:true,canvas:canvas.current,alpha:true,antialias:true}),
+   import('./nodeMaterials.js')]).then(([made,nodes])=>{
+    canvas.current?.setAttribute('data-renderer',made.kind)
+    return {made,swap:made.kind==='webgpu'?{renderer:made.renderer,nodeMaterial:nodes.nodeMaterial}:undefined}
+   }):null
+  Promise.all([import('./bodyPreview.js'),gpu]).then(([{previewBody},started])=>{
+   if(!live){started?.made.renderer.dispose();return}
+   // A WebGL renderer that was made as the fallback already owns the canvas.
+   if(started&&!started.swap)started.made.renderer.dispose()
+   preview.current=previewBody(canvas.current,quality,setResolution,started?.swap)
    setReady(true)
   }).catch(e=>{if(live)warn(say(e.message))})
   return ()=>{live=false;preview.current?.dispose();element.close()}

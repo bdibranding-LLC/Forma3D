@@ -54,7 +54,7 @@ import { rigOverlay } from './walkSkeleton.js'
 import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
-import { createRenderer } from './gpuRenderer.js'
+import { createRenderer, gpuCharacters } from './gpuRenderer.js'
 import { nodeSwap } from './nodeSwap.js'
 import { modelBytes } from './modelBytes.js'
 import { sharedModel } from './sharedModel.js'
@@ -1247,12 +1247,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
 }
 
-// Not a setting yet: characters and scenes under WebGPU are still being
-// checked. Set forma3d-gpu-characters to 1 in the page's local storage, with
-// the WebGPU setting on, to try them.
-export function gpuCharacters() {
-  try { return globalThis.localStorage?.getItem('forma3d-gpu-characters') === '1' } catch { return false }
-}
+export { gpuCharacters }
 
 export default function Scene(props) {
   return <ContextRecovery><SceneView {...props}/></ContextRecovery>
