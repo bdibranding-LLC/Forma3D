@@ -311,3 +311,32 @@ test('with a shadow light, built materials take the shadow push from the plain v
  assert.equal(meshes[1].material,twoSided)
  unlit.dispose();swap.dispose()
 })
+
+test('the film finish and depth of field have WebGPU versions with the WebGL interfaces',async()=>{
+ const fx=await import('../src/screenNodes.js')
+ const calls=[]
+ const renderer={toneMapping:THREE.AgXToneMapping,outputColorSpace:THREE.SRGBColorSpace,target:null,
+  getDrawingBufferSize:size=>size.set(64,48),copyFramebufferToTexture:texture=>calls.push(['copy',texture.image.width,texture.image.height]),
+  getRenderTarget(){return this.target},setRenderTarget(target){this.target=target;calls.push(['target',target?target.width:0,target?target.samples:0])},
+  render(){calls.push(['quad',this.toneMapping,this.outputColorSpace])}}
+ const finish=fx.filmFinish(renderer)
+ finish.apply({enabled:false},1)
+ assert.equal(calls.length,0,'off: nothing is drawn')
+ finish.apply({enabled:true,grade:'silver',grain:.4,distortion:.5,vignette:.3},1)
+ assert.deepEqual(calls,[['copy',64,48],['quad',THREE.NoToneMapping,THREE.LinearSRGBColorSpace]])
+ assert.equal(renderer.toneMapping,THREE.AgXToneMapping,'the renderer settings are put back')
+ assert.equal(renderer.outputColorSpace,THREE.SRGBColorSpace)
+ finish.dispose()
+ calls.length=0
+ const focus=fx.scanFocus(renderer)
+ const camera=new THREE.PerspectiveCamera(30,64/48,.1,50)
+ let drawn=0
+ focus.render(camera,{aperture:8,focus:2},()=>{drawn++;assert.ok(renderer.target,'the scene is drawn into the effect target')})
+ assert.equal(drawn,1)
+ // A small view is drawn at twice the size, with four samples per pixel.
+ assert.deepEqual(calls,[['target',128,4],['target',0,0],['quad',THREE.AgXToneMapping,THREE.SRGBColorSpace]])
+ renderer.target={}
+ focus.render(camera,{aperture:8,focus:2},()=>drawn++)
+ assert.equal(drawn,2,'inside another target the scene is drawn plainly')
+ focus.dispose()
+})
