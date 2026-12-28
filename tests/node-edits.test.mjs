@@ -6,6 +6,7 @@ import {addNodeEdit,removeNodeEdit,nodeEdits,copyNodeEdits,sourceMaterial} from 
 import {polish,discFinish,cutStone} from '../src/piercingPreview.js'
 import {previewOptics,setEyeColor} from '../src/portraitOptics.js'
 import {surfaceWeather} from '../src/weatherSurfaces.js'
+import {previewDiffusion} from '../src/portraitDiffusion.js'
 import {createHairDye} from '../src/strandColor.js'
 import {lightUniforms,prepareLighting} from '../src/studioLighting.js'
 import {prepareMeshyReference} from '../src/meshyReferenceMaterial.js'
@@ -152,12 +153,46 @@ test('jewelry finishes, eye optics and rain each describe a WebGPU version that 
  for(const mesh of scene.children)assert.equal(nodeEdits(mesh.material).length,0,mesh.name+' is dry again')
 })
 
+test('skin lighting wraps the lighting model for WebGPU, with cavity light and scan roughness when asked',async()=>{
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const head=(portrait,extra={})=>{
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),standard({name:'Head sculpt',...extra}))
+  const count=mesh.geometry.attributes.position.count,values=()=>new THREE.BufferAttribute(new Float32Array(count).fill(.5),1)
+  mesh.material.userData.formaPortrait=portrait
+  mesh.geometry.setAttribute(portrait==='scan-v1'?'_forma_skin':'_forma_sss',values())
+  if(portrait==='scan-v1')mesh.geometry.setAttribute('_forma_roughness',values())
+  return mesh
+ }
+ const skin=head('skin-v1'),scan=head('scan-v1'),nose=head('skin-v1',{roughnessMap:new THREE.Texture()}),plain=head('other')
+ nose.material.userData.formaNasalCavity=1
+ const root=new THREE.Group().add(skin,scan,nose,plain)
+ previewDiffusion(root)
+ previewDiffusion(root)
+ assert.deepEqual([skin,scan,nose,plain].map(mesh=>nodeEdits(mesh.material).length),[1,1,1,0],'prepared once each')
+ assert.equal(nodeEdits(skin.material)[0].roughness,undefined)
+ assert.equal(typeof nodeEdits(scan.material)[0].roughness,'function')
+
+ // The edit changes direct light always, and the occlusion step only for a cavity map.
+ const calls=[],fake=()=>({direct(){calls.push('direct')},indirect(){calls.push('indirect')}})
+ const wrapped=material=>{const model=fake(),{direct,indirect}=model;nodeEdits(material)[0].lighting({},model,{});return [model.direct!==direct,model.indirect!==indirect]}
+ assert.deepEqual(wrapped(skin.material),[true,false])
+ assert.deepEqual(wrapped(nose.material),[true,true])
+
+ const built=nodeMaterial(skin.material)
+ assert.notEqual(built.setupLightingModel,Object.getPrototypeOf(built).setupLightingModel)
+ assert.equal(built.roughnessNode,null)
+ assert.ok(nodeMaterial(scan.material).roughnessNode)
+ const model=built.setupLightingModel({})
+ assert.equal(typeof model.direct,'function')
+ assert.ok(Object.hasOwn(model,'direct'),'the model built for this material carries the skin response')
+})
+
 // A new onBeforeCompile on a studio material would silently do nothing under
 // WebGPU. Each file that edits a shader must say how it is handled.
 test('every file that edits a WebGL shader is either ported to nodes or listed as still to do',()=>{
  const ported=['cheekShading.js','lowerLip.js','meshyReferenceMaterial.js','strandColor.js','scalpShading.js','studioLighting.js','irisColor.js',
-  'piercingPreview.js','portraitOptics.js','weatherSurfaces.js']
- const pending=['portraitDiffusion.js','portraitInspect.js','Motion.jsx']
+  'piercingPreview.js','portraitOptics.js','weatherSurfaces.js','portraitDiffusion.js']
+ const pending=['portraitInspect.js','Motion.jsx']
  const found=readdirSync(new URL('../src/',import.meta.url)).filter(name=>/\.jsx?$/.test(name)&&
   /\.onBeforeCompile\s*=/.test(readFileSync(new URL('../src/'+name,import.meta.url),'utf8')))
  assert.deepEqual(found.sort(),[...ported,...pending].sort())

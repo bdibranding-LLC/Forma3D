@@ -60,6 +60,14 @@ export function nodeMaterial(source){
   for(const edit of newestFirst)if(edit.normal)mapped=edit.normal(t,mapped,t.normalView,shared.get(edit))
   material.normalNode=mapped
  }
+ if(has('lighting')){
+  const setup=material.setupLightingModel
+  material.setupLightingModel=function(builder){
+   const model=setup.call(this,builder)
+   for(const edit of list)if(edit.lighting)edit.lighting(t,model,shared.get(edit))
+   return model
+  }
+ }
  if(has('light')){
   // These sit just before the end of the WebGL shader, where a later wrapper
   // adds its code after the earlier ones: oldest first.

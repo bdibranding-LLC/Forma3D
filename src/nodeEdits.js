@@ -9,6 +9,8 @@
 //   alpha(t, value, shared)             -> value
 //   roughness(t, value, shared)         -> value
 //   normal(t, mapped, surface, shared)  -> view-space normal
+//   lighting(t, model, shared)          wraps methods of three's lighting model
+//        in place, to change how each light or the occlusion is applied.
 //   light(t, lit, surface, shared)      -> lit colour, before tone mapping.
 //        surface is {rgb, roughness, metalness}: the finished surface values.
 // `shared` is one object per edit, for a value its parts have in common.
