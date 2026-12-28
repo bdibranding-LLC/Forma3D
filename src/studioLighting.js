@@ -66,6 +66,14 @@ function setUniforms(u, profile) {
 // of the two softboxes. It follows the view and the actual eye normal.
 function cornea(material, uniforms) {
   material.roughness = .31
+  // The same two reflections for WebGPU. Keep the numbers in step with the shader below.
+  addNodeEdit(material, { stage: 'map', light(t, lit) {
+    const ray = t.reflect(t.positionViewDirection.negate(), t.normalView)
+    const keySpot = t.smoothstep(.965, .989, t.dot(ray, t.uniform(uniforms.keyDirection.value)))
+    const fillSpot = t.smoothstep(.954, .99, t.dot(ray, t.uniform(uniforms.fillDirection.value)))
+    return lit.add(t.uniform(uniforms.keyLight.value).mul(keySpot).mul(.58))
+      .add(t.uniform(uniforms.fillLight.value).mul(fillSpot).mul(.28))
+  } })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = `

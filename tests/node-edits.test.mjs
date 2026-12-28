@@ -199,3 +199,47 @@ test('every file that edits a WebGL shader is either ported to nodes or listed a
  for(const name of ported.filter(name=>name!=='irisColor.js'))
   assert.match(readFileSync(new URL('../src/'+name,import.meta.url),'utf8'),/addNodeEdit\(/,name)
 })
+
+test('a WebGPU frame swaps in node versions of edited materials and puts the originals back',async()=>{
+ const {nodeSwap}=await import('../src/nodeSwap.js')
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const plain=standard(),edited=standard({color:0x804020})
+ const edit=addNodeEdit(edited,{stage:'map',color:(t,rgb)=>rgb.mul(.5)})
+ const root=new THREE.Group()
+ const a=new THREE.Mesh(new THREE.BufferGeometry(),plain),b=new THREE.Mesh(new THREE.BufferGeometry(),[plain,edited])
+ root.add(a,b)
+ let built=0
+ const swap=nodeSwap(source=>{built++;return nodeMaterial(source)})
+ let seen
+ assert.equal(swap.draw(root,()=>{seen=b.material[1]}),1,'only the mesh with an edited material changes')
+ assert.ok(seen.isNodeMaterial&&seen.colorNode)
+ assert.equal(a.material,plain)
+ assert.equal(b.material[1],edited,'the WebGL material is back after the frame')
+ edited.color.set(0x112233);edited.roughness=.2
+ swap.draw(root,()=>{assert.equal(b.material[1],seen,'the same node material is reused')})
+ assert.equal(built,1)
+ assert.equal(seen.color.getHex(),0x112233)
+ assert.equal(seen.roughness,.2)
+ removeNodeEdit(edited,edit)
+ addNodeEdit(edited,{stage:'dye',color:(t,rgb)=>rgb})
+ swap.draw(root,()=>{assert.notEqual(b.material[1],seen,'a changed edit list builds a new material')})
+ assert.equal(built,2)
+ assert.throws(()=>swap.draw(root,()=>{throw Error('lost')}),/lost/)
+ assert.equal(b.material[1],edited,'the originals return even when drawing fails')
+ swap.dispose()
+})
+
+test('the studio eye reflections and iris tint have node versions',async()=>{
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const {applyIrisColor}=await import('../src/irisColor.js')
+ const group=new THREE.Group()
+ const eye=new THREE.Mesh(new THREE.BufferGeometry(),standard({name:'Eye_L',map:new THREE.Texture()}))
+ eye.name='Eye_L'
+ group.add(eye)
+ prepareLighting(group,true,lightUniforms())
+ assert.equal(nodeEdits(eye.material).length,1)
+ assert.ok(nodeMaterial(eye.material).outputNode,'softbox reflections')
+ applyIrisColor(group,'#3366aa')
+ assert.equal(nodeEdits(eye.material).length,2)
+ assert.ok(nodeMaterial(eye.material).colorNode,'iris tint')
+})

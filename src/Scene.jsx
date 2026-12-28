@@ -55,6 +55,7 @@ import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
 import { createRenderer } from './gpuRenderer.js'
+import { nodeSwap } from './nodeSwap.js'
 import { modelBytes } from './modelBytes.js'
 import { sharedModel } from './sharedModel.js'
 import ContextRecovery from './ContextRecovery.jsx'
@@ -299,9 +300,12 @@ export function createSceneAssembly(assembly) {
   return createViewer(null, assembly.report, noop, noop, noop, assembly.necklace, null, assembly.piercing, {assembly})
 }
 
-function createViewer(container, report, setLoading, onHairlineReady, setFitting, necklaceNotice, handle, piercingNotice, {quality,antialias,shadows,fps,assembly,gpuRenderer}) {
+function createViewer(container, report, setLoading, onHairlineReady, setFitting, necklaceNotice, handle, piercingNotice, {quality,antialias,shadows,fps,assembly,gpuRenderer,gpuNodes}) {
   // The object view can be handed a WebGPU renderer that is already started.
   const renderer = assembly ? null : gpuRenderer ?? new THREE.WebGLRenderer({ alpha: true, antialias })
+  // With WebGPU, materials that carry shader edits are drawn as their node versions.
+  const swap = gpuRenderer && gpuNodes ? nodeSwap(gpuNodes.nodeMaterial) : null
+  const render = () => swap ? swap.draw(scene, () => renderer.render(scene,camera)) : renderer.render(scene,camera)
   const resolution = renderer && viewportResolution(renderer,quality,draw)
   resolution?.apply()
   const ready = frameGate(fps)
@@ -481,7 +485,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       const preview = draft && entries.get(draft.key)
       paintScan(draft,preview?.group,preview?.walk?.time,() => {
         if (state.onWalkReady) trackDetail(state.view,models,camera,controls)
-        inspectPiercing(state.piercingControl,entry,entries,groom,()=>renderer.render(scene,camera))
+        inspectPiercing(state.piercingControl,entry,entries,groom,render)
       })
       for (const model of entries.values()) {
         if (model.walk && state.rigMode) {
@@ -1176,6 +1180,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     delete canvas.checkGarmentClipping
     delete canvas.garmentForExport
     if (!assembly) studio.dispose()
+    swap?.dispose()
     renderer?.dispose()
     renderer?.forceContextLoss?.()
     canvas.remove()
@@ -1242,6 +1247,13 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
 }
 
+// Not a setting yet: characters under WebGPU are still missing hair strands
+// and the full-screen effects. Set forma3d-gpu-characters to 1 in the page's
+// local storage, with the WebGPU setting on, to try them.
+function gpuCharacters() {
+  try { return globalThis.localStorage?.getItem('forma3d-gpu-characters') === '1' } catch { return false }
+}
+
 export default function Scene(props) {
   return <ContextRecovery><SceneView {...props}/></ContextRecovery>
 }
@@ -1249,7 +1261,8 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
  const t=useText()
   const {quality, antialias, shadows, fps, webgpu} = usePreferences()
   // Only object projects use WebGPU: they have no custom shaders to port.
-  const gpu = !!webgpu && project.mode === 'object'
+  // Characters can be tried with it through a developer switch (trialSwitch below).
+  const gpu = !!webgpu && (project.mode === 'object' || gpuCharacters())
   const [started, start] = useState(0)
   const handle = useRef(null)
   const host = useRef(null)
@@ -1264,11 +1277,11 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
   useLayoutEffect(() => { hairlineReady.current = onHairlineReady }, [onHairlineReady])
   useLayoutEffect(() => {
     let closed = false
-    function open(gpuRenderer) {
+    function open(gpuRenderer, gpuNodes) {
       try {
         viewer.current = createViewer(host.current, message => issue.current?.(message), setLoading,
           info => hairlineReady.current?.(info), setFitting, setNecklaceNotice, handle, setPiercingNotice,
-          {quality, antialias, shadows, fps, gpuRenderer})
+          {quality, antialias, shadows, fps, gpuRenderer, gpuNodes})
         host.current.dataset.renderer = gpuRenderer ? 'webgpu' : 'webgl'
       } catch (error) {
         issue.current?.('3D preview needs WebGL 2. Enable hardware acceleration or use a different browser.')
@@ -1277,13 +1290,14 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
     if (gpu) {
       // Starting WebGPU takes a moment. The other effects run again once the
       // viewer exists. A WebGL result is released and made the usual way.
-      createRenderer({webgpu: true, alpha: true, antialias}).then(({renderer, kind}) => {
+      Promise.all([createRenderer({webgpu: true, alpha: true, antialias}),
+        gpuCharacters() ? import('./nodeMaterials.js').catch(() => null) : null]).then(([{renderer, kind}, gpuNodes]) => {
         if (closed || kind !== 'webgpu') {
           renderer.dispose()
           renderer.forceContextLoss?.()
         }
         if (closed) return
-        open(kind === 'webgpu' ? renderer : undefined)
+        open(kind === 'webgpu' ? renderer : undefined, gpuNodes)
         start(n => n + 1)
       })
     } else open()
