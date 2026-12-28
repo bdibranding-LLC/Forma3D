@@ -835,11 +835,22 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     }
   }
 
-  function syncFace(entry) {
+  // While a sculpt slider is dragged, each step only moves vertices. Normals
+  // follow once the drag pauses, so a single change still lands in one pass.
+  let sculptAt = -Infinity, sculptTimer
+  function syncFace(entry, settle = false) {
     if(!entry?.group)return
     const s=sculptFor(state.project)
     const tinted=applySkinTone(entry.group,s.skinTone)
-    const moved=applySculpt(entry,state.project)
+    const now=performance.now()
+    const moved=applySculpt(entry,state.project,!settle&&now-sculptAt<300)
+    if(moved&&!settle)sculptAt=now
+    clearTimeout(sculptTimer)
+    if(entry.sculptPending)sculptTimer=setTimeout(()=>{
+      if(disposed||entries.get(STUDIO)!==entry)return
+      syncFace(entry,true)
+      draw()
+    },160)
     const hair=syncFaceHair(entry,s,state.project,state.wire)
     if(tinted||moved||hair)studio.invalidate()
   }
@@ -1166,6 +1177,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     canvas.removeEventListener('pointerup', endPick)
     resolution?.dispose()
     clearTimeout(dragTimer)
+    clearTimeout(sculptTimer)
     observer?.disconnect()
     cancelAnimationFrame(frame)
     releaseKeys?.()
