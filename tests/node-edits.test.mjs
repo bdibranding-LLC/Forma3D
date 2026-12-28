@@ -286,3 +286,28 @@ test('the floor shadow under the shoes has a WebGPU version',async()=>{
  assert.equal(node.depthWrite,false)
  assert.equal(node.transparent,true)
 })
+
+test('with a shadow light, built materials take the shadow push from the plain vertex normal, as WebGL does',async()=>{
+ const {nodeSwap}=await import('../src/nodeSwap.js')
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const edited=standard(),twoSided=standard({side:THREE.DoubleSide}),plain=standard()
+ addNodeEdit(edited,{stage:'map',color:(t,rgb)=>rgb})
+ const mesh=m=>new THREE.Mesh(new THREE.BufferGeometry(),m)
+ const meshes=[mesh(edited),mesh(twoSided),mesh(plain)]
+ const without=new THREE.Group().add(mesh(edited),mesh(twoSided))
+ const unlit=nodeSwap(nodeMaterial)
+ assert.equal(unlit.draw(without,()=>{
+  assert.equal(without.children[0].material.receivedShadowPositionNode,null)
+ }),1,'with no shadow light only the edited material is swapped')
+ const light=new THREE.DirectionalLight()
+ light.castShadow=true
+ const root=new THREE.Group().add(light,...meshes)
+ const swap=nodeSwap(nodeMaterial)
+ assert.equal(swap.draw(root,()=>{
+  assert.ok(meshes[0].material.receivedShadowPositionNode,'edited')
+  assert.ok(meshes[1].material.isNodeMaterial&&meshes[1].material.receivedShadowPositionNode,'two-sided')
+  assert.equal(meshes[2].material,plain,'a plain one-sided material is left to three')
+ }),2)
+ assert.equal(meshes[1].material,twoSided)
+ unlit.dispose();swap.dispose()
+})

@@ -6,6 +6,7 @@
 // `build` is nodeMaterial() from nodeMaterials.js, loaded only for WebGPU.
 import {nodeEdits,nodeVersion} from './nodeEdits.js'
 
+const DoubleSide=2
 const colors=['color','emissive','sheenColor','specularColor','attenuationColor']
 const values=['roughness','metalness','opacity','emissiveIntensity','envMapIntensity','aoMapIntensity','bumpScale',
  'alphaTest','visible','transparent','depthWrite','depthTest','side','wireframe','flatShading',
@@ -21,13 +22,14 @@ function sync(material,source){
 
 export function nodeSwap(build){
  const made=new WeakMap(),all=new Set()
+ let shadow
  // A material with a whole WebGPU version of its own, one per variant.
  function whole(source,version,mesh){
   const key=version.variant?.(mesh)??''
   if(!made.has(source))made.set(source,new Map())
   const variants=made.get(source)
   if(!variants.has(key)){
-   const material=build(source,mesh)
+   const material=build(source,mesh,{shadow})
    variants.set(key,material)
    all.add(material)
   }
@@ -38,12 +40,13 @@ export function nodeSwap(build){
   const version=nodeVersion(source)
   if(version)return whole(source,version,mesh)
   const edits=nodeEdits(source)
-  if(!edits.length)return source
+  // A two-sided surface needs the shadow correction in nodeMaterials.js too.
+  if(!edits.length&&!(shadow&&source.isMeshStandardMaterial&&source.side===DoubleSide))return source
   let entry=made.get(source)
   // A recompiled source, or an edit added or removed, needs a new material.
   if(!entry||entry.version!==source.version||entry.count!==edits.length||entry.last!==edits.at(-1)){
    if(entry){entry.material.dispose();all.delete(entry.material)}
-   entry={material:build(source),version:source.version,count:edits.length,last:edits.at(-1)}
+   entry={material:build(source,mesh,{shadow}),version:source.version,count:edits.length,last:edits.at(-1)}
    made.set(source,entry)
    all.add(entry.material)
   }else sync(entry.material,source)
@@ -52,6 +55,8 @@ export function nodeSwap(build){
  return {
   draw(root,render){
    const restore=[]
+   // The studio has one light that casts a shadow, and it stays in the scene.
+   if(!shadow)root.traverse(node=>{if(!shadow&&node.isDirectionalLight&&node.castShadow)shadow=node.shadow})
    root.traverse(node=>{
     if(!node.isMesh||!node.material)return
     const before=node.material

@@ -4,7 +4,20 @@ import {MeshStandardNodeMaterial,MeshPhysicalNodeMaterial,MeshBasicNodeMaterial,
 import * as t from 'three/tsl'
 import {nodeEdits,nodeVersion,stages,linkNodeMaterial} from './nodeEdits.js'
 
-export function nodeMaterial(source,mesh){
+// `shadow` is the shadow of the light that casts one, when there is one.
+export function nodeMaterial(source,mesh,{shadow}={}){
+ if(nodeVersion(source))return build(source,mesh)
+ const material=build(source,mesh)
+ // WebGL pushes a surface along its plain vertex normal before the shadow
+ // test (the light's normalBias). Three's WebGPU path pushes along the shaded
+ // normal, which is turned round on the back of a two-sided surface: the beard
+ // then loses the shadow of the head beneath it. Push the WebGL way.
+ if(shadow)material.receivedShadowPositionNode=t.positionWorld.add(
+  t.normalWorldGeometry.sub(t.normalWorld).mul(t.reference('normalBias','float',shadow)))
+ return material
+}
+
+function build(source,mesh){
  const version=nodeVersion(source)
  if(version){
   const material=version.build({t,MeshBasicNodeMaterial,ShadowNodeMaterial},mesh)
