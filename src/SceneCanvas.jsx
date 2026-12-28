@@ -90,13 +90,19 @@ function groundGrid() {
   return grid
 }
 
-// `gpu` is {renderer, nodeMaterial, filmFinish, scanFocus} when the view is
+// `gpu` is {renderer, nodeMaterial, filmFinish, scanFocus, displayFog} when the view is
 // drawn with WebGPU: a started renderer and the WebGPU versions of the effects.
 function createEditor(host, {quality,antialias,shadows,fps,gpu}, callbacks) {
   const renderer = gpu?.renderer ?? new THREE.WebGLRenderer({alpha:true, antialias})
   // With WebGPU, materials that carry shader edits are drawn as their node versions.
   const swap = gpu ? nodeSwap(gpu.nodeMaterial) : null
-  const drawScene = () => swap ? swap.draw(scene, () => renderer.render(scene, camera)) : renderer.render(scene, camera)
+  // WebGPU fog is mixed the way WebGL mixes it, so both renderers look alike.
+  const fogNode = gpu?.displayFog?.(renderer)
+  function drawScene() {
+    if (!swap) return renderer.render(scene, camera)
+    if (fogNode) scene.fogNode = fogNode(scene.fog)
+    swap.draw(scene, () => renderer.render(scene, camera))
+  }
   const frames = sceneFrames(fps,(now,changed)=>{frameStats.begin(renderer);return advance(now,changed)},
     playing=>{try{paint(playing)}finally{frameStats.end(renderer)}})
   // look() redraws for a camera move. draw() also poses the actors again.
@@ -828,7 +834,7 @@ function SceneCanvasView(props) {
           renderer.forceContextLoss?.()
         }
         if (closed) return
-        open(ready ? {renderer, nodeMaterial:nodes.nodeMaterial, filmFinish:screen.filmFinish, scanFocus:screen.scanFocus} : undefined)
+        open(ready ? {renderer, nodeMaterial:nodes.nodeMaterial, filmFinish:screen.filmFinish, scanFocus:screen.scanFocus, displayFog:screen.displayFog} : undefined)
         start(n => n + 1)
       })
     } else open()

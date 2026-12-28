@@ -1,7 +1,7 @@
 // The two full-screen effects for WebGPU: the film finish (filmFinish.js) and
 // the portrait depth of field (scanFocus.js). Same interfaces as those files,
 // same numbers: keep them in step. Loaded only when WebGPU is in use.
-import {DepthTexture,FramebufferTexture,HalfFloatType,LinearFilter,LinearSRGBColorSpace,NoBlending,NoToneMapping,Vector2,Vector3,Vector4} from 'three'
+import {AgXToneMapping,DepthTexture,FramebufferTexture,HalfFloatType,LinearFilter,LinearSRGBColorSpace,Matrix3,NoBlending,NoToneMapping,SRGBColorSpace,Vector2,Vector3,Vector4} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,RenderTarget} from 'three/webgpu'
 import * as t from 'three/tsl'
 import {focusLens} from './scanFocus.js'
@@ -143,4 +143,52 @@ export function scanFocus(renderer){
   quad.render(renderer)
  }
  return {render,dispose(){target?.dispose();material?.dispose()}}
+}
+
+// WebGL mixes fog into the finished display colour, using the fog colour's
+// stored numbers as they are. Three's WebGPU renderer mixes fog earlier, before
+// tone mapping, which reads much thicker. This fog does the WebGL sum and then
+// undoes the display transform, so the renderer's own transform lands on it.
+// Only for AgX with sRGB output, the editor's look; otherwise three's fog stays.
+const inset=[.856627153315983,.137318972929847,.11189821299995,.0951212405381588,.761241990602591,.0767994186031903,.0482516061458583,.101439036467562,.811302368396859]
+const outset=[1.1271005818144368,-.1413297634984383,-.14132976349843826,-.11060664309660323,1.157823702216272,-.11060664309660294,-.016493938717834573,-.016493938717834257,1.2519364065950405]
+const toWide=[.6274,.0691,.0164,.3293,.9195,.0880,.0433,.0113,.8956],toNarrow=[1.6605,-.1246,-.0182,-.5876,1.1329,-.1006,-.0728,-.0083,1.1187]
+const matrix=e=>t.mat3(t.vec3(e[0],e[1],e[2]),t.vec3(e[3],e[4],e[5]),t.vec3(e[6],e[7],e[8]))
+const inverse=e=>matrix(new Matrix3().fromArray(e).invert().elements)
+const minEv=-12.47393,maxEv=4.026069
+// AgX's contrast curve, as three writes it.
+const curve=x=>{
+ const x2=x.mul(x),x4=x2.mul(x2)
+ return x4.mul(x2).mul(15.5).sub(x4.mul(x).mul(40.14)).add(x4.mul(31.96)).sub(x2.mul(x).mul(6.868)).add(x2.mul(.4298)).add(x.mul(.1191)).sub(.00232)
+}
+export function displayFog(renderer){
+ const made=new WeakMap()
+ const exposure=t.reference('toneMappingExposure','float',renderer)
+ function build(fog){
+  const color=t.reference('color','color',fog)
+  const factor=fog.isFogExp2?t.densityFogFactor(t.reference('density','float',fog))
+   :t.rangeFogFactor(t.reference('near','float',fog),t.reference('far','float',fog))
+  return t.Fn(()=>{
+   const shown=t.sRGBTransferOETF(t.agxToneMapping(t.output.rgb,exposure))
+   const mixed=t.sRGBTransferEOTF(t.mix(shown,t.vec3(color),factor.toFloat()).clamp(0,1))
+   const y=inverse(outset).mul(inverse(toNarrow).mul(mixed).max(0).pow(1/2.2)).toVar()
+   // The curve only rises, so halving the range finds where it gives y.
+   const low=t.vec3(0).toVar(),high=t.vec3(1).toVar()
+   t.Loop(14,()=>{
+    const middle=low.add(high).mul(.5).toVar()
+    const under=curve(middle).lessThan(y)
+    low.assign(t.select(under,middle,low))
+    high.assign(t.select(under,high,middle))
+   })
+   const light=t.exp2(low.add(high).mul(.5).mul(maxEv-minEv).add(minEv))
+   const linear=inverse(toWide).mul(inverse(inset).mul(light)).div(exposure)
+   // Nothing to undo where there is no fog: keep the colour exactly.
+   return t.vec4(t.select(factor.toFloat().lessThanEqual(0),t.output.rgb,linear),t.output.a)
+  })()
+ }
+ return fog=>{
+  if(!fog||renderer.toneMapping!==AgXToneMapping||renderer.outputColorSpace!==SRGBColorSpace)return null
+  if(!made.has(fog))made.set(fog,build(fog))
+  return made.get(fog)
+ }
 }

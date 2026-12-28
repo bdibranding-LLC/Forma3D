@@ -360,3 +360,18 @@ test('the scene sky and the walking foot shadow have WebGPU versions that build'
  assert.match(source,/setNodeVersion\(material,/)
  assert.match(readFileSync(new URL('../src/SceneCanvas.jsx',import.meta.url),'utf8'),/setNodeVersion\(material, /)
 })
+
+test('WebGPU fog is mixed the WebGL way for the editor look, and left to three otherwise',async()=>{
+ const {displayFog}=await import('../src/screenNodes.js')
+ const renderer={toneMapping:THREE.AgXToneMapping,outputColorSpace:THREE.SRGBColorSpace,toneMappingExposure:1}
+ const fogNode=displayFog(renderer)
+ const fog=new THREE.FogExp2('#aabbcc',.05),range=new THREE.Fog('#aabbcc',1,20)
+ assert.equal(fogNode(null),null)
+ const node=fogNode(fog)
+ assert.ok(node?.isNode)
+ assert.equal(fogNode(fog),node)
+ assert.ok(fogNode(range)?.isNode)
+ assert.notEqual(fogNode(range),node)
+ renderer.toneMapping=THREE.ACESFilmicToneMapping
+ assert.equal(fogNode(fog),null)
+})
