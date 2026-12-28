@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {createRenderer} from './gpuRenderer.js'
+import {nodeSwap} from './nodeSwap.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {bindStudio} from './studioMotion.js'
@@ -94,9 +96,10 @@ export function previewDriver(root,support,source,settings,file,gait){
  }
 }
 
-export async function performancePreview(canvas,prepared,getModels,signal){
+// With `webgpu` the preview is drawn with WebGPU when the computer supports it.
+export async function performancePreview(canvas,prepared,getModels,signal,{webgpu=false}={}){
  const {root,source,settings}=await readPreview(prepared,getModels,signal)
- let renderer,controls,observer
+ let renderer,controls,observer,swap
  const dispose=()=>{
   observer?.disconnect()
   controls?.dispose()
@@ -104,14 +107,19 @@ export async function performancePreview(canvas,prepared,getModels,signal){
   // Studio geometry is baked into private buffers. Only its textures belong
   // to the open scene and must survive closing a preview.
   if(source==='studio')root.traverse(o=>o.geometry?.dispose())
+  swap?.dispose()
   renderer?.dispose()
-  renderer?.forceContextLoss()
+  renderer?.forceContextLoss?.()
  }
  try{
   signal.throwIfAborted()
   const gait=prepared.body?.armMotion?.body==='native'?readMotionGLB(prepared.bytes).json.asset.extras?.formaGait:null
   const pose=previewDriver(root,prepared.support,source,settings,prepared.body,gait)
-  renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+  const made=await createRenderer({webgpu,canvas,alpha:true,antialias:true})
+  renderer=made.renderer
+  // The studio character's materials carry shader edits: draw their WebGPU versions.
+  if(made.kind==='webgpu')swap=nodeSwap((await import('./nodeMaterials.js')).nodeMaterial)
+  signal.throwIfAborted()
   renderer.setPixelRatio(Math.min(1.5,devicePixelRatio))
   const scene=new T.Scene()
   const key=new T.DirectionalLight(0xffead4,2.15)
@@ -124,7 +132,7 @@ export async function performancePreview(canvas,prepared,getModels,signal){
   const camera=new T.OrthographicCamera(-1,1,1,-1,.001,span*20)
   camera.position.copy(center);camera.position.z+=span*4
   controls=new OrbitControls(camera,canvas)
-  const draw=()=>renderer.render(scene,camera)
+  const draw=()=>swap?swap.draw(scene,()=>renderer.render(scene,camera)):renderer.render(scene,camera)
   let closeUp=false
   function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight

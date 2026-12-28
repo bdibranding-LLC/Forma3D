@@ -71,6 +71,7 @@ export function PlaceDialog({p,projects,open,create,place}){
 export function AssetThumb({p,assets,large=false}){
  const [url,setURL]=useState(null)
  const node=useRef()
+ const {webgpu}=usePreferences()
  const template=p.source==='brandon'
  const Icon=p.mode==='environment'?Mountain:p.mode==='object'?Box:UserRound
  useEffect(()=>{
@@ -79,7 +80,7 @@ export function AssetThumb({p,assets,large=false}){
   const observer=new IntersectionObserver(entries=>{
    if(!entries.some(entry=>entry.isIntersecting))return
    observer.disconnect()
-   import('./sceneThumbnail.js').then(module=>module.thumbnail(p,controller.signal,large))
+   import('./sceneThumbnail.js').then(module=>module.thumbnail(p,controller.signal,large,webgpu))
     .then(src=>{if(src&&!controller.signal.aborted)setURL(src)}).catch(()=>{})
   })
   observer.observe(node.current)

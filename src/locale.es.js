@@ -3037,7 +3037,7 @@ export default {
  'VRM 1.0 holds the body and its skeleton as an avatar, resting with arms out. Movement is left out.':'VRM 1.0 guarda el cuerpo y su esqueleto como avatar, en reposo con los brazos extendidos. El movimiento no se incluye.',
  'The body file is missing.':'Falta el archivo del cuerpo.',
  'WebGPU (experimental)':'WebGPU (experimental)',
- 'Draw the 3D views with WebGPU when this computer supports it. A few small previews still use WebGL.':'Dibuja las vistas 3D con WebGPU cuando este equipo lo admite. Algunas vistas previas pequeñas siguen usando WebGL.',
+ 'Draw the 3D views and previews with WebGPU when this computer supports it.':'Dibuja las vistas 3D y las vistas previas con WebGPU cuando este equipo lo admite.',
  'Drawn with WebGPU':'Dibujado con WebGPU',
  'Pose presets':'Poses guardadas',
  'Hair presets':'Peinados guardados',

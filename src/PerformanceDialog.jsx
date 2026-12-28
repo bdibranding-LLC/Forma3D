@@ -10,7 +10,7 @@ import DialogueControls from './DialogueControls.jsx'
 import './performanceDialog.css'
 
 export default function PerformanceDialog({initialMode,item,getModels,onGenerate,close,hint,linkedAudio}){
- const {language}=usePreferences(),s=translator(language),t=translator(language)
+ const {language,webgpu}=usePreferences(),s=translator(language),t=translator(language)
  const dialog=initialMode==='dialogue'
  const canvas=useRef(),job=useRef(),preview=useRef()
  const [prepared,ready]=useState(null),[attempt,retry]=useState(0)
@@ -23,7 +23,7 @@ export default function PerformanceDialog({initialMode,item,getModels,onGenerate
   async function load(){
    const [rig,module]=await Promise.all([prepareMotion(item,signal),import('./performancePreview.js')])
    signal.throwIfAborted()
-   const viewer=await module.performancePreview(canvas.current,rig,getModels,signal)
+   const viewer=await module.performancePreview(canvas.current,rig,getModels,signal,{webgpu})
    if(signal.aborted)return viewer.dispose()
    preview.current=viewer
    const scan=dialog&&scanLoop(rig.body)?.mouth

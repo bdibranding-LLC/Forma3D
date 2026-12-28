@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createRenderer} from './gpuRenderer.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {readMotionGLB,writeMotionGLB} from './motionGLB.js'
@@ -85,7 +86,8 @@ function stamp(ctx,stroke,[u,v],decals){
  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill()
 }
 function clear(ctx){ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)}
-export async function paintStudio(canvas,bytes,signal){
+// With `webgpu` the view is drawn with WebGPU when the computer supports it.
+export async function paintStudio(canvas,bytes,signal,{webgpu=false}={}){
  const {json}=readMotionGLB(bytes)
  const manager=new T.LoadingManager()
  manager.setURLModifier(uri=>{
@@ -103,7 +105,8 @@ export async function paintStudio(canvas,bytes,signal){
  })
  if(signal.aborted||!slots.size){disposeModel(root);throw Error('Choose a GLB with a named or indexed material.')}
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.001,5000)
- const renderer=new T.WebGLRenderer({canvas,antialias:true})
+ const {renderer}=await createRenderer({webgpu,canvas,antialias:true})
+ if(signal.aborted){renderer.dispose();renderer.forceContextLoss?.();disposeModel(root);signal.throwIfAborted()}
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
  scene.background=new T.Color(0x161922)
  scene.add(root,new T.HemisphereLight(0xffffff,0xc6c2df,1.85))
@@ -257,5 +260,5 @@ export async function paintStudio(canvas,bytes,signal){
  }
  return {select,slots:[...slots.values()].map(({i,name})=>({i,name})),hit,repaint,preview,decal,encode,
   orbit(enabled){controls.enableRotate=enabled;controls.mouseButtons.LEFT=enabled?T.MOUSE.ROTATE:null},
-  dispose(){observer.disconnect();controls.dispose();release();disposeModel(root);renderer.dispose();renderer.forceContextLoss()}}
+  dispose(){observer.disconnect();controls.dispose();release();disposeModel(root);renderer.dispose();renderer.forceContextLoss?.()}}
 }
