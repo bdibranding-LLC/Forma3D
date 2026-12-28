@@ -22,7 +22,7 @@ function sync(material,source){
 
 export function nodeSwap(build){
  const made=new WeakMap(),all=new Set()
- let shadow
+ let shadow,frame=0
  // A material with a whole WebGPU version of its own, one per variant.
  function whole(source,version,mesh){
   const key=version.variant?.(mesh)??''
@@ -51,12 +51,15 @@ export function nodeSwap(build){
    entry={material:build(source,mesh,{shadow}),version:source.version,count:edits.length,last:edits.at(-1)}
    made.set(source,entry)
    all.add(entry.material)
-  }else sync(entry.material,source)
+  }else if(entry.frame!==frame)sync(entry.material,source)
+  // Meshes that share a material need it brought up to date once a frame.
+  entry.frame=frame
   return entry.material
  }
  return {
   draw(root,render){
    const restore=[]
+   frame++
    // The studio has one light that casts a shadow, and it stays in the scene.
    if(!shadow)root.traverse(node=>{if(!shadow&&node.isDirectionalLight&&node.castShadow)shadow=node.shadow})
    root.traverse(node=>{
