@@ -68,3 +68,19 @@ test('mustache thickness selects the correct skin and never revives an absent mu
  assert.equal(sculptFor({}).mustacheThickness,55)
  for(const bad of [-1,101,1.5,null,'85'])assert.equal(validSculpt({mustacheThickness:bad}),false)
 })
+
+test('bent face hair carries the bounds three.js would compute',()=>{
+ const show=preview()
+ for(const sculpt of [{},{headWidth:60,eyeOpening:-40,browHeight:80,lipWidth:50,neckLength:30}]){
+  const meshes=show(sculpt)
+  for(const mesh of Object.values(meshes)){
+   const {boundingBox:box,boundingSphere:sphere}=mesh.geometry
+   const bent={min:box.min.toArray(),max:box.max.toArray(),center:sphere.center.toArray(),radius:sphere.radius}
+   mesh.geometry.computeBoundingBox()
+   mesh.geometry.computeBoundingSphere()
+   const {boundingBox:b,boundingSphere:s}=mesh.geometry
+   assert.deepEqual(bent,{min:b.min.toArray(),max:b.max.toArray(),center:s.center.toArray(),radius:s.radius})
+   assert.ok(bent.radius>0)
+  }
+ }
+})
