@@ -90,7 +90,7 @@ function groundGrid() {
   return grid
 }
 
-// `gpu` is {renderer, nodeMaterial, filmFinish, scanFocus, displayFog} when the view is
+// `gpu` is {renderer, nodeMaterial, filmFinish, scanFocus, displayFog, displayColor} when the view is
 // drawn with WebGPU: a started renderer and the WebGPU versions of the effects.
 function createEditor(host, {quality,antialias,shadows,fps,gpu}, callbacks) {
   const renderer = gpu?.renderer ?? new THREE.WebGLRenderer({alpha:true, antialias})
@@ -704,6 +704,7 @@ function createEditor(host, {quality,antialias,shadows,fps,gpu}, callbacks) {
       orbit.target.copy(target)
       weather.clear()
       scene.background=prior
+      scene.backgroundNode=null
       orbit.enabled=!state.directed
       rendering=false
       resolution.apply(false)
@@ -717,6 +718,8 @@ function createEditor(host, {quality,antialias,shadows,fps,gpu}, callbacks) {
       dynamics.clear()
       overlays.forEach(o=>{o.visible=false})
       scene.background=new THREE.Color(background)
+      // WebGPU would tone map the chosen colour; WebGL shows it as picked.
+      if(gpu?.displayColor)scene.backgroundNode=gpu.displayColor(renderer,scene.background)
       renderer.setPixelRatio(1)
       renderer.setSize(width,height,false)
       camera.aspect=width/height
@@ -833,7 +836,7 @@ function SceneCanvasView(props) {
           renderer.forceContextLoss?.()
         }
         if (closed) return
-        open(ready ? {renderer, nodeMaterial:nodes.nodeMaterial, filmFinish:screen.filmFinish, scanFocus:screen.scanFocus, displayFog:screen.displayFog} : undefined)
+        open(ready ? {renderer, nodeMaterial:nodes.nodeMaterial, filmFinish:screen.filmFinish, scanFocus:screen.scanFocus, displayFog:screen.displayFog, displayColor:screen.displayColor} : undefined)
         start(n => n + 1)
       })
     } else open()

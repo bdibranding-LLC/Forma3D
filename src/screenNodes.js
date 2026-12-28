@@ -177,6 +177,13 @@ export const undoAgx=t.Fn(([shown,exposure])=>{
  const light=t.exp2(low.add(high).mul(.5).mul(maxEv-minEv).add(minEv))
  return inverse(toWide).mul(inverse(inset).mul(light)).div(exposure)
 })
+// WebGL clears the frame to a background colour as it is, without tone
+// mapping. Three's WebGPU renderer tone maps the background with the rest, so
+// the colour is prepared to come out unchanged. Null when nothing needs undoing.
+export function displayColor(renderer,color){
+ if(renderer.toneMapping!==AgXToneMapping||renderer.outputColorSpace!==SRGBColorSpace)return null
+ return t.vec4(undoAgx(t.vec3(t.reference('color','color',{color})),t.reference('toneMappingExposure','float',renderer)),1)
+}
 export function displayFog(renderer){
  const made=new WeakMap()
  const exposure=t.reference('toneMappingExposure','float',renderer)
