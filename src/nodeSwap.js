@@ -1,9 +1,10 @@
 // Draws a scene with WebGPU while the scene itself keeps its WebGL materials.
-// For one frame, every material that has shader edits (nodeEdits.js) is
-// replaced by its WebGPU version, then put back. Code that reads or changes
-// mesh.material between frames keeps seeing the material it has always seen.
+// For one frame, every material that has shader edits or a WebGPU version of
+// its own (nodeEdits.js) is replaced by that version, then put back. Code that
+// reads or changes mesh.material between frames keeps seeing the material it
+// has always seen.
 // `build` is nodeMaterial() from nodeMaterials.js, loaded only for WebGPU.
-import {nodeEdits} from './nodeEdits.js'
+import {nodeEdits,nodeVersion} from './nodeEdits.js'
 
 const colors=['color','emissive','sheenColor','specularColor','attenuationColor']
 const values=['roughness','metalness','opacity','emissiveIntensity','envMapIntensity','aoMapIntensity','bumpScale',
@@ -20,8 +21,22 @@ function sync(material,source){
 
 export function nodeSwap(build){
  const made=new WeakMap(),all=new Set()
- function pick(source){
+ // A material with a whole WebGPU version of its own, one per variant.
+ function whole(source,version,mesh){
+  const key=version.variant?.(mesh)??''
+  if(!made.has(source))made.set(source,new Map())
+  const variants=made.get(source)
+  if(!variants.has(key)){
+   const material=build(source,mesh)
+   variants.set(key,material)
+   all.add(material)
+  }
+  return variants.get(key)
+ }
+ function pick(source,mesh){
   if(!source||source.isNodeMaterial)return source
+  const version=nodeVersion(source)
+  if(version)return whole(source,version,mesh)
   const edits=nodeEdits(source)
   if(!edits.length)return source
   let entry=made.get(source)
@@ -40,7 +55,7 @@ export function nodeSwap(build){
    root.traverse(node=>{
     if(!node.isMesh||!node.material)return
     const before=node.material
-    const after=Array.isArray(before)?before.map(pick):pick(before)
+    const after=Array.isArray(before)?before.map(m=>pick(m,node)):pick(before,node)
     if(Array.isArray(before)?after.some((m,i)=>m!==before[i]):after!==before){
      restore.push(node,before)
      node.material=after

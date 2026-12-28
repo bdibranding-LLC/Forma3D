@@ -44,6 +44,17 @@ export function linkNodeMaterial(node,source){
 export function sourceMaterial(material){
  return sources.get(material)??material
 }
+// A material with a shader of its own, such as the hair strands, has no edits
+// to apply: it registers a whole WebGPU version instead.
+//   build(kit, mesh) -> node material. kit is {t, MeshBasicNodeMaterial}.
+//   variant(mesh)    -> a string, when meshes need different versions (optional).
+const versions=new WeakMap()
+export function setNodeVersion(material,version){
+ versions.set(material,version)
+}
+export function nodeVersion(material){
+ return versions.get(material)
+}
 // material.clone() does not carry the list.
 export function copyNodeEdits(from,to){
  edits.set(to,[...nodeEdits(from)])

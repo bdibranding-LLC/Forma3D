@@ -243,3 +243,31 @@ test('the studio eye reflections and iris tint have node versions',async()=>{
  assert.equal(nodeEdits(eye.material).length,2)
  assert.ok(nodeMaterial(eye.material).colorNode,'iris tint')
 })
+
+test('hair and beard strands have a whole WebGPU version, with a variant for chunks bent around the ear',async()=>{
+ const {makeGroom}=await import('../src/denseGroom.js')
+ const {nodeSwap}=await import('../src/nodeSwap.js')
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const {nodeVersion}=await import('../src/nodeEdits.js')
+ const chunk=()=>({positions:new Uint16Array(12),vectors:new Int8Array(16),colors:new Uint8Array(16),
+  bindings:new Uint16Array(8),indices:new Uint16Array(6),motion:6})
+ const data={low:[0,0,0],size:[1,1,1],roots:new Float32Array(3),strands:1,points:2,chunks:[chunk(),chunk()]}
+ for(const key of ['hair:studio-1','BeardFibers']){
+  const group=makeGroom(key,data,createHairDye())
+  const [plain,bent]=group.children
+  assert.ok(nodeVersion(plain.material),key)
+  bent.geometry.setAttribute('earBend',new THREE.BufferAttribute(new Int16Array(8),2))
+  const swap=nodeSwap(nodeMaterial)
+  const seen=[]
+  assert.equal(swap.draw(group,()=>seen.push(plain.material,bent.material)),2)
+  const [a,b]=seen
+  assert.ok(a.isMeshBasicNodeMaterial&&a.positionNode&&a.castShadowPositionNode&&a.colorNode,key)
+  assert.equal(a.side,THREE.DoubleSide)
+  // The beard shader has no ear bend, but a chunk that carries the attribute still gets its own material.
+  assert.notEqual(a,b,'one material per variant')
+  assert.equal(plain.material,bent.material,'the shared WebGL material is back')
+  swap.draw(group,()=>assert.equal(plain.material,a,'reused on the next frame'))
+  assert.equal(sourceMaterial(a),plain.material)
+  swap.dispose()
+ }
+})
