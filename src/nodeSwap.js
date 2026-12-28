@@ -9,7 +9,7 @@ import {nodeEdits,nodeVersion} from './nodeEdits.js'
 const DoubleSide=2
 const colors=['color','emissive','sheenColor','specularColor','attenuationColor']
 const values=['roughness','metalness','opacity','emissiveIntensity','envMapIntensity','aoMapIntensity','bumpScale',
- 'alphaTest','visible','transparent','depthWrite','depthTest','side','wireframe','flatShading',
+ 'alphaTest','visible','transparent','depthWrite','depthTest','side','wireframe','flatShading','fog',
  'clearcoat','clearcoatRoughness','sheen','sheenRoughness','transmission','thickness','ior',
  'map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap','envMap']
 
@@ -41,7 +41,9 @@ export function nodeSwap(build){
   if(version)return whole(source,version,mesh)
   const edits=nodeEdits(source)
   // A two-sided surface needs the shadow correction in nodeMaterials.js too.
-  if(!edits.length&&!(shadow&&source.isMeshStandardMaterial&&source.side===DoubleSide))return source
+  // Overlays drawn without tone mapping need their colours prepared for WebGPU.
+  const overlay=source.toneMapped===false&&(source.isMeshBasicMaterial||source.isLineBasicMaterial)
+  if(!edits.length&&!overlay&&!(shadow&&source.isMeshStandardMaterial&&source.side===DoubleSide))return source
   let entry=made.get(source)
   // A recompiled source, or an edit added or removed, needs a new material.
   if(!entry||entry.version!==source.version||entry.count!==edits.length||entry.last!==edits.at(-1)){
@@ -58,7 +60,7 @@ export function nodeSwap(build){
    // The studio has one light that casts a shadow, and it stays in the scene.
    if(!shadow)root.traverse(node=>{if(!shadow&&node.isDirectionalLight&&node.castShadow)shadow=node.shadow})
    root.traverse(node=>{
-    if(!node.isMesh||!node.material)return
+    if(!(node.isMesh||node.isLine)||!node.material)return
     const before=node.material
     const after=Array.isArray(before)?before.map(m=>pick(m,node)):pick(before,node)
     if(Array.isArray(before)?after.some((m,i)=>m!==before[i]):after!==before){

@@ -375,3 +375,28 @@ test('WebGPU fog is mixed the WebGL way for the editor look, and left to three o
  renderer.toneMapping=THREE.ACESFilmicToneMapping
  assert.equal(fogNode(fog),null)
 })
+
+test('editor overlays drawn without tone mapping are swapped for WebGPU versions that undo it',async()=>{
+ const {nodeMaterial,isOverlay}=await import('../src/nodeMaterials.js')
+ const {nodeSwap}=await import('../src/nodeSwap.js')
+ const handle=new THREE.MeshBasicMaterial({color:'#ff0000',toneMapped:false,transparent:true,opacity:.5,depthTest:false,fog:false})
+ const edge=new THREE.LineBasicMaterial({color:'#00ff00',toneMapped:false})
+ const plain=new THREE.MeshBasicMaterial({color:'#0000ff'})
+ assert.ok(isOverlay(handle)&&isOverlay(edge)&&!isOverlay(plain))
+ const scene=new THREE.Scene()
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(),handle),line=new THREE.LineSegments(new THREE.BufferGeometry(),edge)
+ const other=new THREE.Mesh(new THREE.BoxGeometry(),plain)
+ scene.add(mesh,line,other)
+ const swap=nodeSwap(nodeMaterial)
+ let seen
+ assert.equal(swap.draw(scene,()=>{seen=[mesh.material,line.material,other.material]}),2)
+ assert.ok(seen[0].isMeshBasicNodeMaterial&&seen[0].outputNode&&seen[0].depthTest===false&&seen[0].fog===false)
+ assert.ok(seen[1].isLineBasicNodeMaterial&&seen[1].outputNode)
+ assert.equal(seen[2],plain)
+ assert.equal(mesh.material,handle)
+ handle.opacity=.9;handle.color.set('#ffff00')
+ swap.draw(scene,()=>{assert.equal(mesh.material,seen[0])})
+ assert.equal(seen[0].opacity,.9)
+ assert.equal(seen[0].color.getHexString(),'ffff00')
+ swap.dispose()
+})

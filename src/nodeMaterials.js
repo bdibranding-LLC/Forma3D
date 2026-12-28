@@ -1,12 +1,20 @@
 // Builds the WebGPU material for a studio material from the edits listed in
 // nodeEdits.js. Loaded only when WebGPU is in use.
-import {MeshStandardNodeMaterial,MeshPhysicalNodeMaterial,MeshBasicNodeMaterial,ShadowNodeMaterial} from 'three/webgpu'
+import {MeshStandardNodeMaterial,MeshPhysicalNodeMaterial,MeshBasicNodeMaterial,LineBasicNodeMaterial,ShadowNodeMaterial} from 'three/webgpu'
 import * as t from 'three/tsl'
 import {nodeEdits,nodeVersion,stages,linkNodeMaterial} from './nodeEdits.js'
+import {undoAgx} from './screenNodes.js'
+
+// Editor overlays (move handles, selection boxes, the floor grid) are drawn
+// with tone mapping off in WebGL. Three's WebGPU renderer tone-maps the whole
+// frame, so their colours are prepared to come out of it unchanged. `shown`
+// takes the colour as WebGL would write it before its sRGB curve.
+const shown=color=>undoAgx(color,t.toneMappingExposure)
+export const isOverlay=source=>source.toneMapped===false&&!!(source.isMeshBasicMaterial||source.isLineBasicMaterial)
 
 // `shadow` is the shadow of the light that casts one, when there is one.
 export function nodeMaterial(source,mesh,{shadow}={}){
- if(nodeVersion(source))return build(source,mesh)
+ if(nodeVersion(source)||isOverlay(source))return build(source,mesh)
  const material=build(source,mesh)
  // WebGL pushes a surface along its plain vertex normal before the shadow
  // test (the light's normalBias). Three's WebGPU path pushes along the shaded
@@ -20,8 +28,16 @@ export function nodeMaterial(source,mesh,{shadow}={}){
 function build(source,mesh){
  const version=nodeVersion(source)
  if(version){
-  const material=version.build({t,MeshBasicNodeMaterial,ShadowNodeMaterial},mesh)
+  const material=version.build({t,MeshBasicNodeMaterial,ShadowNodeMaterial,shown},mesh)
   material.name=source.name
+  linkNodeMaterial(material,source)
+  return material
+ }
+ if(isOverlay(source)){
+  const material=source.isLineBasicMaterial?new LineBasicNodeMaterial():new MeshBasicNodeMaterial()
+  material.copy(source)
+  material.name=source.name
+  material.outputNode=t.vec4(shown(t.output.rgb),t.output.a)
   linkNodeMaterial(material,source)
   return material
  }

@@ -161,6 +161,22 @@ const curve=x=>{
  const x2=x.mul(x),x4=x2.mul(x2)
  return x4.mul(x2).mul(15.5).sub(x4.mul(x).mul(40.14)).add(x4.mul(31.96)).sub(x2.mul(x).mul(6.868)).add(x2.mul(.4298)).add(x.mul(.1191)).sub(.00232)
 }
+// The linear colour that AgX and the sRGB output will show as `shown`, which is
+// the wanted display colour with its sRGB curve removed.
+// A shader function: the loop below needs one around it to be written out.
+export const undoAgx=t.Fn(([shown,exposure])=>{
+ const y=inverse(outset).mul(inverse(toNarrow).mul(shown).max(0).pow(1/2.2)).toVar()
+ // The curve only rises, so halving the range finds where it gives y.
+ const low=t.vec3(0).toVar(),high=t.vec3(1).toVar()
+ t.Loop(14,()=>{
+  const middle=low.add(high).mul(.5).toVar()
+  const under=curve(middle).lessThan(y)
+  low.assign(t.select(under,middle,low))
+  high.assign(t.select(under,high,middle))
+ })
+ const light=t.exp2(low.add(high).mul(.5).mul(maxEv-minEv).add(minEv))
+ return inverse(toWide).mul(inverse(inset).mul(light)).div(exposure)
+})
 export function displayFog(renderer){
  const made=new WeakMap()
  const exposure=t.reference('toneMappingExposure','float',renderer)
@@ -171,17 +187,7 @@ export function displayFog(renderer){
   return t.Fn(()=>{
    const shown=t.sRGBTransferOETF(t.agxToneMapping(t.output.rgb,exposure))
    const mixed=t.sRGBTransferEOTF(t.mix(shown,t.vec3(color),factor.toFloat()).clamp(0,1))
-   const y=inverse(outset).mul(inverse(toNarrow).mul(mixed).max(0).pow(1/2.2)).toVar()
-   // The curve only rises, so halving the range finds where it gives y.
-   const low=t.vec3(0).toVar(),high=t.vec3(1).toVar()
-   t.Loop(14,()=>{
-    const middle=low.add(high).mul(.5).toVar()
-    const under=curve(middle).lessThan(y)
-    low.assign(t.select(under,middle,low))
-    high.assign(t.select(under,high,middle))
-   })
-   const light=t.exp2(low.add(high).mul(.5).mul(maxEv-minEv).add(minEv))
-   const linear=inverse(toWide).mul(inverse(inset).mul(light)).div(exposure)
+   const linear=undoAgx(mixed,exposure)
    // Nothing to undo where there is no fog: keep the colour exactly.
    return t.vec4(t.select(factor.toFloat().lessThanEqual(0),t.output.rgb,linear),t.output.a)
   })()

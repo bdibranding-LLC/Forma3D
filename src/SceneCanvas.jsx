@@ -67,7 +67,7 @@ function groundGrid() {
       }`,
   })
   // The same grid for WebGPU. Keep the numbers in step with the shader above.
-  setNodeVersion(material, {build({t, MeshBasicNodeMaterial}) {
+  setNodeVersion(material, {build({t, MeshBasicNodeMaterial, shown}) {
     const node = new MeshBasicNodeMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide, toneMapped:false, fog:false})
     const tiny = t.vec2(.000001)
     const lines = p => {
@@ -82,7 +82,7 @@ function groundGrid() {
     const color = t.mix(t.mix(t.vec3(.72,.81,.93), t.vec3(1,.52,.46), axes.y), t.vec3(.41,.7,1), axes.x)
     const alpha = t.max(grid, t.max(axes.x, axes.y).mul(.7)).mul(t.float(1).sub(t.smoothstep(.15, .94, offset.length())))
     // The WebGL shader writes display colours directly.
-    node.colorNode = t.vec4(t.sRGBTransferEOTF(color), alpha)
+    node.colorNode = t.vec4(shown(t.sRGBTransferEOTF(color)), alpha)
     return node
   }})
   const grid = new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2), material)
