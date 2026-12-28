@@ -4,6 +4,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {bodyModel,bodyTriangles,checkBodyMeasurements,checkColor,updateBodyTones,updateOutfitColors} from './bodyModel.js'
 import {createStudioLighting} from './studioLighting.js'
 import {inspectionPreview,faceViews} from './portraitInspect.js'
+import {nodeSwap} from './nodeSwap.js'
 import {previewSkin,retintPreviewSkin,refreshComplexion,unwrapHead} from './portraitAtlas.js'
 import {retintLipRim} from './mouthInterior.js'
 import {previewDiffusion} from './portraitDiffusion.js'
@@ -137,8 +138,10 @@ export function createBodyPreviewModel(){
 }
 
 // Rotate the camera, keeping the exported body in the editor's +Z front view.
-export function previewBody(canvas,quality='auto',status=()=>{}){
- const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true})
+// `gpu` is {renderer, nodeMaterial} when the preview is drawn with WebGPU.
+export function previewBody(canvas,quality='auto',status=()=>{},gpu){
+ const renderer=gpu?.renderer??new THREE.WebGLRenderer({canvas,alpha:true,antialias:true})
+ const swap=gpu?nodeSwap(gpu.nodeMaterial):null
  const pixelRatio=Math.min(devicePixelRatio,2)
  const resolution=viewportResolution(renderer,quality,draw)
  renderer.shadowMap.enabled=true
@@ -210,7 +213,8 @@ export function previewBody(canvas,quality='auto',status=()=>{}){
   camera.lookAt(focusPoint)
   camera.updateProjectionMatrix()
   photo?.track(camera,active,portrait?focusPoint:null)
-  renderer.render(scene,camera)
+  if(swap)swap.draw(scene,()=>renderer.render(scene,camera))
+  else renderer.render(scene,camera)
  }
  function update(next,focus=portrait,expression='neutral',amount=1,redraw=true,inspection){
   if(view!==inspection){
@@ -236,7 +240,7 @@ export function previewBody(canvas,quality='auto',status=()=>{}){
   return preview.triangles
  }
  function compare(poses,frames,tiles=new Map()){
-  if(!photo||!active||renderer.getContext().isContextLost())throw Error('Portrait preview unavailable.')
+  if(!photo||!active||renderer.getContext().isContextLost?.())throw Error('Portrait preview unavailable.')
   resolution.settle()
   const {parameters}=preview
   const original={portrait,pose,strength}
@@ -282,7 +286,7 @@ export function previewBody(canvas,quality='auto',status=()=>{}){
    canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null
    photo?.dispose();canvas.classList.remove('lit-photo')
    if(active)scene.remove(active)
-   preview.dispose();ground.geometry.dispose();ground.material.dispose();key.shadow.dispose();renderer.dispose()
+   preview.dispose();ground.geometry.dispose();ground.material.dispose();key.shadow.dispose();swap?.dispose();renderer.dispose()
   }
  }
 }

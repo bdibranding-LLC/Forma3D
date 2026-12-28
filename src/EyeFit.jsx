@@ -1,7 +1,8 @@
 import {translator} from './locale.js'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Check,Hand,LoaderCircle,Maximize,Minus,Plus,RefreshCw,Undo2} from 'lucide-react'
-import {DirectionalLight,HemisphereLight,OrthographicCamera,Scene,WebGLRenderer} from 'three'
+import {DirectionalLight,HemisphereLight,OrthographicCamera,Scene} from 'three'
+import {createRenderer} from './gpuRenderer.js'
 import {loadModel,disposeModel} from './Scene.jsx'
 import {measureAsset} from './gameInspection.js'
 import {usePreferences} from './preferences.jsx'
@@ -28,10 +29,11 @@ function projection(view,frame){
 
 function useHead(canvas,asset,yaw,frame){
  const [view,show]=useState(null),[failed,fail]=useState(false)
+ const {webgpu}=usePreferences()
  useEffect(()=>{
   const request=new AbortController(),{signal}=request
   let model,renderer,observer
-  loadModel(asset,signal).then(root=>{
+  loadModel(asset,signal).then(async root=>{
    if(signal.aborted)return disposeModel(root)
    model=root
    // Blender rotates around Z after converting glTF (x,y,z) to (x,-z,y).
@@ -47,7 +49,10 @@ function useHead(canvas,asset,yaw,frame){
    const camera=new OrthographicCamera(-1,1,1,-1,depth*.01,depth*4)
    camera.position.z=depth*2
    const target=canvas.current
-   renderer=new WebGLRenderer({canvas:target,antialias:true})
+   // WebGPU when the setting is on and the computer supports it.
+   const made=await createRenderer({webgpu,canvas:target,antialias:true})
+   if(signal.aborted){made.renderer.dispose();made.renderer.forceContextLoss?.();return}
+   renderer=made.renderer
    renderer.setPixelRatio(Math.min(devicePixelRatio,2))
    renderer.setClearColor(0x20232b)
    observer=new ResizeObserver(()=>{
@@ -61,9 +66,9 @@ function useHead(canvas,asset,yaw,frame){
    observer?.disconnect()
    if(model)disposeModel(model)
    renderer?.dispose()
-   renderer?.forceContextLoss()
+   renderer?.forceContextLoss?.()
   }
- },[asset,yaw])
+ },[asset,yaw,webgpu])
  const fit=useMemo(()=>projection(view,frame),[view,frame])
  useLayoutEffect(()=>{
   if(!view)return

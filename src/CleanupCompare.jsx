@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {RotateCcw} from 'lucide-react'
 import {activeScope,assetURL} from './workspaceSession.js'
 import {editorHeaders} from './editorSession.js'
+import {usePreferences} from './preferences.jsx'
 import './inspection.css'
 
 async function readModel(url,signal,request){
@@ -14,6 +15,7 @@ async function readModel(url,signal,request){
 
 export default function CleanupCompare({input,preview,s}){
  const host=useRef(null)
+ const {webgpu}=usePreferences()
  const [viewer,setViewer]=useState(null),[role,select]=useState('main'),[wire,setWire]=useState(false)
  const [failed,fail]=useState(false),[retry,reload]=useState(0)
  useEffect(()=>{
@@ -25,7 +27,7 @@ export default function CleanupCompare({input,preview,s}){
    view=await inspectionViewer(host.current,{levels:{
     main:signal=>readModel(assetURL(input.key),signal),
     clean:signal=>readModel('/api/cleanup/preview',signal,{...input,preview})
-   }},signal)
+   }},signal,{webgpu})
    if(signal.aborted)view.dispose()
    else setViewer(view)
   }

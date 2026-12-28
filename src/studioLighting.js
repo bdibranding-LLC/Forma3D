@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { addNodeEdit, setNodeVersion } from './nodeEdits.js'
 import { createPhotoEnvironment } from './photoEnvironment.js'
 
 // Directions are expressed in camera space to match the softboxes in
@@ -65,6 +66,14 @@ function setUniforms(u, profile) {
 // of the two softboxes. It follows the view and the actual eye normal.
 function cornea(material, uniforms) {
   material.roughness = .31
+  // The same two reflections for WebGPU. Keep the numbers in step with the shader below.
+  addNodeEdit(material, { stage: 'map', light(t, lit) {
+    const ray = t.reflect(t.positionViewDirection.negate(), t.normalView)
+    const keySpot = t.smoothstep(.965, .989, t.dot(ray, t.uniform(uniforms.keyDirection.value)))
+    const fillSpot = t.smoothstep(.954, .99, t.dot(ray, t.uniform(uniforms.fillDirection.value)))
+    return lit.add(t.uniform(uniforms.keyLight.value).mul(keySpot).mul(.58))
+      .add(t.uniform(uniforms.fillLight.value).mul(fillSpot).mul(.28))
+  } })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = `
@@ -109,6 +118,8 @@ export function prepareLighting(root, studio, uniforms, beardDye=null, nodes=nul
     if (material.name === 'Beard') {
       // Match the exported material's soft shoulder on pale scan patches.
       // Preserve hue, the underlying facial occlusion and the darker whiskers.
+      addNodeEdit(material, { stage: 'color', color: (t, rgb) =>
+        rgb.div(t.max(1, t.dot(rgb, t.vec3(.2126,.7152,.0722)).mul(1.25).add(.825))) })
       material.onBeforeCompile = shader => {
         shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
           #include <color_fragment>
@@ -120,6 +131,10 @@ export function prepareLighting(root, studio, uniforms, beardDye=null, nodes=nul
     if (beardDye && (material.name === 'Beard' || material.name === 'BeardUndercoat')) {
       const previous=material.onBeforeCompile
       const key=material.customProgramCacheKey()
+      addNodeEdit(material,{stage:'dye',color(t,rgb){
+        const dyed=t.uniform(beardDye.hairDye.value).mul(t.max(t.dot(rgb,t.vec3(.2126,.7152,.0722)),.0001).div(.13).pow(.4).clamp(.4,1.7))
+        return t.mix(rgb,dyed,t.reference('value','bool',beardDye.hasHairDye).toFloat())
+      }})
       material.onBeforeCompile=function(shader,renderer){
         previous.call(this,shader,renderer)
         shader.uniforms.hasFacialDye=beardDye.hasHairDye
@@ -176,6 +191,21 @@ function contactPlane() {
       #include <tonemapping_fragment>
     `)
   }
+  // The same floor for WebGPU. Keep the numbers in step with the shader above.
+  setNodeVersion(material, { build({ t, ShadowNodeMaterial }) {
+    const node = new ShadowNodeMaterial()
+    node.copy(material)
+    const ground = t.varying(t.vec2(t.positionGeometry.x, t.positionGeometry.y.negate()))
+    const soles = t.uniformArray(feet)
+    let contact = t.float(0)
+    for (let i = 0; i < 2; i++) {
+      const delta = ground.sub(soles.element(i)).div(t.vec2(.095, .155))
+      contact = contact.add(t.exp(t.dot(delta, delta).negate()))
+    }
+    const alpha = t.max(t.output.a, contact.mul(.86)).mul(t.float(1).sub(t.smoothstep(.35, 1, ground.length())))
+    node.outputNode = t.vec4(t.output.rgb, alpha)
+    return node
+  } })
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
   plane.rotation.x = -Math.PI / 2
   plane.visible = false

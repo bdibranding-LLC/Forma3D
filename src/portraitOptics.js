@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {addNodeEdit,sourceMaterial} from './nodeEdits.js'
 
 // One optical model for the editor and Unreal Custom nodes. Millimetres
 // in the reference eye. The two concentric interfaces approximate the
@@ -43,6 +44,46 @@ float wet=1.0-smoothstep(0.012,0.075+0.044*lake,margin);
 return mix(DryRoughness,0.085,max(wet,0.67*lake));
 `
 
+// The same two functions as nodes, for WebGPU. Keep them in step with the
+// text above, which also feeds the Unreal export.
+function irisNodes(t,tint){
+ const eyePos=t.positionView
+ const eyeView=t.select(t.cameraProjectionMatrix.element(2).w.equal(0),t.vec3(0,0,1),t.positionViewDirection)
+ const xy=t.uv().sub(.5).mul(t.vec2(11.8,-11.8))
+ const entry=t.vec3(xy,t.max(.01,t.dot(xy,xy).negate().add(7.85*7.85)).sqrt())
+ const outerN=entry.normalize()
+ const tx=t.dFdx(eyePos).normalize(),lx=t.dFdx(entry).normalize()
+ const tn=t.cross(tx,t.dFdy(eyePos)).normalize(),ln=t.cross(lx,t.dFdy(entry)).normalize()
+ const viewRay=lx.mul(t.dot(eyeView,tx)).add(t.cross(ln,lx).mul(t.dot(eyeView,t.cross(tn,tx))))
+  .add(outerN.mul(t.dot(eyeView,tn).abs())).normalize()
+ const cornealRay=t.refract(viewRay.negate(),outerN,1/1.376)
+ const along=t.dot(cornealRay,entry)
+ const shell=along.negate().sub(t.max(0,along.mul(along).sub(7.85*7.85).add(7.30*7.30)).sqrt())
+ const back=entry.add(cornealRay.mul(shell))
+ const fluidRay=t.refract(cornealRay,back.normalize(),1.376/1.336)
+ const point=back.xy.add(fluidRay.xy.mul(back.z.sub(4.55).div(t.max(.08,fluidRay.z.negate()))))
+ const radius=point.length()
+ const theta=t.atan(point.y,point.x.add(.00001))
+ const edge=xy.length().div(5.9),radial=radius.div(5.9)
+ const whorl=theta.add(theta.mul(11).add(radial.mul(7)).sin().mul(.013)).add(theta.mul(21).sub(radial.mul(2)).sin().mul(.009))
+ const spokes=whorl.mul(55).add(radial.mul(4)).sin().mul(.17).add(whorl.mul(97).sub(radial.mul(3)).cos().mul(.12))
+  .add(theta.mul(31).add(radial.mul(6)).sin().mul(.09))
+ const collarette=theta.mul(13).sin().mul(.048).add(.535).add(theta.mul(25).sin().mul(.028))
+ const pits=t.smoothstep(.01,.076,radial.sub(collarette).abs()).oneMinus()
+ const rim=t.smoothstep(.83,1,edge).mul(.77).oneMinus().mul(t.smoothstep(.89,1.06,radial).mul(.65).oneMinus())
+ const shade=t.smoothstep(-.11,.67,xy.y.div(5.9)).mul(.73).oneMinus()
+ const tissue=tint.mul(spokes.add(.86).sub(pits.mul(.26))).add(t.vec3(.067,.025,.006).mul(pits))
+ const pupil=t.smoothstep(2.025,2.205,radius)
+ return t.mix(t.vec3(.0024,.0016,.0013),t.max(tissue,t.vec3(.004)).mul(rim).mul(shade),pupil)
+}
+function filmNodes(t,dry){
+ const uv=t.uv()
+ const lake=t.smoothstep(0,.24,uv.x).oneMinus()
+ const margin=t.min(uv.y,uv.y.oneMinus().mul(1.6))
+ const wet=t.smoothstep(.012,lake.mul(.044).add(.075),margin).oneMinus()
+ return t.mix(dry,.085,t.max(wet,lake.mul(.67)))
+}
+
 function hlsl(source){
  return source.replaceAll('vec','float').replaceAll('dFdx','ddx').replaceAll('dFdy','ddy')
   .replaceAll('mix(','lerp(').replaceAll('atan(','atan2(')
@@ -60,7 +101,7 @@ export function setEyeColor(root,color){
    if(m.name==='Iris')m.color.copy(tint)
    if(m.name==='Pupil'&&m.userData.formaOptics==='eye-v1'){
     m.userData.formaIrisTint=tint.toArray()
-    prepared.get(m)?.copy(tint)
+    prepared.get(sourceMaterial(m))?.copy(tint)
    }
   }
  })
@@ -69,9 +110,12 @@ export function previewOptics(root){
  root.traverse(mesh=>{
   if(!mesh.geometry?.attributes.uv)return
   for(const m of [].concat(mesh.material??[])){
-   if(m.userData.formaOptics!=='eye-v1'||prepared.has(m))continue
+   if(m.userData.formaOptics!=='eye-v1'||prepared.has(sourceMaterial(m)))continue
    const wet=m.name==='Sclera'
    const tint=m.name==='Pupil'?new Color().fromArray(m.userData.formaIrisTint):m.color
+   // The iris replaces the colour outright, as the shader below does.
+   addNodeEdit(m,wet?{stage:'map',roughness:(t,value)=>filmNodes(t,value)}:
+    {stage:'color',color:t=>irisNodes(t,t.uniform(tint))})
    const key=m.customProgramCacheKey(),compile=m.onBeforeCompile
    m.customProgramCacheKey=()=>key+(wet?'|tear-v1':'|iris-v1')
    m.onBeforeCompile=function(shader,renderer){

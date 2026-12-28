@@ -1,10 +1,13 @@
 // Repeatable viewport benchmark. Run after npm run build:
-//   node tools/benchmark.mjs [--out file.json] [--studio] [--shots folder] [--software] [--runs 5]
+//   node tools/benchmark.mjs [--out file.json] [--studio] [--shots folder] [--software] [--runs 5] [--webgpu] [--script-only]
 // --studio adds the studio character with groomed hair. It needs the local studio library.
 // It opens seeded projects in a disposable data folder and prints, for each
 // one, the first and the repeat load with their download size and the time
 // every frame took while orbiting, including the graphics card. It then
 // drags sliders in the local body dialog and times each preview rebuild.
+// --webgpu turns the WebGPU setting on. WebGPU cannot be made to wait for the
+// graphics card, so its time per frame is script time only: compare it with a
+// WebGL run made with --script-only, and compare the time per finished frame.
 // Compare results only between runs on the same computer and window size.
 import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises'
 import {once} from 'node:events'
@@ -19,6 +22,7 @@ import {addInstance,sceneProject} from '../src/sceneModel.js'
 const args=process.argv.slice(2)
 const option=name=>args.includes(name)?args[args.indexOf(name)+1]:null
 const software=args.includes('--software'),studio=args.includes('--studio'),shots=option('--shots'),runs=Number(option('--runs'))||5,out=option('--out')
+const webgpu=args.includes('--webgpu'),scriptOnly=args.includes('--script-only')
 const STEPS=90,WIDTH=1600,HEIGHT=900
 const SLIDERS=['Height','Build','Shoulder width']
 const uuid=()=>crypto.randomUUID()
@@ -29,7 +33,7 @@ async function seed(base){
  await mkdir(join(base,'assets'))
  // A fixed resolution and no frame cap, so results do not depend on the adaptive settings.
  await writeFile(join(base,'settings.json'),JSON.stringify({revision:uuid(),preferences:{
-  localOnly:true,...(studio?{}:{libraryPath:base}),startup:'last',quality:'high',fps:0,shadows:true,antialias:true}}))
+  localOnly:true,...(studio?{}:{libraryPath:base}),startup:'last',quality:'high',fps:0,shadows:true,antialias:true,webgpu}}))
  const sample=await readFile(new URL('../examples/Scout.glb',import.meta.url)),key=uuid()+'.glb'
  await writeFile(join(base,'assets',key),sample)
  const person=character('Benchmark character'),prop=objectProject('Benchmark object')
@@ -150,7 +154,28 @@ async function measure(browser,base,projects,current,name){
    await page.mouse.up()
    await page.waitForTimeout(400)
   }
-  await page.evaluate(()=>window.forma3dPerformance.waitForGraphics(true))
+  // The same orbit moved from inside the page, one step per animation frame
+  // with no frame cap. The run is timed until the graphics card has finished
+  // all of it, which works the same way under either renderer.
+  async function free(){
+   await page.mouse.move(box.x,box.y)
+   await page.mouse.down()
+   const ms=await page.evaluate(({x,y,steps})=>new Promise(done=>{
+    let i=0
+    const from=performance.now()
+    const step=()=>{
+     if(++i>steps)return window.forma3dPerformance.drained().then(()=>done(performance.now()-from))
+     document.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,pointerType:'mouse',bubbles:true,buttons:1,
+      clientX:x+Math.sin(i/steps*Math.PI*2)*220,clientY:y+Math.sin(i/steps*Math.PI*4)*40}))
+     requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+   }),{...box,steps:STEPS*4})
+   await page.mouse.up()
+   await page.waitForTimeout(400)
+   return ms
+  }
+  await page.evaluate(wait=>window.forma3dPerformance.waitForGraphics(wait),!scriptOnly)
   await orbit()
   const results=[]
   for(let run=0;run<runs;run++){
@@ -159,9 +184,16 @@ async function measure(browser,base,projects,current,name){
    results.push(await page.evaluate(()=>window.forma3dPerformance.summary()))
   }
   const last=results.at(-1)
+  const paced=[]
+  for(let run=0;run<runs;run++){
+   await page.evaluate(()=>window.forma3dPerformance.reset())
+   const ms=await free(),{frames}=await page.evaluate(()=>window.forma3dPerformance.summary())
+   paced.push({frames,each:ms/Math.max(1,frames)})
+  }
   if(shots){await mkdir(shots,{recursive:true});await page.screenshot({path:join(shots,name.replaceAll(' ','-')+'.png')})}
   return {firstLoadMs:first.ms,firstLoadMB:first.megabytes,repeatLoadMs:repeat.ms,repeatLoadMB:repeat.megabytes,frames:median(results.map(r=>r.frames)),
-   frameMs:round(median(results.map(r=>r.work.median))),slowFrameMs:round(median(results.map(r=>r.work.p95))),
+   frameMs:round(median(results.map(r=>r.work.median))),finishedFrameMs:round(median(paced.map(r=>r.each))),freeFrames:median(paced.map(r=>r.frames)),
+   renderer:await page.evaluate(()=>document.querySelector('[data-renderer]')?.dataset.renderer??'webgl'),slowFrameMs:round(median(results.map(r=>r.work.p95))),
    worstFrameMs:round(Math.max(...results.map(r=>r.work.max))),drawCalls:last.calls,triangles:last.triangles,
    resolution:last.width+'x'+last.height,geometries:last.geometries,textures:last.textures,...(errors.length?{errors}:{})}
  }finally{
@@ -183,11 +215,11 @@ try{
  })
  await probe.close()
  const {version}=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'))
- const report={version,date:new Date().toISOString(),graphics,browser:browser.version(),window:WIDTH+'x'+HEIGHT,runs,stepsPerRun:STEPS,cases:{}}
+ const report={version,date:new Date().toISOString(),graphics,browser:browser.version(),window:WIDTH+'x'+HEIGHT,webgpu,graphicsWait:!scriptOnly&&!webgpu,runs,stepsPerRun:STEPS,cases:{}}
  for(const [name,id] of cases){
   report.cases[name]=await measure(browser,base,projects,id,name)
   const r=report.cases[name]
-  console.log(name.padEnd(30)+String(r.frameMs).padStart(8)+' ms per frame, '+String(r.slowFrameMs).padStart(7)+' ms slow frames, '+
+  console.log(name.padEnd(30)+String(r.frameMs).padStart(8)+' ms per frame, '+String(r.finishedFrameMs).padStart(7)+' ms per finished frame, '+String(r.slowFrameMs).padStart(7)+' ms slow frames, '+
    r.drawCalls+' draw calls, '+r.triangles.toLocaleString('en-US')+' triangles')
   console.log(''.padEnd(30)+'first load '+(r.firstLoadMs/1000).toFixed(1)+' s and '+r.firstLoadMB+' MB, repeat load '+(r.repeatLoadMs/1000).toFixed(1)+' s and '+r.repeatLoadMB+' MB')
  }

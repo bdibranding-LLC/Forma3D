@@ -1,5 +1,22 @@
 # Release notes
 
+## Forma3D 1.4.0
+
+1.4.0 extends the experimental WebGPU setting from object projects to the whole editor. Nothing changes unless you turn the setting on, and projects made in 1.3.0 open unchanged.
+
+### New
+
+- **WebGPU everywhere (experimental).** **Settings → Graphics → WebGPU (experimental)**, off by default, now draws every 3D view with WebGPU when the computer supports it: characters, scenes, environments, movie rendering, the Motion view and the local body dialog, as well as objects. The small previews use it too: 3D paint, scene thumbnails, the performance preview, auto-rig, eye fit and the cleanup comparison. Where WebGPU is not available the editor uses WebGL as before.
+- **The same picture.** Skin, hair and beard strands, jewelry, eyes, rain and snow, fog, the floor shadow, the film finish and depth of field were each rewritten for WebGPU and compared with WebGL. The two match to about 1 or 2 parts in 255.
+- **Benchmark for both renderers.** `node tools/benchmark.mjs --webgpu` measures the editor with WebGPU, and a new time per finished frame can be compared between the two renderers.
+
+### Known limits
+
+- WebGPU is not faster today. On an NVIDIA RTX 5070 Ti a frame takes about 1.5 to 2 times as long as with WebGL, though every case measured stayed under 2 ms, and first loads take 0.2 to 0.5 seconds longer. Memory use is about the same. The setting is there to prepare for later hair and cloth work that needs WebGPU.
+- WebGPU has been checked on one NVIDIA graphics card, in Microsoft Edge on Windows.
+- A photo (HDR) backdrop has not been checked under WebGPU.
+- The limits listed for 1.3.0 below still apply.
+
 ## Forma3D 1.3.0
 
 1.3.0 adds new ways to build and share work, opens more kinds of model file, and makes the editor faster, safer to recover and easier to use from the keyboard. Projects made in 1.2.0 open unchanged.

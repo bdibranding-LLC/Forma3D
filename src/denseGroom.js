@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {createHairDye,isHair} from './strandColor.js'
 import {lightUniforms} from './studioLighting.js'
+import {setNodeVersion} from './nodeEdits.js'
 
 export function groomKey(project){
  const {source,hair}=project
@@ -194,6 +195,137 @@ const fragmentShader=`
   #include <colorspace_fragment>
  }`
 
+// The same strand shader as nodes, for WebGPU. Keep it in step with the shader
+// above, line for line. Two differences in form, not in result: the ribbon is
+// moved in the mesh's own space, so three can draw the shadow pass from it,
+// and a hidden whisker gets no width instead of a position off screen.
+// `ear` is true for a chunk that carries the earBend attribute.
+export function strandNodes({t,MeshBasicNodeMaterial},u,face,ear){
+ const {vec2,vec3,vec4,float,select,dot,normalize,smoothstep,clamp,max,min,exp,sqrt,pow,fract,floor,mix}=t
+ const shared=name=>t.uniform(u[name].value)
+ const number=(name,type='float')=>t.reference('value',type,u[name])
+ const low=shared('lowCorner'),extent=shared('extent')
+ const strandArc=t.attribute('strandArc','uvec2')
+ const arc=t.ivec2(strandArc),arcF=vec2(strandArc)
+ const guide=arc.x.add(arc.y.shiftRight(10).shiftLeft(16))
+ const along=float(arc.y.bitAnd(1023)).div(1023)
+ const flow=t.attribute('flow','vec4'),pigment=t.attribute('pigment','vec4')
+ const columns=m=>t.mat3(m.element(0).xyz,m.element(1).xyz,m.element(2).xyz)
+
+ let center=low.add(t.positionGeometry.mul(extent)),direction=flow.xyz
+ // Hairline edit: one offset per strand, fading out along it.
+ const empty=new THREE.DataTexture(new Float32Array(4),1,1,THREE.RGBAFormat,THREE.FloatType)
+ empty.needsUpdate=true
+ const offsets=t.texture(empty).onRenderUpdate((frame,self)=>{self.value=u.rootOffsets.value??empty})
+ const columnsWide=t.textureSize(offsets).x
+ const offset=offsets.load(t.ivec2(guide.mod(columnsWide),guide.div(columnsWide))).xyz
+ const shaped=number('shapeHairline','bool').and(along.lessThan(1))
+ center=center.add(select(shaped,offset.mul(float(1).sub(smoothstep(0,1,along))),vec3(0)))
+ direction=direction.sub(select(shaped,offset.mul(along.mul(6).mul(float(1).sub(along)).div(.073)),vec3(0)))
+
+ // Head sculpt field. With no sculpt every term is zero, so it is not skipped.
+ const groomToHead=shared('groomToHead'),headToGroom=shared('headToGroom')
+ const headShape=shared('headShape'),neckLift=number('neckLift')
+ const p=groomToHead.mul(vec4(face?low.add(t.attribute('restPosition','vec3').mul(extent)):center,1)).xyz
+ const d=columns(groomToHead).mul(face?t.attribute('restFlow','vec4').xyz:direction)
+ const widths=vec2(.056,.065)
+ const reach=clamp(p.y.sub(vec2(1.526,1.655)).div(widths),0,1)
+ const weights=reach.mul(reach).mul(float(3).sub(reach.mul(2)))
+ const slopes=reach.mul(6).mul(float(1).sub(reach)).mul(d.y).div(widths)
+ const factors=vec3(headShape.x.add(headShape.w.mul(weights.y)),headShape.y,headShape.z)
+ const q=p.sub(vec3(0,1.610,.012))
+ const delta=q.mul(factors)
+ const gradient=d.mul(factors).add(vec3(q.x.mul(headShape.w).mul(slopes.y),0,0))
+ const w=clamp(p.y.sub(1.501).div(.048),0,1)
+ center=center.add(headToGroom.mul(delta.mul(weights.x)))
+  .add(headToGroom.mul(vec3(0,neckLift.mul(w).mul(w).mul(float(3).sub(w.mul(2))),0)))
+ direction=direction.add(headToGroom.mul(gradient.mul(weights.x).add(delta.mul(slopes.x))))
+  .add(headToGroom.mul(vec3(0,neckLift.mul(6).mul(w).mul(float(1).sub(w)).mul(d.y).div(.048),0)))
+
+ if(!face){
+  // Swing while the camera or body moves, in eight sectors around the head.
+  const contact=number('strandContact'),motion=t.uniformArray(u.strandMotion.value)
+  const out=center.xz.sub(low.add(extent.mul(.5)).xz),far=out.length()
+  const radial=select(far.greaterThan(.00001),out.div(max(far,.00001)),vec2(1,0))
+  const sector=fract(t.atan(radial.y,radial.x).div(6.2831853).add(1)).mul(8)
+  const k=t.int(floor(sector)).mod(8)
+  const free=mix(motion.element(k),motion.element(k.add(1).mod(8)),fract(sector))
+  const held=radial.mul(min(0,dot(radial,free.xz).add(.001))).mul(contact)
+  const swing=vec3(free.x.sub(held.x),free.y,free.z.sub(held.y))
+  const moving=contact.greaterThanEqual(0)
+  center=center.add(select(moving,swing.mul(along).mul(along),vec3(0)))
+  direction=direction.add(select(moving,swing.mul(along.mul(2).div(.073)),vec3(0)))
+  if(ear){
+   const earAxis=shared('earAxis'),earBend=vec2(t.attribute('earBend','ivec2'))
+   center=center.add(earAxis.mul(earBend.x.mul(.000002)))
+   direction=direction.add(earAxis.mul(earBend.y.mul(.001)))
+  }
+ }
+
+ const view=t.modelViewMatrix,turn=columns(view)
+ const eye=view.mul(vec4(center,1)).xyz
+ const axis=normalize(turn.mul(direction))
+ const scale=view.element(0).xyz.length()
+ const pixelSize=eye.z.abs().mul(2).div(number('viewportHeight').mul(t.cameraProjectionMatrix.element(1).element(1)))
+ let microns=pigment.a.mul(255)
+ if(face)microns=microns.mul(select(guide.greaterThanEqual(number('lipStart','int')),number('lipWidthScale'),1))
+ const radius=microns.mul(.000001).mul(scale)
+ const flip=select(t.vertexIndex.bitAnd(1).equal(0),-1,1)
+ // The ribbon faces `look`. The offset is turned back into the mesh's space.
+ function ribbon(look,width){
+  const across=t.cross(look,axis)
+  const side=select(dot(across,across).lessThan(.000001),vec3(1,0,0),normalize(across))
+  if(face)width=select(guide.greaterThanEqual(number('visibleGuides','int')),0,width)
+  return center.add(t.transpose(turn).mul(side.mul(width).mul(flip)).div(scale.mul(scale)))
+ }
+ const look=normalize(eye.negate())
+ const minWidth=min(pixelSize.mul(.175),scale.mul(.00029)).mul(smoothstep(0,31,microns))
+ const material=new MeshBasicNodeMaterial({side:THREE.DoubleSide,fog:false})
+ material.positionNode=ribbon(look,max(radius.mul(1.36),minWidth).mul(number('motionScale')))
+ // The shadow map uses one strand per six, widened to preserve coverage.
+ material.castShadowPositionNode=ribbon(vec3(0,0,1),radius.mul(5.5))
+
+ const light=name=>shared(name)
+ const from=face?center.sub(vec3(-.005,1.573,.008)):center.sub(vec3(-.005,clamp(center.y,1.50,1.646),-.008))
+ const outward=vec3(from.x,face?min(0,from.y).mul(.72):max(from.y,-.045),from.z)
+ const normal=normalize(turn.mul(outward.add(vec3(0,.0001,0))))
+ const keyN=max(dot(normal,light('keyDirection')),0)
+ const fillN=max(dot(normal,light('fillDirection')),0)
+ const rimN=max(dot(normal,light('rimDirection')),0)
+ const grazing=float(1).sub(clamp(dot(normal,look),0,1))
+ const dots=vec3(dot(axis,light('keyDirection')),dot(axis,light('fillDirection')),dot(axis,light('rimDirection')))
+ const diffuse=sqrt(max(vec3(.02),float(1).sub(dots.mul(dots))))
+ const ambient=mix(light('groundLight'),light('skyLight'),normal.y.mul(.5).add(.5))
+ const lit=ambient.add(light('keyLight').mul(diffuse.x).mul(keyN.mul(.91).add(.09)))
+  .add(light('fillLight').mul(diffuse.y).mul(fillN)).add(light('rimLight').mul(diffuse.z).mul(rimN.mul(.56)))
+ const luma=dot(pigment.rgb,vec3(.2126,.7152,.0722))
+ const variation=clamp(pow(luma.div(number('fiberBase')),.50),.42,1.78)
+ const seed=fract(arcF.x.mul(.618034).add(floor(arcF.y.div(1024)).mul(.317)))
+ const tilt=seed.mul(.067).add(.067)
+ const shifted=dot(axis,normalize(light('keyDirection').add(look))).add(tilt)
+ const secondary=dot(axis,normalize(light('rimDirection').add(look))).sub(.12)
+ const sheen=exp(shifted.mul(shifted).mul(-19)).mul(keyN.mul(.88).add(.12))
+ const edge=exp(secondary.mul(secondary).mul(-12)).mul(rimN).mul(grazing.add(.28))
+ const dyed=number('hasHairDye','bool'),dye=shared('hairDye')
+ let base,glint,exposure
+ if(face){
+  base=select(dyed,dye.mul(clamp(pow(luma.div(.13),.4),.4,1.7)),pigment.rgb)
+  glint=light('keyLight').mul(sheen).mul(.047).add(light('rimLight').mul(edge).mul(.033))
+  exposure=flow.w.mul(.87).add(.39)
+ }else{
+  const shineLimit=mix(.095,.23,smoothstep(.25,.9,radius.div(pixelSize)))
+  base=select(dyed,dye.mul(variation),pigment.rgb.mul(min(1,shineLimit.div(max(luma,.001)))))
+  const back=dot(axis,normalize(light('keyDirection').add(look))).sub(.20)
+  const crown=smoothstep(.12,.86,normal.y)
+  glint=light('keyLight').mul(sheen.mul(.108).add(sqrt(base).mul(exp(back.mul(back).mul(-11)).mul(keyN).mul(.064))))
+   .add(light('rimLight').mul(edge.mul(.145).add(crown.mul(.075).add(.029).mul(rimN).mul(diffuse.z))))
+  exposure=flow.w.mul(1.37).add(.12)
+ }
+ material.colorNode=t.varying(base.mul(lit).add(glint.mul(seed.mul(.32).add(.84))).mul(exposure))
+ material.addEventListener('dispose',()=>empty.dispose())
+ return material
+}
+
 export function makeGroom(key,data,dye,lights=lightUniforms()){
  const group=new THREE.Group()
  const low=new THREE.Vector3(...data.low),extent=new THREE.Vector3(...data.size)
@@ -217,6 +349,8 @@ export function makeGroom(key,data,dye,lights=lightUniforms()){
   uniforms,vertexShader,defines:{...defines,GROOM_DEPTH:1},side:THREE.DoubleSide,
   fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
  })
+ setNodeVersion(material,{variant:mesh=>mesh.geometry.attributes.earBend?'ear':'',
+  build:(kit,mesh)=>strandNodes(kit,uniforms,!!defines.FACE_FIBER,!!mesh.geometry.attributes.earBend)})
  // Only chunks with affected strands need the additional attribute.
  material.defaultAttributeValues.earBend=depth.defaultAttributeValues.earBend=[0,0]
  group.name=key

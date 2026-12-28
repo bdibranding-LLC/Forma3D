@@ -25,6 +25,7 @@ import { activeRings } from './rings.js'
 import { createRingPreview, ringFrame } from './ringPreview.js'
 import { createPiercingPreview,piercingFrame,inspectPiercing } from './piercingPreview.js'
 import { createHairDye, isHair } from './strandColor.js'
+import { scalpShading } from './scalpShading.js'
 import { groomKey, loadGroom, loadBeard } from './denseGroom.js'
 import { fitGroom } from './groomProportions.js'
 import { computeOffsets, getHairline, isAdjusted } from './hairline.js'
@@ -54,6 +55,7 @@ import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
 import { createRenderer } from './gpuRenderer.js'
+import { nodeSwap } from './nodeSwap.js'
 import { modelBytes } from './modelBytes.js'
 import { sharedModel } from './sharedModel.js'
 import ContextRecovery from './ContextRecovery.jsx'
@@ -165,73 +167,6 @@ function decodeHair(data, key) {
   return mesh
 }
 
-// The shortest cuts can contain 100,000+ fibers in Blender. A small 3D
-// density field keeps their attachment area shaded between sampled strands.
-// This is a viewer-only change. No skin vertices or source colors are edited.
-function scalpShading(head, dye, headToGroom) {
-  const resolution = 64
-  const mask = new Uint8Array(resolution ** 3)
-  const field = new Float32Array(mask.length)
-  const texture = new THREE.Data3DTexture(mask, resolution, resolution, resolution)
-  texture.format = THREE.RedFormat
-  texture.minFilter = texture.magFilter = THREE.LinearFilter
-  const original = head.material, shaded = original.clone()
-  shaded.customProgramCacheKey = () => original.customProgramCacheKey()+'-scalp'
-  shaded.onBeforeCompile = (shader,renderer) => {
-    original.onBeforeCompile(shader,renderer)
-    shader.uniforms.hairDensity = { value: texture }
-    shader.uniforms.hairRootTint = dye.rootTint
-    shader.uniforms.headToGroom = { value: headToGroom }
-    shader.vertexShader = 'attribute vec3 scalpPosition;\nuniform mat4 headToGroom;\nvarying vec3 vScalp;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      '#include <begin_vertex>\nvScalp = ((headToGroom * vec4(scalpPosition, 1.)).xyz - vec3(-.128,1.536,-.128)) / .256;')
-    shader.fragmentShader = 'uniform highp sampler3D hairDensity;\nuniform vec3 hairRootTint;\nvarying vec3 vScalp;\n' +
-      shader.fragmentShader.replace('#include <color_fragment>', `
-        #include <color_fragment>
-        float fleck = fract(sin(dot(floor(vScalp * 480.), vec3(3.71, 18.4, 56.8))) * 9186.4);
-        float density = smoothstep(.055, .98, texture(hairDensity, vScalp).r + .32 * (fleck - .5));
-        vec3 rootTint = hairRootTint * (.62 + fleck * .76);
-        diffuseColor.rgb = mix(diffuseColor.rgb, rootTint, density * (.85 + .15 * fleck));
-      `).replace('#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .96, density);')
-  }
-  return {
-    head,
-    apply(roots, offsets, strands) {
-      if (!roots) { head.material = original; return }
-      field.fill(0)
-      // Use the same uniform sample as the original undercoat, but move
-      // each sampled root by its actual per-strand displacement.
-      const stride = strands ? Math.ceil(strands / 10000) : 1
-      for (let i = 0, j = 0; i < roots.length; i += 3 * stride, j += 4 * stride) {
-        const x = (roots[i] + (offsets?.[j] ?? 0) + .128) * 250 - .5
-        const y = (roots[i+1] + (offsets?.[j+1] ?? 0) - 1.536) * 250 - .5
-        const z = (roots[i+2] + (offsets?.[j+2] ?? 0) + .128) * 250 - .5
-        // Narrow falloff at the forehead. Restore the broader shadow near
-        // the temples, where the short cuts have sparse combed-back roots.
-        const temple = THREE.MathUtils.smoothstep(Math.abs(x-30.25), 8, 15)
-        const radiusSquared = 3.15 + 4.55*temple
-        for (let c = Math.max(0, Math.ceil(z-3)); c <= Math.min(63,z+3); c++) {
-          for (let b = Math.max(0, Math.ceil(y-3)); b <= Math.min(63,y+3); b++) {
-            const dyz = (c-z)**2 + (b-y)**2
-            for (let a = Math.max(0, Math.ceil(x-3)); a <= Math.min(63,x+3); a++) {
-              const w = 1 - ((a-x)**2 + dyz) / radiusSquared
-              if (w > 0) field[a + 64*b + 4096*c] += w*w
-            }
-          }
-        }
-      }
-      for (let i = 0; i < field.length; i++) mask[i] = Math.round(255 * (1 - Math.exp(-field[i] * 1.25)))
-      texture.needsUpdate = true
-      head.material = shaded
-    },
-    dispose() {
-      head.material = original
-      texture.dispose()
-      shaded.dispose()
-    },
-  }
-}
 
 export async function loadModel(key, signal, pose, lip='previous', onParser) {
   const relaxedLips=lip!=='previous',matched=lip==='matched'
@@ -365,9 +300,12 @@ export function createSceneAssembly(assembly) {
   return createViewer(null, assembly.report, noop, noop, noop, assembly.necklace, null, assembly.piercing, {assembly})
 }
 
-function createViewer(container, report, setLoading, onHairlineReady, setFitting, necklaceNotice, handle, piercingNotice, {quality,antialias,shadows,fps,assembly,gpuRenderer}) {
+function createViewer(container, report, setLoading, onHairlineReady, setFitting, necklaceNotice, handle, piercingNotice, {quality,antialias,shadows,fps,assembly,gpuRenderer,gpuNodes}) {
   // The object view can be handed a WebGPU renderer that is already started.
   const renderer = assembly ? null : gpuRenderer ?? new THREE.WebGLRenderer({ alpha: true, antialias })
+  // With WebGPU, materials that carry shader edits are drawn as their node versions.
+  const swap = gpuRenderer && gpuNodes ? nodeSwap(gpuNodes.nodeMaterial) : null
+  const render = () => swap ? swap.draw(scene, () => renderer.render(scene,camera)) : renderer.render(scene,camera)
   const resolution = renderer && viewportResolution(renderer,quality,draw)
   resolution?.apply()
   const ready = frameGate(fps)
@@ -547,7 +485,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
       const preview = draft && entries.get(draft.key)
       paintScan(draft,preview?.group,preview?.walk?.time,() => {
         if (state.onWalkReady) trackDetail(state.view,models,camera,controls)
-        inspectPiercing(state.piercingControl,entry,entries,groom,()=>renderer.render(scene,camera))
+        inspectPiercing(state.piercingControl,entry,entries,groom,render)
       })
       for (const model of entries.values()) {
         if (model.walk && state.rigMode) {
@@ -1242,6 +1180,7 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
     delete canvas.checkGarmentClipping
     delete canvas.garmentForExport
     if (!assembly) studio.dispose()
+    swap?.dispose()
     renderer?.dispose()
     renderer?.forceContextLoss?.()
     canvas.remove()
@@ -1308,14 +1247,14 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
 }
 
+
 export default function Scene(props) {
   return <ContextRecovery><SceneView {...props}/></ContextRecovery>
 }
 function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
  const t=useText()
   const {quality, antialias, shadows, fps, webgpu} = usePreferences()
-  // Only object projects use WebGPU: they have no custom shaders to port.
-  const gpu = !!webgpu && project.mode === 'object'
+  const gpu = !!webgpu
   const [started, start] = useState(0)
   const handle = useRef(null)
   const host = useRef(null)
@@ -1330,11 +1269,11 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
   useLayoutEffect(() => { hairlineReady.current = onHairlineReady }, [onHairlineReady])
   useLayoutEffect(() => {
     let closed = false
-    function open(gpuRenderer) {
+    function open(gpuRenderer, gpuNodes) {
       try {
         viewer.current = createViewer(host.current, message => issue.current?.(message), setLoading,
           info => hairlineReady.current?.(info), setFitting, setNecklaceNotice, handle, setPiercingNotice,
-          {quality, antialias, shadows, fps, gpuRenderer})
+          {quality, antialias, shadows, fps, gpuRenderer, gpuNodes})
         host.current.dataset.renderer = gpuRenderer ? 'webgpu' : 'webgl'
       } catch (error) {
         issue.current?.('3D preview needs WebGL 2. Enable hardware acceleration or use a different browser.')
@@ -1343,13 +1282,14 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
     if (gpu) {
       // Starting WebGPU takes a moment. The other effects run again once the
       // viewer exists. A WebGL result is released and made the usual way.
-      createRenderer({webgpu: true, alpha: true, antialias}).then(({renderer, kind}) => {
+      Promise.all([createRenderer({webgpu: true, alpha: true, antialias}),
+        import('./nodeMaterials.js').catch(() => null)]).then(([{renderer, kind}, gpuNodes]) => {
         if (closed || kind !== 'webgpu') {
           renderer.dispose()
           renderer.forceContextLoss?.()
         }
         if (closed) return
-        open(kind === 'webgpu' ? renderer : undefined)
+        open(kind === 'webgpu' ? renderer : undefined, gpuNodes)
         start(n => n + 1)
       })
     } else open()

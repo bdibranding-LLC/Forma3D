@@ -1,4 +1,5 @@
 import { Color, Vector4 } from 'three'
+import { addNodeEdit } from './nodeEdits.js'
 
 // Both v48 eye maps are centred and circular in UV space. Keep this transfer
 // in sync with worker/iris_color.py. Work in scene-linear colour before the
@@ -19,6 +20,16 @@ const recolor = `
 
 function bindIris(material) {
   const tint = { value: new Vector4(0, 0, 0, 0) }
+  // The same tint for WebGPU. Keep the numbers in step with the shader above.
+  addNodeEdit(material, { stage: 'map', color(t, rgb) {
+    const value = t.uniform(tint.value)
+    const radial = t.distance(t.uv(), t.vec2(.5))
+    const lightness = t.dot(rgb, t.vec3(.2126, .7152, .0722))
+    const mask = t.smoothstep(.061, .076, radial)
+      .mul(t.float(1).sub(t.smoothstep(.217, .239, radial)))
+      .mul(t.float(1).sub(t.smoothstep(.32, .60, lightness)))
+    return t.mix(rgb, value.xyz.mul(lightness.div(.115)), mask.mul(.92).mul(value.w))
+  } })
   const cornea = material.onBeforeCompile
   const key = material.customProgramCacheKey()
   material.onBeforeCompile = function(shader, renderer) {

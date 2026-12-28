@@ -12,7 +12,7 @@ function spread(values) {
 }
 
 export function createFrameStats(now = () => performance.now(), size = 600) {
-  let frames = [], started = null, wait = false, scene = null, total = 0, timings = []
+  let frames = [], started = null, wait = false, scene = null, total = 0, timings = [], drawn = null
   const pixel = new Uint8Array(4)
   function begin(renderer) {
     started = now()
@@ -28,6 +28,7 @@ export function createFrameStats(now = () => performance.now(), size = 600) {
       const gl = renderer.getContext()
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
     }
+    drawn = renderer
     const {render, memory} = renderer.info
     // WebGPU counts passes in calls and draws in drawCalls.
     scene = {calls: render.drawCalls ?? render.calls, triangles: render.triangles, geometries: memory.geometries, textures: memory.textures,
@@ -62,7 +63,17 @@ export function createFrameStats(now = () => performance.now(), size = 600) {
     timings = []
     total = 0
   }
-  return {begin, end, summary, reset, time, timed, waitForGraphics(value) { wait = !!value }}
+  // Resolves once the graphics card has finished every frame sent so far.
+  // The benchmark uses it to time a run of frames under either renderer.
+  async function drained() {
+    if (!drawn) return
+    if (drawn.isWebGPURenderer) await drawn.backend.device.queue.onSubmittedWorkDone()
+    else {
+      const gl = drawn.getContext()
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    }
+  }
+  return {begin, end, summary, reset, time, timed, drained, waitForGraphics(value) { wait = !!value }}
 }
 
 export const frameStats = createFrameStats()

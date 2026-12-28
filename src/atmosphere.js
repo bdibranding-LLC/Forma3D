@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {atmosphereAt} from './atmosphereSettings.js'
+import {setNodeVersion} from './nodeEdits.js'
 
 // No simulation clock or random-number state is shared across frames.
 // The cloud field and precipitation are sampled at absolute scene time.
@@ -39,6 +40,39 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
+// The same sky as nodes, for WebGPU. Keep the numbers in step with the shader above.
+function skyNodes({t,MeshBasicNodeMaterial},u){
+ const {vec2,vec3,float,dot,fract,floor,mix,max,smoothstep}=t
+ const number=name=>t.reference('value','float',u[name]),shared=name=>t.uniform(u[name].value)
+ const hash=p=>{
+  const q0=fract(vec3(p.x,p.y,p.x).mul(vec3(.1031,.103,.0973)))
+  const q=q0.add(dot(q0,q0.yzx.add(33.33)))
+  return fract(q.x.add(q.y).mul(q.z))
+ }
+ const noise=p=>{
+  const i=floor(p),f0=fract(p),f=f0.mul(f0).mul(float(3).sub(f0.mul(2)))
+  return mix(mix(hash(i),hash(i.add(vec2(1,0))),f.x),mix(hash(i.add(vec2(0,1))),hash(i.add(1)),f.x),f.y)
+ }
+ const material=new MeshBasicNodeMaterial({side:T.BackSide,depthWrite:false,depthTest:true,fog:false})
+ // The sphere turns with the camera but never moves, and sits at the far plane.
+ const view=t.cameraViewMatrix
+ const turned=t.mat3(view.element(0).xyz,view.element(1).xyz,view.element(2).xyz).mul(t.positionLocal)
+ const clip=t.cameraProjectionMatrix.mul(t.vec4(turned,1))
+ material.vertexNode=t.vec4(clip.x,clip.y,clip.w,clip.w)
+ const n=t.varying(t.positionLocal).normalize()
+ const sun=shared('sun'),zenith=shared('zenith'),horizon=shared('horizon'),disk=shared('disk')
+ const clock=number('clock'),coverage=number('coverage')
+ const h=max(0,n.y),halo=max(0,dot(n,sun))
+ const clear=mix(horizon,zenith,h.sqrt()).add(disk.mul(
+  halo.pow(12).mul(.48).add(halo.pow(140).mul(1.8)).add(smoothstep(.99958,.9998,halo).mul(6))))
+ const uv=n.xz.div(h.add(.09)).mul(2.1).add(vec2(clock.mul(.08),clock.mul(.023)))
+ const f=noise(uv).mul(.55).add(noise(uv.mul(2.13)).mul(.27)).add(noise(uv.mul(4.12)).mul(.13)).add(noise(uv.mul(9)).mul(.05))
+ const lift=coverage.mul(.84)
+ const cloudy=h.greaterThan(.004).and(coverage.greaterThan(0))
+ const a=t.select(cloudy,smoothstep(float(.94).sub(lift),float(1.12).sub(lift),f).mul(smoothstep(0,.16,h)),0)
+ material.colorNode=mix(clear,mix(zenith,horizon,.79).mul(f.mul(.6).add(.83)),a)
+ return material
+}
 function precipitation(){
  let seed=624
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
@@ -84,6 +118,7 @@ export function atmosphere(scene,draw,renderer,focus){
   horizon:{value:new T.Color()},disk:{value:new T.Color()}}
  const sky=new T.Mesh(new T.SphereGeometry(1,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
   depthTest:true,uniforms,vertexShader:skyVertex,fragmentShader:skyFragment}))
+ setNodeVersion(sky.material,{build:kit=>skyNodes(kit,uniforms)})
  sky.frustumCulled=false
  sky.renderOrder=900
  const particles=precipitation(),lights=[]

@@ -3037,7 +3037,7 @@ export default {
  'VRM 1.0 holds the body and its skeleton as an avatar, resting with arms out. Movement is left out.':'VRM 1.0 guarda el cuerpo y su esqueleto como avatar, en reposo con los brazos extendidos. El movimiento no se incluye.',
  'The body file is missing.':'Falta el archivo del cuerpo.',
  'WebGPU (experimental)':'WebGPU (experimental)',
- 'Draw object projects and the model inspector with WebGPU when this computer supports it. Characters and scenes still use WebGL.':'Dibuja los proyectos de objetos y el inspector de modelos con WebGPU cuando este equipo lo admite. Los personajes y las escenas siguen usando WebGL.',
+ 'Draw the 3D views and previews with WebGPU when this computer supports it.':'Dibuja las vistas 3D y las vistas previas con WebGPU cuando este equipo lo admite.',
  'Drawn with WebGPU':'Dibujado con WebGPU',
  'Pose presets':'Poses guardadas',
  'Hair presets':'Peinados guardados',
@@ -3621,4 +3621,5 @@ export default {
  'Windows could not open this saved key. Re-enter it under your Windows account.':'Windows no pudo abrir esta clave guardada. Vuelve a introducirla con tu cuenta de Windows.',
  'Missing files: ':'Faltan archivos: ',
  'Unverified files: ':'Archivos sin verificar: ',
+ 'Unknown shader stage.':'Etapa de sombreador desconocida.',
 }

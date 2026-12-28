@@ -1,9 +1,12 @@
-import React,{useLayoutEffect,useRef} from 'react'
+import React,{useLayoutEffect,useRef,useState} from 'react'
 import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {cameraKeyHint,cameraKeys,pageText} from './cameraKeys.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {createSceneAssembly,sceneObjectPool} from './Scene.jsx'
+import {createRenderer} from './gpuRenderer.js'
+import {nodeSwap} from './nodeSwap.js'
+import {setNodeVersion} from './nodeEdits.js'
 import {usePreferences} from './preferences.jsx'
 import {viewportResolution} from './graphicsSettings.js'
 import {poseGate,sceneFrames} from './sceneFrames.js'
@@ -63,13 +66,43 @@ function groundGrid() {
         gl_FragColor = vec4(color, alpha);
       }`,
   })
+  // The same grid for WebGPU. Keep the numbers in step with the shader above.
+  setNodeVersion(material, {build({t, MeshBasicNodeMaterial, shown}) {
+    const node = new MeshBasicNodeMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide, toneMapped:false, fog:false})
+    const tiny = t.vec2(.000001)
+    const lines = p => {
+      const width = t.max(t.fwidth(p), tiny)
+      const d = t.fract(p.sub(.5)).sub(.5).abs().div(width)
+      return t.float(1).sub(t.min(1, t.min(d.x, d.y))).mul(t.float(1).sub(t.smoothstep(.3, 1, t.max(width.x, width.y))))
+    }
+    const p = t.varying(t.positionWorld.xz).div(t.reference('value', 'float', material.uniforms.stepSize))
+    const offset = t.varying(t.positionLocal.xz)
+    const grid = t.max(lines(p).mul(.20), lines(p.div(5)).mul(.44))
+    const axes = t.float(1).sub(t.smoothstep(t.vec2(.25), t.vec2(1.4), p.abs().div(t.max(t.fwidth(p), tiny))))
+    const color = t.mix(t.mix(t.vec3(.72,.81,.93), t.vec3(1,.52,.46), axes.y), t.vec3(.41,.7,1), axes.x)
+    const alpha = t.max(grid, t.max(axes.x, axes.y).mul(.7)).mul(t.float(1).sub(t.smoothstep(.15, .94, offset.length())))
+    // The WebGL shader writes display colours directly.
+    node.colorNode = t.vec4(shown(t.sRGBTransferEOTF(color)), alpha)
+    return node
+  }})
   const grid = new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2), material)
   grid.renderOrder = -1
   return grid
 }
 
-function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
-  const renderer = new THREE.WebGLRenderer({alpha:true, antialias})
+// `gpu` is {renderer, nodeMaterial, filmFinish, scanFocus, displayFog, displayColor} when the view is
+// drawn with WebGPU: a started renderer and the WebGPU versions of the effects.
+function createEditor(host, {quality,antialias,shadows,fps,gpu}, callbacks) {
+  const renderer = gpu?.renderer ?? new THREE.WebGLRenderer({alpha:true, antialias})
+  // With WebGPU, materials that carry shader edits are drawn as their node versions.
+  const swap = gpu ? nodeSwap(gpu.nodeMaterial) : null
+  // WebGPU fog is mixed the way WebGL mixes it, so both renderers look alike.
+  const fogNode = gpu?.displayFog?.(renderer)
+  function drawScene() {
+    if (!swap) return renderer.render(scene, camera)
+    if (fogNode) scene.fogNode = fogNode(scene.fog)
+    swap.draw(scene, () => renderer.render(scene, camera))
+  }
   const frames = sceneFrames(fps,(now,changed)=>{frameStats.begin(renderer);return advance(now,changed)},
     playing=>{try{paint(playing)}finally{frameStats.end(renderer)}})
   // look() redraws for a camera move. draw() also poses the actors again.
@@ -101,7 +134,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   ruler.visible = false
   let footprint, hover, measureId
   const studio = createStudioLighting(scene,renderer,shadows)
-  const finish = filmFinish(renderer)
+  const finish = (gpu?.filmFinish ?? filmFinish)(renderer)
   const surfaces = surfaceWeather()
   // The gizmo gets first refusal on pointer down, before OrbitControls.
   const gizmo = new TransformControls(camera,canvas)
@@ -113,7 +146,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
   scene.add(models, camera, grid, box, preview, ruler, gizmo.getHelper())
   const entries = new Map()
   const objects = sceneObjectPool()
-  const batches = sceneBatches(scene, renderer.capabilities.maxAttributes)
+  const batches = sceneBatches(scene, renderer.capabilities?.maxAttributes ?? 16)
   let state, disposed = false, start, moving, press, loaded, issue, seconds = 0
   let autoFit = true, fitPending = true, focusId = null
   let motionProblem = '', cuts = [], rendering = false, deferred
@@ -351,7 +384,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     const draft = !rendering && !driver && scanDraft(true)
     const preview = draft && entries.get(draft.itemId)
     const subject = preview?.item?.project.files?.some(f=>f.key===draft.key) ? preview.root : null
-    let render = () => paintScan(draft,subject,time,()=>renderer.render(scene, camera),preview?.item?.performance?.drive)
+    let render = () => paintScan(draft,subject,time,drawScene,preview?.item?.performance?.drive)
     for (const {item,assembly} of entries.values()) {
       if (item.project.source !== 'brandon') continue
       const inner = render
@@ -364,7 +397,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     if(c?.enabled)renderer.toneMappingExposure=ev*2**c.ev
     try{
       if(!rendering && state.scanPortrait && c?.enabled && pose?.aperture>0){
-        portraitFocus??=scanFocus(renderer)
+        portraitFocus??=(gpu?.scanFocus ?? scanFocus)(renderer)
         portraitFocus.render(camera,pose,()=>batches.render(entries,render,detail))
       }else batches.render(entries,render,detail)
       finish.apply(c,time)
@@ -636,8 +669,9 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
     surfaces.clear()
     portraitFocus?.dispose()
     finish.dispose()
+    swap?.dispose()
     renderer.dispose()
-    renderer.forceContextLoss()
+    renderer.forceContextLoss?.()
     canvas.remove()
   }
   function readCamera() {
@@ -670,6 +704,7 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       orbit.target.copy(target)
       weather.clear()
       scene.background=prior
+      scene.backgroundNode=null
       orbit.enabled=!state.directed
       rendering=false
       resolution.apply(false)
@@ -683,12 +718,14 @@ function createEditor(host, {quality,antialias,shadows,fps}, callbacks) {
       dynamics.clear()
       overlays.forEach(o=>{o.visible=false})
       scene.background=new THREE.Color(background)
+      // WebGPU would tone map the chosen colour; WebGL shows it as picked.
+      if(gpu?.displayColor)scene.backgroundNode=gpu.displayColor(renderer,scene.background)
       renderer.setPixelRatio(1)
       renderer.setSize(width,height,false)
       camera.aspect=width/height
       camera.updateProjectionMatrix()
       return {view,close,sample(time,index,count,reused){
-        if(disposed||renderer.getContext().isContextLost())throw Error('The 3D scene closed or the graphics device was lost.')
+        if(disposed||renderer.getContext().isContextLost?.())throw Error('The 3D scene closed or the graphics device was lost.')
         samplePose(time,time*1000,()=>{})
         if(!actions.ready())throw Error(motionProblem||'A motion clip is still loading.')
         if(reused)return
@@ -771,23 +808,43 @@ export default function SceneCanvas(props) {
 }
 function SceneCanvasView(props) {
   const {shot,selection,driving} = props
-  const {quality,antialias,shadows,fps} = usePreferences()
+  const {quality,antialias,shadows,fps,webgpu} = usePreferences()
+  const gpu = !!webgpu
+  const [started, start] = useState(0)
   const {project,lighting,wire,grid,playing,cursor=0,duration=0,tool,view,resetKey,controlsRef,onCameraReady,snapping,surface} = props
   const host = useRef(null), editor = useRef(null), callbacks = useRef(props)
   useLayoutEffect(() => {callbacks.current = props})
   useLayoutEffect(() => {
-    try {
-      editor.current = createEditor(host.current, {quality,antialias,shadows,fps}, callbacks)
-    } catch {
-      callbacks.current.onReady?.(false)
-      callbacks.current.onIssue?.('3D preview needs WebGL 2. Enable hardware acceleration or use a different browser.')
-      return
+    let closed = false
+    function open(gpu) {
+      try {
+        editor.current = createEditor(host.current, {quality,antialias,shadows,fps,gpu}, callbacks)
+        host.current.dataset.renderer = gpu ? 'webgpu' : 'webgl'
+      } catch {
+        callbacks.current.onReady?.(false)
+        callbacks.current.onIssue?.('3D preview needs WebGL 2. Enable hardware acceleration or use a different browser.')
+      }
     }
-    return () => {editor.current.dispose(); editor.current = null}
-  }, [antialias])
+    if (gpu) {
+      // Starting WebGPU takes a moment. The other effects run again once the
+      // editor exists. A WebGL result is released and made the usual way.
+      Promise.all([createRenderer({webgpu:true, alpha:true, antialias}),
+        import('./nodeMaterials.js').catch(() => null), import('./screenNodes.js').catch(() => null)]).then(([{renderer,kind},nodes,screen]) => {
+        const ready = kind === 'webgpu' && nodes && screen
+        if (closed || !ready) {
+          renderer.dispose()
+          renderer.forceContextLoss?.()
+        }
+        if (closed) return
+        open(ready ? {renderer, nodeMaterial:nodes.nodeMaterial, filmFinish:screen.filmFinish, scanFocus:screen.scanFocus, displayFog:screen.displayFog, displayColor:screen.displayColor} : undefined)
+        start(n => n + 1)
+      })
+    } else open()
+    return () => {closed = true; editor.current?.dispose(); editor.current = null}
+  }, [antialias, gpu])
   useLayoutEffect(() => {
     editor.current?.setGraphics({quality,fps,shadows})
-  }, [quality,fps,antialias,shadows])
+  }, [quality,fps,antialias,shadows,gpu,started])
   useLayoutEffect(() => {
     if (!editor.current) return
     if (controlsRef) controlsRef.current = editor.current.controls
@@ -796,9 +853,9 @@ function SceneCanvasView(props) {
       if (controlsRef) controlsRef.current = null
       onCameraReady?.(null)
     }
-  }, [controlsRef,onCameraReady,antialias])
+  }, [controlsRef,onCameraReady,antialias,gpu,started])
   useLayoutEffect(() => {
     editor.current?.update({project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving})
-  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias])
+  }, [project,lighting,wire,grid,playing,cursor,duration,tool,view,shot,resetKey,snapping,surface,selection,driving,antialias,gpu,started])
   return <div ref={host} className={'sceneMount'+(shot?' framedCamera':'')} style={{width:'100%',height:'100%',overflow:'hidden'}}/>
 }

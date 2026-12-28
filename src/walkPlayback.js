@@ -1,4 +1,5 @@
 import {AnimationMixer,Matrix4,Mesh,PlaneGeometry,ShaderMaterial,Vector3} from 'three'
+import {setNodeVersion} from './nodeEdits.js'
 
 import {rememberArms} from './armRig.js'
 
@@ -77,6 +78,20 @@ function footShadows(root,scene,height,native,scansOnly=false){
     #include <colorspace_fragment>
    }`
  })
+ // The same shadow for WebGPU. Keep the numbers in step with the shader above.
+ setNodeVersion(material,{build({t,MeshBasicNodeMaterial}){
+  const node=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,toneMapped:false,fog:false,
+   polygonOffset:scansOnly,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  const ground=t.varying(t.positionLocal.xz),spots=t.uniformArray(contacts)
+  let shade=t.exp(t.dot(ground,ground).mul(-8)).mul(.12)
+  for(let i=0;i<4;i++){
+   const p=spots.element(i),lift=t.max(0,p.y)
+   const d=ground.sub(p.xz).div(t.vec2(.084,.127).add(lift.mul(.48)))
+   shade=shade.add(t.exp(t.dot(d,d).negate().sub(lift.mul(19))).mul(.58))
+  }
+  node.colorNode=t.vec4(.015,.021,.035,t.min(shade,.72))
+  return node
+ }})
  const floor=new Mesh(new PlaneGeometry(2.5,2.5).rotateX(-Math.PI/2),material)
  floor.matrixAutoUpdate=false
  const size=new Vector3().setScalar(scale),inverse=new Matrix4()

@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { addNodeEdit } from './nodeEdits.js'
 
 export const isHair = key => /^hair:(?:[a-f0-9]{16}|studio-[1-4])$/.test(key)
 
@@ -32,6 +33,12 @@ export function createHairDye() {
       // Median original luminance measured in each ribbon export. The short
       // quick pick has an intentionally much darker starting pigment.
       const fiberBase = { value: catalog ? .038 : mesh.name === 'Hair_4' ? .013 : .033 }
+      // The same dye for WebGPU. Keep the numbers in step with the shader below.
+      addNodeEdit(mesh.material, { stage: 'color', color(t, rgb) {
+        const variation = t.dot(rgb, t.vec3(.2126,.7152,.0722)).div(fiberBase.value).pow(.60).clamp(.32, 2.1)
+        const dyed = t.uniform(hairDye.value).mul(variation).clamp(0, 1)
+        return t.mix(rgb, dyed, t.reference('value', 'bool', hasHairDye).toFloat())
+      } })
       mesh.material.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, { hasHairDye, hairDye, fiberBase })
         shader.fragmentShader = `

@@ -20,6 +20,7 @@ export default function PaintTool({file,update,index}){
 }
 function Studio({file,update,index,s,close}){
  const dialog=useRef(),canvas=useRef(),studio=useRef(),stroke=useRef(),factory=useRef()
+ const {webgpu}=usePreferences()
  const [slots,list]=useState([]),[slot,select]=useState(''),[layers,setLayers]=useState([]),[active,choose]=useState(0)
  const [brush,set]=useState({tool:'brush',color:'#f58554',radius:23,text:'FORMA'})
  const [busy,lock]=useState(true),[warning,warn]=useState(''),[dirty,mark]=useState(false),[confirm,ask]=useState(false)
@@ -49,7 +50,7 @@ function Studio({file,update,index,s,close}){
     fetch(asset(file),{signal,mode:'same-origin',redirect:'error'})])
    if(!response.ok)throw Error('Could not open this model.')
    factory.current=layer
-   const view=await paintStudio(canvas.current,await response.arrayBuffer(),signal)
+   const view=await paintStudio(canvas.current,await response.arrayBuffer(),signal,{webgpu})
    if(signal.aborted||activeScope!==scope){view.dispose();return}
    studio.current=view;list(view.slots)
    await change(view.slots.find(v=>v.i===Number(index))?.i??view.slots[0].i)

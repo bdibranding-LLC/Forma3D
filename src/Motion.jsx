@@ -3,6 +3,9 @@ import React, { useLayoutEffect, useRef } from 'react'
 import * as T from 'three'
 import { usePreferences } from './preferences.jsx'
 import { viewportRatio } from './graphicsSettings.js'
+import { createRenderer } from './gpuRenderer.js'
+import { setNodeVersion } from './nodeEdits.js'
+import { nodeSwap } from './nodeSwap.js'
 
 let catalog
 function loadSamples() {
@@ -164,10 +167,15 @@ function drawFallback(ctx, camera, body, extent) {
   }
 }
 
-function createView(canvas, {antialias, quality, shadows}) {
-  const gl = canvas.getContext('webgl2', {alpha:true, antialias, premultipliedAlpha:true})
-  const renderer = gl ? new T.WebGLRenderer({canvas, context:gl, alpha:true, antialias}) : null
-  const ctx = !renderer && canvas.getContext('2d')
+// With `gpu` the view is drawn with WebGPU. Starting it takes a moment, and
+// nothing is drawn until it is ready.
+function createView(canvas, {antialias, quality, shadows, gpu}) {
+  let renderer = null, ctx = null, swap = null, waiting = !!gpu
+  if (!gpu) {
+    const gl = canvas.getContext('webgl2', {alpha:true, antialias, premultipliedAlpha:true})
+    renderer = gl ? new T.WebGLRenderer({canvas, context:gl, alpha:true, antialias}) : null
+    ctx = !renderer && canvas.getContext('2d')
+  }
   const camera = new T.OrthographicCamera(-1,1,1,-1,.01,40)
   camera.position.set(3.45, 1.98, 4.45)
   camera.lookAt(0,.86,0)
@@ -190,6 +198,14 @@ function createView(canvas, {antialias, quality, shadows}) {
       '#include <opaque_fragment>',
       'diffuseColor.a *= 1. - smoothstep(.9,2.7,length(floorPoint));\n #include <opaque_fragment>')
   }
+  // The same fade for WebGPU.
+  setNodeVersion(grid.material, {build({t, LineBasicNodeMaterial, shown}) {
+    const node = new LineBasicNodeMaterial()
+    node.copy(grid.material)
+    node.opacityNode = t.materialOpacity.mul(t.float(1).sub(t.smoothstep(.9, 2.7, t.varying(t.positionWorld.xz).length())))
+    node.outputNode = t.vec4(shown(t.output.rgb), t.output.a)
+    return node
+  }})
   scene.add(grid)
   const shade = new T.Mesh(
     new T.PlaneGeometry(1.25,.9),
@@ -199,6 +215,13 @@ function createView(canvas, {antialias, quality, shadows}) {
       fragmentShader:'varying vec2 p; void main(){gl_FragColor=vec4(.025,.035,.08,.36*exp(-17.*dot(p,p)));}',
     })
   )
+  // The same soft shadow for WebGPU. The WebGL shader writes display colours directly.
+  setNodeVersion(shade.material, {build({t, MeshBasicNodeMaterial, shown}) {
+    const node = new MeshBasicNodeMaterial({transparent:true, depthWrite:false, fog:false})
+    const p = t.varying(t.uv().sub(.5))
+    node.colorNode = t.vec4(shown(t.sRGBTransferEOTF(t.vec3(.025,.035,.08))), t.exp(t.dot(p,p).mul(-17)).mul(.36))
+    return node
+  }})
   shade.rotation.x = -Math.PI / 2
   shade.position.y = -.01
   shade.visible = shadows
@@ -207,11 +230,12 @@ function createView(canvas, {antialias, quality, shadows}) {
   const pose = {}
   let meta, current = 2, seconds = 0, extent, closed = false, playing = false
   function draw() {
-    if (!meta || !extent || !meta.frames[current - 1]) return
+    if (waiting || !meta || !extent || !meta.frames[current - 1]) return
     readPose(meta,current,seconds,pose)
     const body = setPose(pose)
     grid.position.set(body.position.x % .25, -.015, body.position.z % .25)
-    if (renderer) renderer.render(scene,camera)
+    if (swap) swap.draw(scene, () => renderer.render(scene,camera))
+    else if (renderer) renderer.render(scene,camera)
     else drawFallback(ctx,camera,body,extent)
   }
   function resize() {
@@ -235,6 +259,15 @@ function createView(canvas, {antialias, quality, shadows}) {
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
+  if (gpu) Promise.all([createRenderer({webgpu:true, canvas, alpha:true, antialias}), import('./nodeMaterials.js')]).then(([made, nodes]) => {
+    if (closed) return made.renderer.dispose()
+    renderer = made.renderer
+    if (made.kind === 'webgpu') swap = nodeSwap(nodes.nodeMaterial)
+    canvas.dataset.renderer = made.kind
+  }).catch(() => { ctx = canvas.getContext('2d') }).finally(() => {
+    waiting = false
+    if (!closed) resize()
+  })
   return {
     load(data) {
       if (closed) return
@@ -260,6 +293,7 @@ function createView(canvas, {antialias, quality, shadows}) {
         if (node.material) resources.add(node.material)
       })
       for (const item of resources) item.dispose()
+      swap?.dispose()
       renderer?.dispose()
     },
   }
@@ -267,17 +301,18 @@ function createView(canvas, {antialias, quality, shadows}) {
 
 export default function Motion({move = 2, time = 0, playing = false, onError}) {
  const t=useText()
-  const {antialias, quality, shadows} = usePreferences()
+  const {antialias, quality, shadows, webgpu} = usePreferences()
+  const gpu = !!webgpu
   const canvas = useRef(null), viewer = useRef(null), report = useRef(onError), text = useRef(t)
   useLayoutEffect(() => { report.current = onError; text.current = t }, [onError, t])
   useLayoutEffect(() => {
-    const view = viewer.current = createView(canvas.current, {antialias,quality,shadows})
+    const view = viewer.current = createView(canvas.current, {antialias,quality,shadows,gpu})
     loadSamples().then(view.load).catch(error => {
       if (viewer.current === view) report.current?.(text.current(error.message))
     })
     return () => { view.dispose(); viewer.current = null }
-  }, [antialias, quality, shadows])
-  useLayoutEffect(() => { viewer.current?.update(move,time,playing) }, [move,time,playing,antialias,quality,shadows])
-  return <canvas key={String(antialias)} ref={canvas} aria-label={t('Brandon motion preview on a joint mannequin')}
+  }, [antialias, quality, shadows, gpu])
+  useLayoutEffect(() => { viewer.current?.update(move,time,playing) }, [move,time,playing,antialias,quality,shadows,gpu])
+  return <canvas key={antialias+'|'+gpu} ref={canvas} aria-label={t('Brandon motion preview on a joint mannequin')}
     style={{display:'block',width:'100%',height:'100%'}} />
 }

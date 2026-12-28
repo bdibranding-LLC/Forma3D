@@ -8,6 +8,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {disposeModel} from './sceneObjects.js'
 import {api,asset,download} from './storage.js'
 import {usePreferences} from './preferences.jsx'
+import {createRenderer} from './gpuRenderer.js'
 import {attachRig,createHumanoidRig,initialGuides,readHumanoid,rigDefaults,rigGLB,rigGuides,testRigPose} from './humanoidRig.js'
 
 const names={height:['Height##body'],shoulder:['Shoulder level'],width:['Shoulder span'],
@@ -15,8 +16,9 @@ const names={height:['Height##body'],shoulder:['Shoulder level'],width:['Shoulde
  hips:['Hip level'],stance:['Leg spacing'],knee:['Knee level'],
  depth:['Skeleton depth']}
 
-function preview(canvas){
- const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+// Drawn with WebGPU when the setting is on and the computer supports it.
+async function preview(canvas,webgpu){
+ const {renderer}=await createRenderer({webgpu,canvas,alpha:true,antialias:true})
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,40)
  camera.position.set(0,1,5)
@@ -81,7 +83,7 @@ function preview(canvas){
   },
   dispose(){
    observer.disconnect();controls.dispose();clear()
-   renderer.dispose();renderer.forceContextLoss()
+   renderer.dispose();renderer.forceContextLoss?.()
   }
  }
 }
@@ -91,6 +93,7 @@ function RigDialog({file,update,modeTo,close,s}){
  const [source,load]=useState(),[opt,change]=useState(rigDefaults),[pose,test]=useState(false)
  const [count,showCount]=useState(0)
  const [error,warn]=useState(''),[busy,wait]=useState(false),[ready,setReady]=useState(null)
+ const {webgpu}=usePreferences()
  useEffect(()=>{
   const modal=dialog.current,controller=new AbortController()
   const {signal}=controller
@@ -102,7 +105,9 @@ function RigDialog({file,update,modeTo,close,s}){
    if(!response.ok)throw Error(s('Cannot read this body.'))
    model=await readHumanoid(await response.arrayBuffer(),file.type)
    if(signal.aborted)return disposeModel(model)
-   viewer.current=preview(canvas.current)
+   const view=await preview(canvas.current,webgpu)
+   if(signal.aborted)return view.dispose()
+   viewer.current=view
    change(initialGuides(model));load(model)
   }
   fetchModel().catch(e=>{if(!signal.aborted)warn(say(e.message))})

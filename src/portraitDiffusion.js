@@ -1,5 +1,6 @@
-import {BufferAttribute} from 'three'
+import {BufferAttribute,DoubleSide} from 'three'
 import {lidSection} from './eyeMotion.js'
+import {addNodeEdit} from './nodeEdits.js'
 
 const {abs,exp,min,max}=Math
 const bell=(d,width)=>exp(-((d/width)**2))
@@ -122,6 +123,43 @@ const cavityLight=`
  reflectedLight.indirectSpecular *= nasalLight;
 #endif
 `
+// The same two changes for WebGPU, made on three's lighting model for nodes.
+// Keep the numbers in step with the shader text above.
+function skinNodes(material,tissueName,scan,cavities){
+ return {stage:'map',
+  ...(scan&&{roughness:t=>t.attribute('_forma_roughness','float').clamp(.1,1)}),
+  lighting(t,model,own,sampled){
+   const direct=model.direct
+   model.direct=function(input,builder){
+    direct.call(this,input,builder)
+    const {lightDirection,lightColor,reflectedLight}=input
+    const tissue=t.attribute(tissueName,'float').mul(scan?.32:1).clamp(0,1)
+    // The surface normal before the normal map, facing the viewer.
+    const smooth=material.side===DoubleSide?t.normalViewGeometry.mul(t.faceDirection):t.normalViewGeometry
+    const nl=t.dot(t.normalView,lightDirection)
+    const roll=t.mix(nl,t.dot(smooth,lightDirection),.65)
+    const r=t.vec3(.68,.34,.20)
+    const shoulder=t.vec3(roll).add(r).div(r.mul(2)).clamp(0,1)
+    let diffuse=t.max(t.vec3(roll).sub(r),t.vec3(0)).add(r.mul(shoulder).mul(shoulder)).div(r.mul(r).div(3).add(1))
+    const through=t.smoothstep(.72,.98,tissue).mul(t.max(roll.negate(),0).pow(2))
+    diffuse=diffuse.add(t.vec3(.22,.048,.018).mul(through))
+    reflectedLight.directDiffuse.addAssign(diffuse.sub(t.max(nl,0)).mul(tissue)
+     .mul(lightColor).mul(t.diffuseContribution).mul(.94/Math.PI))
+   }
+   if(!cavities||!material.roughnessMap)return
+   const indirect=model.indirect
+   model.indirect=function(builder){
+    indirect.call(this,builder)
+    const {reflectedLight}=builder.context
+    // The lookup the roughness itself uses, including the close-up detail.
+    const nasal=(sampled?sampled('roughnessMap'):t.materialReference('roughnessMap','texture')).r
+    reflectedLight.directDiffuse.mulAssign(nasal)
+    reflectedLight.directSpecular.mulAssign(nasal.mul(nasal))
+    if(!material.aoMap)reflectedLight.indirectDiffuse.mulAssign(nasal)
+    reflectedLight.indirectSpecular.mulAssign(nasal)
+   }
+  }}
+}
 const prepared=new WeakSet()
 export function previewDiffusion(root){
  root.traverse(mesh=>{
@@ -136,6 +174,7 @@ export function previewDiffusion(root){
    if(attrs._forma_roughness?.itemSize!==1||attrs._forma_roughness.count!==attrs.position.count)return
   }else if(!['skin-v1','lip-v1'].includes(mat.userData.formaPortrait))return
   const cavities=mat.userData.formaNasalCavity===1
+  addNodeEdit(mat,skinNodes(mat,tissue,scan,cavities))
   const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()+(cavities?'|nasal-light-v1':'')
   mat.customProgramCacheKey=()=>key+(scan?'|portrait-scan-v1':'|portrait-diffusion-v1')
   mat.onBeforeCompile=function(shader,renderer){

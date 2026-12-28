@@ -1,4 +1,5 @@
 import {surfaceWater} from './atmosphereSettings.js'
+import {addNodeEdit,removeNodeEdit} from './nodeEdits.js'
 
 // Use bind-space coordinates so the wet patches don't slide over an animated coat.
 export function weatherClass(name){
@@ -54,6 +55,76 @@ const wet={
   diffuseColor.rgb*=1.-.52*soak;
  `
 }
+// The same four surfaces as nodes, for WebGPU. Keep the numbers in step with
+// the shader text above.
+function rainNodes(kind,weights,mapped,{wetFilm,windField,wetTime}){
+ const value=(t,holder)=>t.reference('value','float',holder)
+ function hash(t,v){
+  let q=v.xyx.mul(t.vec3(.1031,.103,.0973)).fract()
+  q=q.add(t.dot(q,q.yzx.add(33.33)))
+  return q.x.add(q.y).mul(q.z).fract()
+ }
+ function patch(t,v){
+  const q=v.floor(),s=t.smoothstep(0,1,v.fract())
+  return t.mix(t.mix(hash(t,q),hash(t,q.add(t.vec2(1,0))),s.x),
+   t.mix(hash(t,q.add(t.vec2(0,1))),hash(t,q.add(1)),s.x),s.y)
+ }
+ // Bind-space position, as surfaceForm is in the shader.
+ const form=t=>t.positionGeometry
+ // World up seen from the camera: viewMatrix[1].xyz.
+ const up=t=>t.cameraViewMatrix.mul(t.vec4(0,1,0,0)).xyz
+ // The mapped normal before this edit. Rain reads it from the colour and
+ // roughness too, where normalView would already include the rain itself.
+ const before=t=>mapped?t.materialNormal:t.normalViewGeometry
+ if(kind==='glass'){
+  function drop(t,shared){
+   if(shared.drop)return shared
+   const flat=t.vec2(form(t).x.add(form(t).z),form(t).y).mul(t.vec2(86,69))
+   const drift=hash(t,t.vec2(flat.x.floor(),0))
+   const screen=t.vec2(flat.x,flat.y.add(value(t,wetTime).mul(t.smoothstep(.82,1,drift).mul(3).add(.28))))
+   const cell=screen.floor()
+   shared.center=screen.fract().sub(.22).sub(t.vec2(hash(t,cell),hash(t,cell.add(7))).mul(.56))
+   shared.drop=value(t,wetFilm).mul(t.smoothstep(.11,.19,shared.center.length().div(hash(t,cell.add(2)).mul(.88).add(.22))).oneMinus())
+   return shared
+  }
+  return {stage:'surface',
+   normal:(t,mapped,surface,shared)=>mapped.add(t.vec3(drop(t,shared).center.mul(drop(t,shared).drop).mul(2.7),0)).normalize(),
+   roughness:(t,rough,shared)=>t.mix(rough,.035,drop(t,shared).drop),
+   alpha:(t,a,shared)=>t.mix(a,.82,drop(t,shared).drop),
+   color:(t,rgb,shared)=>rgb.add(drop(t,shared).drop.mul(.38))}
+ }
+ if(kind==='ground'){
+  function pool(t,shared,normal){
+   const at=form(t).xz,wet=value(t,wetFilm)
+   const catchment=patch(t,at.mul(1.8)).mul(.65).add(patch(t,at.mul(6)).mul(.22)).add(patch(t,at.mul(15)).mul(.13))
+   const drainage=t.smoothstep(.68,.98,t.dot(normal,up(t)).abs())
+   return t.smoothstep(wet.mul(-.42).add(.75),wet.mul(-.42).add(.8),catchment).mul(wet).mul(drainage)
+  }
+  return {stage:'surface',
+   normal(t,mapped,surface,shared){
+    const at=form(t).xz,ring=at.mul(3).fract().sub(.5)
+    const wave=ring.length().mul(96).sub(value(t,wetTime).mul(16)).add(hash(t,at.mul(3).floor()).mul(6)).cos()
+    const waterUp=up(t).add(t.vec3(ring.mul(.052).mul(wave),0))
+    return t.mix(mapped,waterUp,pool(t,shared,mapped).mul(.92)).normalize()
+   },
+   color:(t,rgb,shared)=>rgb.mul(value(t,wetFilm).mul(-.25).add(1).sub(pool(t,shared,before(t)).mul(.32))),
+   roughness:(t,rough,shared)=>t.mix(rough.mul(value(t,wetFilm).mul(-.23).add(1)),.058,pool(t,shared,before(t)))}
+ }
+ if(kind==='leaf')return {stage:'surface',
+  position(t,local){
+   const p=t.positionGeometry,time=value(t,wetTime)
+   const flex=weights?t.uv().y:p.y.mul(.32).clamp(0,1)
+   const wave=time.mul(2.5).add(p.x.mul(1.2)).add(p.z.mul(1.35)).sin().add(time.mul(6).add(p.z.mul(4)).sin().mul(.28))
+   const sway=t.vec2(1,.44).mul(flex).mul(wave).mul(value(t,windField)).mul(.006)
+   return local.add(t.vec3(sway.x,0,sway.y))
+  },
+  color:(t,rgb)=>rgb.mul(value(t,wetFilm).mul(-.24).add(1)),
+  roughness:(t,rough)=>rough.mul(value(t,wetFilm).mul(-.54).add(1))}
+ const soak=t=>value(t,wetFilm).mul(patch(t,form(t).xy.add(form(t).z.mul(.7)).mul(9)).mul(.67).add(.33))
+ return {stage:'surface',
+  roughness:(t,rough)=>rough.mul(soak(t).mul(-.48).add(1)),
+  color:(t,rgb)=>rgb.mul(soak(t).mul(-.52).add(1))}
+}
 export function surfaceWeather(){
  const tracked=new Map(),wetFilm={value:0},wetTime={value:0},windField={value:0}
  function attach(m,kind,weights){
@@ -74,8 +145,9 @@ export function surfaceWeather(){
    shader.fragmentShader=header+fn+shader.fragmentShader.replace('#include <normal_fragment_maps>',
     '#include <normal_fragment_maps>\n'+wet[kind])
   }
+  const nodes=addNodeEdit(m,rainNodes(kind,weights,!!m.normalMap,{wetFilm,windField,wetTime}))
   m.needsUpdate=true
-  tracked.set(m,()=>{m.onBeforeCompile=original;m.customProgramCacheKey=cache;m.needsUpdate=true})
+  tracked.set(m,()=>{removeNodeEdit(m,nodes);m.onBeforeCompile=original;m.customProgramCacheKey=cache;m.needsUpdate=true})
  }
  function clear(){for(const undo of tracked.values())undo();tracked.clear()}
  function update(root,a,t){
