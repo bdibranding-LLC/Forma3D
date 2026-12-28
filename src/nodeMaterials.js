@@ -1,13 +1,13 @@
 // Builds the WebGPU material for a studio material from the edits listed in
 // nodeEdits.js. Loaded only when WebGPU is in use.
-import {MeshStandardNodeMaterial,MeshPhysicalNodeMaterial,MeshBasicNodeMaterial} from 'three/webgpu'
+import {MeshStandardNodeMaterial,MeshPhysicalNodeMaterial,MeshBasicNodeMaterial,ShadowNodeMaterial} from 'three/webgpu'
 import * as t from 'three/tsl'
 import {nodeEdits,nodeVersion,stages,linkNodeMaterial} from './nodeEdits.js'
 
 export function nodeMaterial(source,mesh){
  const version=nodeVersion(source)
  if(version){
-  const material=version.build({t,MeshBasicNodeMaterial},mesh)
+  const material=version.build({t,MeshBasicNodeMaterial,ShadowNodeMaterial},mesh)
   material.name=source.name
   linkNodeMaterial(material,source)
   return material

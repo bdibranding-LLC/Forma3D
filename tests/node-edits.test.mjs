@@ -271,3 +271,18 @@ test('hair and beard strands have a whole WebGPU version, with a variant for chu
   swap.dispose()
  }
 })
+
+test('the floor shadow under the shoes has a WebGPU version',async()=>{
+ const {createStudioLighting}=await import('../src/studioLighting.js')
+ const {nodeMaterial}=await import('../src/nodeMaterials.js')
+ const {nodeVersion}=await import('../src/nodeEdits.js')
+ const scene=new THREE.Scene()
+ createStudioLighting(scene,{isWebGPURenderer:true,shadowMap:{}},true)
+ const floor=scene.children.find(node=>node.isMesh&&node.material.isShadowMaterial)
+ assert.ok(nodeVersion(floor.material))
+ const node=nodeMaterial(floor.material,floor)
+ assert.ok(node.isShadowNodeMaterial&&node.outputNode)
+ assert.equal(node.opacity,floor.material.opacity)
+ assert.equal(node.depthWrite,false)
+ assert.equal(node.transparent,true)
+})

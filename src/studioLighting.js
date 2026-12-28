@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { addNodeEdit } from './nodeEdits.js'
+import { addNodeEdit, setNodeVersion } from './nodeEdits.js'
 import { createPhotoEnvironment } from './photoEnvironment.js'
 
 // Directions are expressed in camera space to match the softboxes in
@@ -191,6 +191,21 @@ function contactPlane() {
       #include <tonemapping_fragment>
     `)
   }
+  // The same floor for WebGPU. Keep the numbers in step with the shader above.
+  setNodeVersion(material, { build({ t, ShadowNodeMaterial }) {
+    const node = new ShadowNodeMaterial()
+    node.copy(material)
+    const ground = t.varying(t.vec2(t.positionGeometry.x, t.positionGeometry.y.negate()))
+    const soles = t.uniformArray(feet)
+    let contact = t.float(0)
+    for (let i = 0; i < 2; i++) {
+      const delta = ground.sub(soles.element(i)).div(t.vec2(.095, .155))
+      contact = contact.add(t.exp(t.dot(delta, delta).negate()))
+    }
+    const alpha = t.max(t.output.a, contact.mul(.86)).mul(t.float(1).sub(t.smoothstep(.35, 1, ground.length())))
+    node.outputNode = t.vec4(t.output.rgb, alpha)
+    return node
+  } })
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
   plane.rotation.x = -Math.PI / 2
   plane.visible = false

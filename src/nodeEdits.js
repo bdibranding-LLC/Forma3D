@@ -46,7 +46,7 @@ export function sourceMaterial(material){
 }
 // A material with a shader of its own, such as the hair strands, has no edits
 // to apply: it registers a whole WebGPU version instead.
-//   build(kit, mesh) -> node material. kit is {t, MeshBasicNodeMaterial}.
+//   build(kit, mesh) -> node material. kit is {t, MeshBasicNodeMaterial, ShadowNodeMaterial}.
 //   variant(mesh)    -> a string, when meshes need different versions (optional).
 const versions=new WeakMap()
 export function setNodeVersion(material,version){
