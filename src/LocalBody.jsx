@@ -3,7 +3,7 @@ import {translator} from './locale.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {LoaderCircle,RotateCcw,Undo2,UserRoundPlus,X,ZoomIn,ZoomOut} from 'lucide-react'
 import {usePreferences} from './preferences.jsx'
-import {createRenderer,gpuCharacters} from './gpuRenderer.js'
+import {createRenderer} from './gpuRenderer.js'
 import {api} from './storage.js'
 import {bodyChoices,bodyDefaults,portraitPreviewSize,portraitMapSize,filmDefaults,filmBeards} from './bodyOptions.js'
 import {portraitNames,portraitPerson} from './portraitPeople.js'
@@ -121,8 +121,7 @@ function BodyDialog({p,close,addGenerated,s,initialSection='body'}){
   let live=true
   const element=dialog.current
   element.showModal()
-  // WebGPU only through the developer switch, like the main character view.
-  const gpu=webgpu&&gpuCharacters()?Promise.all([createRenderer({webgpu:true,canvas:canvas.current,alpha:true,antialias:true}),
+  const gpu=webgpu?Promise.all([createRenderer({webgpu:true,canvas:canvas.current,alpha:true,antialias:true}),
    import('./nodeMaterials.js')]).then(([made,nodes])=>{
     canvas.current?.setAttribute('data-renderer',made.kind)
     return {made,swap:made.kind==='webgpu'?{renderer:made.renderer,nodeMaterial:nodes.nodeMaterial}:undefined}

@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useRef } from 'react'
 import * as T from 'three'
 import { usePreferences } from './preferences.jsx'
 import { viewportRatio } from './graphicsSettings.js'
-import { createRenderer, gpuCharacters } from './gpuRenderer.js'
+import { createRenderer } from './gpuRenderer.js'
 import { setNodeVersion } from './nodeEdits.js'
 import { nodeSwap } from './nodeSwap.js'
 
@@ -302,7 +302,7 @@ function createView(canvas, {antialias, quality, shadows, gpu}) {
 export default function Motion({move = 2, time = 0, playing = false, onError}) {
  const t=useText()
   const {antialias, quality, shadows, webgpu} = usePreferences()
-  const gpu = !!webgpu && gpuCharacters()
+  const gpu = !!webgpu
   const canvas = useRef(null), viewer = useRef(null), report = useRef(onError), text = useRef(t)
   useLayoutEffect(() => { report.current = onError; text.current = t }, [onError, t])
   useLayoutEffect(() => {

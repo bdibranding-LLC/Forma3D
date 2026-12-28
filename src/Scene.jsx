@@ -54,7 +54,7 @@ import { rigOverlay } from './walkSkeleton.js'
 import { bindMaterialIndices, createObjectPreview, objectDistance, objectResized, refitObjectCamera } from './objectPreview.js'
 import { createSceneObjectPool, disposeModel } from './sceneObjects.js'
 import { frameStats } from './frameStats.js'
-import { createRenderer, gpuCharacters } from './gpuRenderer.js'
+import { createRenderer } from './gpuRenderer.js'
 import { nodeSwap } from './nodeSwap.js'
 import { modelBytes } from './modelBytes.js'
 import { sharedModel } from './sharedModel.js'
@@ -1247,7 +1247,6 @@ function createViewer(container, report, setLoading, onHairlineReady, setFitting
   return { update, dispose, readCamera, setGraphics, getModels:()=>loaded()?models:null }
 }
 
-export { gpuCharacters }
 
 export default function Scene(props) {
   return <ContextRecovery><SceneView {...props}/></ContextRecovery>
@@ -1255,9 +1254,7 @@ export default function Scene(props) {
 function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue, onHairlineReady, lighting, onCameraReady, modelRef, comparison, pendantControl, piercingControl, wristControl, ringControl, onWalkReady, rigMode, spinPreview, materialControl }) {
  const t=useText()
   const {quality, antialias, shadows, fps, webgpu} = usePreferences()
-  // Only object projects use WebGPU: they have no custom shaders to port.
-  // Characters can be tried with it through a developer switch (trialSwitch below).
-  const gpu = !!webgpu && (project.mode === 'object' || gpuCharacters())
+  const gpu = !!webgpu
   const [started, start] = useState(0)
   const handle = useRef(null)
   const host = useRef(null)
@@ -1286,7 +1283,7 @@ function SceneView({ project, view, zoom, onZoomChange, wire, resetKey, onIssue,
       // Starting WebGPU takes a moment. The other effects run again once the
       // viewer exists. A WebGL result is released and made the usual way.
       Promise.all([createRenderer({webgpu: true, alpha: true, antialias}),
-        gpuCharacters() ? import('./nodeMaterials.js').catch(() => null) : null]).then(([{renderer, kind}, gpuNodes]) => {
+        import('./nodeMaterials.js').catch(() => null)]).then(([{renderer, kind}, gpuNodes]) => {
         if (closed || kind !== 'webgpu') {
           renderer.dispose()
           renderer.forceContextLoss?.()

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {cameraKeyHint,cameraKeys,pageText} from './cameraKeys.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
-import {createSceneAssembly,gpuCharacters,sceneObjectPool} from './Scene.jsx'
+import {createSceneAssembly,sceneObjectPool} from './Scene.jsx'
 import {createRenderer} from './gpuRenderer.js'
 import {nodeSwap} from './nodeSwap.js'
 import {setNodeVersion} from './nodeEdits.js'
@@ -806,8 +806,7 @@ export default function SceneCanvas(props) {
 function SceneCanvasView(props) {
   const {shot,selection,driving} = props
   const {quality,antialias,shadows,fps,webgpu} = usePreferences()
-  // Scenes use WebGPU only through the developer switch, like characters.
-  const gpu = !!webgpu && gpuCharacters()
+  const gpu = !!webgpu
   const [started, start] = useState(0)
   const {project,lighting,wire,grid,playing,cursor=0,duration=0,tool,view,resetKey,controlsRef,onCameraReady,snapping,surface} = props
   const host = useRef(null), editor = useRef(null), callbacks = useRef(props)

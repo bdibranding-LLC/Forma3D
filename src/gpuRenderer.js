@@ -27,9 +27,3 @@ export function releaseRenderer(renderer){
  renderer.domElement.remove()
 }
 
-// Not a setting yet: characters, scenes and the Motion view under WebGPU are
-// still being checked. Set forma3d-gpu-characters to 1 in the page's local
-// storage, with the WebGPU setting on, to try them.
-export function gpuCharacters(){
- try{return globalThis.localStorage?.getItem('forma3d-gpu-characters')==='1'}catch{return false}
-}
