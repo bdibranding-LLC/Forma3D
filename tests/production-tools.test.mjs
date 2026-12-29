@@ -111,3 +111,31 @@ test('Paint metadata preserves layer opacity and brush inputs, rejects unsafe co
  assert.ok(coords.array.every(n=>n>=0&&n<=1))
  assert.equal(coords.count,position.count)
 })
+
+test('a paint layer sheet stamps only new points and replays when its history changes',async()=>{
+ const {continues,extend}=await import('../src/surfacePaint.js')
+ const brush={color:'#ff0000',radius:8,tool:'brush',text:''}
+ const a=[.1,.1],b=[.2,.2],c=[.3,.3],d=[.4,.4]
+ const first={...brush,points:[a,b]},done=[],stamped=[]
+ const draw=(stroke,point)=>stamped.push(point)
+ extend(done,[first],draw)
+ assert.deepEqual(stamped,[a,b])
+ // The tool pushes onto the same stroke while the pointer moves.
+ first.points.push(c)
+ assert.equal(continues(done,[first]),true)
+ extend(done,[first],draw)
+ assert.deepEqual(stamped,[a,b,c])
+ const second={...brush,tool:'erase',points:[d]}
+ assert.equal(continues(done,[first,second]),true)
+ extend(done,[first,second],draw)
+ assert.deepEqual(stamped,[a,b,c,d])
+ extend(done,[first,second],draw)
+ assert.equal(stamped.length,4)
+ // Undo, an edited earlier stroke, a changed brush or a different point all replay.
+ assert.equal(continues(done,[first]),false)
+ assert.equal(continues(done,[{...first,points:[a,b,c,d]},second]),false)
+ assert.equal(continues(done,[{...first,color:'#00ff00'},second]),false)
+ assert.equal(continues(done,[{...first,points:[a,b,[.3,.3]]},second]),false)
+ assert.equal(continues(done,[first,{...second,points:[]}]),false)
+ assert.equal(continues([],[first]),true)
+})
