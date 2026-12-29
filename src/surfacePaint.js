@@ -2,23 +2,13 @@ import * as T from 'three'
 import {createRenderer} from './gpuRenderer.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {MeshBVH,acceleratedRaycast} from 'three-mesh-bvh'
+import {indexHits} from './hitIndex.js'
+export {indexHits}
 import {readMotionGLB,writeMotionGLB} from './motionGLB.js'
 import {replaceMaterialTexture} from './objectMaterials.js'
 import {disposeModel} from './sceneObjects.js'
 
 const round=n=>+n.toFixed(5)
-// Testing every triangle costs 21 ms per brush move at 500,000 triangles.
-// The index leaves the geometry's own index untouched for saving.
-export function indexHits(root,least=20000){
- root.traverse(node=>{
-  const g=node.geometry
-  if(!node.isMesh||node.isSkinnedMesh||node.isInstancedMesh||node.isBatchedMesh||g.boundsTree||g.morphAttributes.position||
-   (g.index?.count??g.attributes.position?.count??0)<least*3)return
-  g.boundsTree=new MeshBVH(g,{indirect:true})
-  node.raycast=acceleratedRaycast
- })
-}
 const limit=16000
 export const layer=n=>({name:'Layer '+n,opacity:1,visible:true,strokes:[]})
 export function paintRecord(layers){
