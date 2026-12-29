@@ -168,11 +168,11 @@ test('port parsing accepts Studio and other TCP ports and rejects malformed valu
  }
 })
 
-test('a second Windows launch requests a tab from the owner and leaves unrelated listeners alone',async t=>{
+test('a second Windows launch requests a window or tab from the owner and leaves unrelated listeners alone',async t=>{
  const root=fixture(t)
  mkdirSync(join(root,'server'))
  mkdirSync(join(root,'tools'))
- for(const file of ['server/runtime.mjs','server/reopen.mjs','tools/launch.mjs']){
+ for(const file of ['server/runtime.mjs','server/reopen.mjs','server/shell.mjs','tools/launch.mjs']){
   copyFileSync(resolve(file),join(root,file))
  }
  copyFileSync(resolve('tools/launch.mjs'),join(root,'launch.mjs'))
@@ -195,10 +195,14 @@ test('a second Windows launch requests a tab from the owner and leaves unrelated
  assert.equal(opens,0)
  for(const file of ['tools/launch.mjs','launch.mjs']){
   const {stdout}=await run(file)
-  assert.match(stdout,/Opening a new tab/)
+  assert.match(stdout,/Opening the running copy/)
   assert.doesNotMatch(stdout,/http:|#open=/)
  }
  assert.equal(opens,2)
+ // The console launcher behaves the same way without the window hand-off.
+ const {stdout}=await run('launch.mjs','--tab')
+ assert.match(stdout,/Opening the running copy/)
+ assert.equal(opens,3)
  assert.equal(app.address().port,port)
 })
 

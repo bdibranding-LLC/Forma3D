@@ -14,7 +14,7 @@ Download `Forma3D-Setup-<version>-<build>-x64.exe` from the [latest release](htt
 
 The installer is unsigned, so Windows SmartScreen shows a warning. Choose **More info**, check that the filename matches, then choose **Run anyway**.
 
-Open Forma3D from the desktop or Start menu. Your browser opens the editor, which runs on this PC only. Keep the console window open while editing. Projects, settings and exports are stored in `%LOCALAPPDATA%\Forma3D User Data` and remain after an uninstall. Blender 5.2 is optional and is needed for Blender scenes and renders.
+Open Forma3D from the desktop or Start menu. The editor opens in its own window and runs on this PC only. Close that window to stop Forma3D. The window uses Microsoft Edge or Google Chrome with a separate profile; to work in your own browser, choose **Forma3D in a browser tab** from the Start menu folder and keep its console window open. Projects, settings and exports are stored in `%LOCALAPPDATA%\Forma3D User Data` and remain after an uninstall. Blender 5.2 is optional and is needed for Blender scenes and renders.
 
 ## Run from source
 
@@ -26,7 +26,7 @@ npm run build
 npm start
 ```
 
-Open the **private one-time link** printed by `npm start`. It works once within two minutes. Keep the terminal open while editing. After building once, you can also double-click **Launch Forma3D.cmd** on Windows to open a signed-in tab automatically.
+Open the **private one-time link** printed by `npm start`. It works once within two minutes. Keep the terminal open while editing. After building once, you can also double-click **Launch Forma3D.cmd** on Windows to open the editor in its own window, already signed in. Run `node tools/launch.mjs --tab` to keep a console and a browser tab.
 
 On Windows, double-click **Launch Forma3D.cmd** again to open a fresh tab from the same running copy. You can also press **Enter** in the running terminal for another link. A reload in the same tab keeps the session. After a server restart, use the new link. If the old tab has pending edits, paste the fresh link into that tab and retry saving. Keep launch links and screenshots of the terminal private.
 

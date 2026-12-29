@@ -21,7 +21,7 @@ VIAddVersionKey "Comments" "Build @BUILD@"
 !define MUI_UNICON "Forma3D.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install Forma3D @VERSION@"
 !define MUI_WELCOMEPAGE_TEXT "Set up Forma3D for this Windows account. The app includes its own Node.js runtime and the Scout example.$\r$\n$\r$\nBefore updating, close Forma3D and back up your work. Projects and exports stay on this PC.$\r$\n$\r$\nBlender 5.2 is optional for exports and rendering."
-!define MUI_FINISHPAGE_TEXT "Open Forma3D from your desktop or Start menu. Your browser will open the editor. Keep its console window open while editing.$\r$\n$\r$\nFind the Scout sample in the Forma3D Start menu folder."
+!define MUI_FINISHPAGE_TEXT "Open Forma3D from your desktop or Start menu. The editor opens in its own window. Close that window to stop Forma3D.$\r$\n$\r$\nFind the Scout sample in the Forma3D Start menu folder."
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\START-HERE.txt"
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "Open the quick start guide"
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
@@ -92,8 +92,10 @@ Section "Forma3D"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   IfSilent done
   CreateDirectory "$SMPROGRAMS\Forma3D"
-  CreateShortCut "$SMPROGRAMS\Forma3D\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico"
-  CreateShortCut "$DESKTOP\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico"
+  ; The launcher hands over to a hidden copy and exits, so start it minimised.
+  CreateShortCut "$SMPROGRAMS\Forma3D\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "$DESKTOP\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "$SMPROGRAMS\Forma3D\Forma3D in a browser tab.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\" --tab' "$INSTDIR\Forma3D.ico"
   CreateShortCut "$SMPROGRAMS\Forma3D\Scout sample.lnk" "$INSTDIR\examples"
   CreateShortCut "$SMPROGRAMS\Forma3D\Quick start.lnk" "$INSTDIR\START-HERE.txt"
   WriteRegStr HKCU "${APPKEY}" "DisplayName" "Forma3D"
@@ -135,6 +137,7 @@ Section "Uninstall"
   IfSilent done
   Delete "$DESKTOP\Forma3D.lnk"
   Delete "$SMPROGRAMS\Forma3D\Forma3D.lnk"
+  Delete "$SMPROGRAMS\Forma3D\Forma3D in a browser tab.lnk"
   Delete "$SMPROGRAMS\Forma3D\Quick start.lnk"
   Delete "$SMPROGRAMS\Forma3D\Scout sample.lnk"
   RMDir "$SMPROGRAMS\Forma3D"
