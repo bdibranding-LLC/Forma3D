@@ -27,6 +27,7 @@ test('each install keeps its own window profile and the link stays one argument'
  const args=windowArgs('http://127.0.0.1:47831/#open=abc',a)
  assert.equal(args[0],'--app=http://127.0.0.1:47831/#open=abc')
  assert.equal(args[1],'--user-data-dir='+a)
+ assert.ok(args.includes('--start-maximized'))
 })
 
 test('the server is told once when the last window closes',async t=>{

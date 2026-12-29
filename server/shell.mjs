@@ -33,7 +33,8 @@ export function windowProfile(root,env=process.env){
 }
 
 export function windowArgs(link,profile){
- return ['--app='+link,'--user-data-dir='+profile,'--no-first-run','--no-default-browser-check']
+ // An editor wants the room: start maximised rather than at the small default.
+ return ['--app='+link,'--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--start-maximized']
 }
 
 // Calls closed() once after the last editor window has gone. A later window
