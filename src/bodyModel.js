@@ -109,12 +109,35 @@ function profile(rows){
   const l=a?(v-a[k])/(row[0]-a[0]):0, r=b?(b[k]-v)/(b[0]-row[0]):0
   return i===0?r:i===last?l:l*r<=0?0:2*l*r/(l+r)
  }))
+ // Surfaces sample a whole ring at one height, so keep the last section.
+ let at,section
  return y=>{
+  if(y===at)return section
   let i=0
   while(i<last-1&&rows[i+1][0]<y)i++
   const a=rows[i],b=rows[i+1],h=b[0]-a[0],t=clamp((y-a[0])/h,0,1),s=1-t
-  return a.map((v,k)=>mix(v,b[k],t*t*(3-2*t))+h*t*s*(s*slopes[i][k]-t*slopes[i+1][k]))
+  at=y
+  return section=a.map((v,k)=>mix(v,b[k],t*t*(3-2*t))+h*t*s*(s*slopes[i][k]-t*slopes[i+1][k]))
  }
+}
+
+// Area-weighted vertex normals for an indexed surface, written in place.
+function smoothNormals(pos,idx,count){
+ const n=new Float32Array(count*3)
+ for(let k=0;k<idx.length;k+=3){
+  const a=idx[k]*3,b=idx[k+1]*3,c=idx[k+2]*3
+  const px=pos[c]-pos[b],py=pos[c+1]-pos[b+1],pz=pos[c+2]-pos[b+2]
+  const qx=pos[a]-pos[b],qy=pos[a+1]-pos[b+1],qz=pos[a+2]-pos[b+2]
+  const x=py*qz-pz*qy,y=pz*qx-px*qz,z=px*qy-py*qx
+  n[a]+=x;n[a+1]+=y;n[a+2]+=z
+  n[b]+=x;n[b+1]+=y;n[b+2]+=z
+  n[c]+=x;n[c+1]+=y;n[c+2]+=z
+ }
+ for(let k=0;k<n.length;k+=3){
+  const x=n[k],y=n[k+1],z=n[k+2],f=1/(Math.sqrt(x*x+y*y+z*z)||1)
+  n[k]=x*f;n[k+1]=y*f;n[k+2]=z*f
+ }
+ return n
 }
 
 export function checkBodyMeasurements({height,build,shoulders}){
@@ -176,7 +199,9 @@ export function bodyModel(options={},previous){
  const arms=1+(build-1)*.78,waist=1+(build-1)*.93,legs=1+(build-1)*.7
  const span=1+(shoulders-1)*.85+(build-1)*.22
  function mesh(name,g,mat){
-  g.scale(scale,scale,scale)
+  // A uniform scale leaves the normals as they are.
+  const p=g.attributes.position.array
+  for(let i=0;i<p.length;i++)p[i]*=scale
   const obj=new T.Mesh(g,mat)
   obj.name=name
   if(mat.userData.clothFabric)obj.userData.clothFabric=mat.userData.clothFabric
@@ -193,10 +218,15 @@ export function bodyModel(options={},previous){
    n=gameCols??(ring?max(8,4*Math.round(n/8)):max(2,Math.round(n/2)))
    m=gameRows??max(2,Math.floor(m/2))
   }
-  const pos=[],idx=[],stride=ring?n:n+1
-  const tri=(a,b,c)=>flip?idx.push(a,c,b):idx.push(a,b,c)
+  const stride=ring?n:n+1,body=stride*(m+1),count=body+(caps?2:0)
+  const pos=new Float32Array(count*3),idx=new (count>65535?Uint32Array:Uint16Array)(6*n*m+(caps?6*n:0))
+  let p=0,q=0
+  const tri=(a,b,c)=>{idx[q++]=a;idx[q++]=flip?c:b;idx[q++]=flip?b:c}
   for(let j=0;j<=m;j++){
-   for(let i=0;i<stride;i++)pos.push(...fn(i/n,j/m))
+   for(let i=0;i<stride;i++){
+    const v=fn(i/n,j/m)
+    pos[p++]=v[0];pos[p++]=v[1];pos[p++]=v[2]
+   }
    if(!j)continue
    for(let i=0;i<n;i++){
     const a=(j-1)*stride+i,b=(j-1)*stride+(i+1)%stride
@@ -204,17 +234,18 @@ export function bodyModel(options={},previous){
    }
   }
   if(caps)for(const edge of [0,m]){
-   const center=new T.Vector3(),c=pos.length/3
-   for(let i=0;i<n;i++)center.add(new T.Vector3().fromArray(pos,3*(edge*stride+i)))
-   pos.push(...center.divideScalar(n).toArray())
+   const c=p/3,from=3*edge*stride
+   let x=0,y=0,z=0
+   for(let i=0;i<n;i++){x+=pos[from+3*i];y+=pos[from+3*i+1];z+=pos[from+3*i+2]}
+   pos[p++]=x/n;pos[p++]=y/n;pos[p++]=z/n
    for(let i=0;i<n;i++){
     const a=edge*stride+i,b=edge*stride+(i+1)%n
     if(edge)tri(c,a,b);else tri(c,b,a)
    }
   }
   const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx)
-  g.computeVertexNormals()
+  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(new T.BufferAttribute(idx,1))
+  g.setAttribute('normal',new T.BufferAttribute(smoothNormals(pos,idx,count),3))
   return mesh(name,g,mat)
  }
  function loft(name,mat,rows,shape=(x,y,z)=>[x,y,z],n=40,steps=4,flip=false){
@@ -634,13 +665,18 @@ export function bodyModel(options={},previous){
   ])
   for(const side of [-1,1]){
    const tag=side===1?'Left ':'Right ',flip=side<0
+   // A trouser row shares its height, so work out the row terms once.
+   let row,t,fit,q,ankleFold,kneeFold,thighFold
    const leg=(u,y,d=0)=>{
-    const [,w,f,b,cx]=trouser(y),t=ease(803,879,y)
+    const [,w,f,b,cx]=trouser(y)
+    if(y!==row){
+     row=y;t=ease(803,879,y);fit=legs*(1-.065*ease(902,944,y));q=cos(PI*t/2)
+     ankleFold=bump(y-171,42);kneeFold=bump(y-503,47);thighFold=bump(y-586,197)
+    }
     const a=PI*(.5+(u-.5)*(2-t))
-    const fit=legs*(1-.065*ease(902,944,y))
-    const outer=(cx+w)*fit,inner=(cx-w)*(1-t),q=cos(PI*t/2)
-    const fold=(2.3*sin(y*.141+4*sin(a))+2*cos(y*.11-2*a))*bump(y-171,42)
-     +2.7*sin(y*.136+4*sin(a))*bump(y-503,47)+1.3*cos(5*a+y*.014)*bump(y-586,197)
+    const outer=(cx+w)*fit,inner=(cx-w)*(1-t)
+    const fold=(2.3*sin(y*.141+4*sin(a))+2*cos(y*.11-2*a))*ankleFold
+     +2.7*sin(y*.136+4*sin(a))*kneeFold+1.3*cos(5*a+y*.014)*thighFold
     const x=inner+(outer-inner)*(sin(a)+q)/(1+q)
     const z=((f+b)+(f-b)*cos(a))/2*fit
     return [side*(x+(fold+d)*sin(a)*ease(0,22,x)),y,z+(fold+d)*cos(a)]
