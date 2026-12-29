@@ -18,6 +18,8 @@ export function viewportResolution(renderer,quality,redraw){
   const moving=quality==='auto'&&(playing||settling!==null)
   const ratio=moving?Math.min(full,viewportRatio(quality,globalThis.devicePixelRatio,true)):full
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+  // True while the lighter picture is in use, so a view can thin other detail with it.
+  return moving
  }
  function settle(){clearTimeout(settling);settling=null}
  // A quality change keeps the renderer and its loaded models. The caller redraws.

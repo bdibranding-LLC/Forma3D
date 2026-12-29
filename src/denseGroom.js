@@ -405,8 +405,10 @@ export function makeGroom(key,data,dye,lights=lightUniforms()){
   uniforms.rootOffsets.value?.dispose()
   depth.dispose()
  })
- group.userData.drag=enabled=>{
-  if(group.userData.points<1200000)return
+ // A view of one character thins only a very dense groom. A scene of
+ // several characters passes `always`, since their strands add up.
+ group.userData.drag=(enabled,always=false)=>{
+  if(!always&&group.userData.points<1200000)return
   uniforms.motionScale.value=enabled?2.35:1
   for(const mesh of group.children)
    mesh.geometry.setDrawRange(0,enabled?mesh.userData.motion:Infinity)
