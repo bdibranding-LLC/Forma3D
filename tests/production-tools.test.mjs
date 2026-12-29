@@ -139,3 +139,27 @@ test('a paint layer sheet stamps only new points and replays when its history ch
  assert.equal(continues(done,[first,{...second,points:[]}]),false)
  assert.equal(continues([],[first]),true)
 })
+
+test('indexed paint hits match testing every triangle',async()=>{
+ const T=await import('three'),{indexHits}=await import('../src/surfacePaint.js')
+ const make=()=>new T.Mesh(new T.TorusKnotGeometry(1,.35,120,24),new T.MeshBasicMaterial())
+ const plain=make(),fast=make(),small=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
+ const order=[...fast.geometry.index.array]
+ indexHits(fast,1000);indexHits(small,1000)
+ assert.ok(fast.geometry.boundsTree)
+ assert.equal(small.geometry.boundsTree,undefined)
+ assert.deepEqual([...fast.geometry.index.array],order)
+ const ray=new T.Raycaster();ray.firstHitOnly=true
+ let hits=0
+ for(let i=0;i<60;i++){
+  const a=i*2.399,from=new T.Vector3(Math.cos(a)*4,Math.sin(i)*1.2,Math.sin(a)*4)
+  ray.set(from,new T.Vector3(Math.sin(i*.7)*.6,Math.cos(i*1.3)*.4,0).sub(from).normalize())
+  const want=ray.intersectObject(plain)[0],got=ray.intersectObject(fast)[0]
+  assert.equal(!!got,!!want)
+  if(!want)continue
+  hits++
+  assert.equal(got.faceIndex,want.faceIndex)
+  assert.ok(got.point.distanceTo(want.point)<1e-5&&got.uv.distanceTo(want.uv)<1e-5)
+ }
+ assert.ok(hits>20)
+})
