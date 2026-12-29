@@ -29,6 +29,7 @@ function fail(err){
 function launch(){
  const port=check&&process.env.FORMA_PORT===undefined?0:formaPort()
  const app=createApp()
+ app.warm?.()
  app.once('error',async err=>{
   if(check||err.code!=='EADDRINUSE')return fail(err)
   if(await reopen.requestReopen(port)){

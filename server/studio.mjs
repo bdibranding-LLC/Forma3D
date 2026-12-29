@@ -101,27 +101,43 @@ function checkedBlender(path){
 
 // Snapshot local machine registrations once per process. A disconnected
 // drive or redirected executable still fails the file checks on each use.
-let registered
+let registered,warming
+const powershell=()=>join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
+const queryArgs=['-NoLogo','-NoProfile','-NonInteractive','-Command',blenderQuery]
+function keep(rows){
+ const found=[]
+ for(const path of new Set(rows.map(registryPath).filter(Boolean))){
+  const exe=localVolume(path)&&checkedBlender(path)
+  if(exe)found.push(exe)
+ }
+ registered=found
+}
 function installedBlenders(){
  if(!windows)return []
  if(registered)return registered
  registered=[]
  try{
-  const ps=join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
-  const rows=JSON.parse(execFileSync(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',blenderQuery],
-   {env:blenderEnvironment(),windowsHide:true,timeout:5000,encoding:'utf8',stdio:['ignore','pipe','pipe']}))
-  for(const path of new Set(rows.map(registryPath).filter(Boolean))){
-   const exe=localVolume(path)&&checkedBlender(path)
-   if(exe)registered.push(exe)
-  }
+  keep(JSON.parse(execFileSync(powershell(),queryArgs,
+   {env:blenderEnvironment(),windowsHide:true,timeout:5000,encoding:'utf8',stdio:['ignore','pipe','pipe']})))
  }catch{/* A missing registry reader must not block the editor. */}
  return registered
 }
+// The registry query takes about 600 ms. The launcher starts it here without
+// waiting so the server can listen first; requests wait on blendersReady().
+export function warmBlenders(){
+ if(!windows||registered)return Promise.resolve()
+ return warming??=runFile(powershell(),queryArgs,{env:blenderEnvironment(),windowsHide:true,timeout:5000,encoding:'utf8'})
+  .then(({stdout})=>{if(!registered)keep(JSON.parse(stdout))}).catch(()=>{registered??=[]})
+}
+export const blendersReady=()=>warming
 const trustedOverride=override&&localVolume(override)
 const systemInstall=windows&&localVolume(programFiles)
-export const defaultBlenderPath=override||(systemInstall&&checkedBlender(standard))||installedBlenders()[0]||standard
+let chosen
+export function defaultBlender(){
+ return chosen??=override||(systemInstall&&checkedBlender(standard))||installedBlenders()[0]||standard
+}
 export function blenderExecutable(path=''){
- if(path==='')path=defaultBlenderPath
+ if(path==='')path=defaultBlender()
  if(!local(path))return null
  if((trustedOverride&&!relative(override,path))||(systemInstall&&childOf(programFiles,path)))return checkedBlender(path)
  return installedBlenders().some(exe=>!relative(exe,path))?checkedBlender(path):null

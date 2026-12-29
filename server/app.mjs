@@ -39,7 +39,7 @@ import {validModifiers} from '../src/modifiers.js'
 import {saveMcpHandoff} from './mcp-game.mjs'
 import {renderGameAsset} from './renderGameAsset.mjs'
 import {chooseLocalPath} from './picker.mjs'
-import {studioLibrary,blenderExecutable,blenderEnvironment} from './studio.mjs'
+import {studioLibrary,blenderExecutable,blenderEnvironment,blendersReady,warmBlenders} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
 import {createUpdateCheck} from './updates.mjs'
 import {inspectTrackingFolder,serveTrackingModel} from './tracking.mjs'
@@ -382,6 +382,7 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
    const url=new URL(req.url,'http://'+host)
    const path=decodeURIComponent(url.pathname)
    res.setHeader('Referrer-Policy','no-referrer')
+   if(path.startsWith('/api/'))await blendersReady()
    res.setHeader('X-Content-Type-Options','nosniff')
    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
@@ -732,6 +733,7 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
   }
  })
  server.access=editorAccess(server)
+ server.warm=warmBlenders
  server.once('close',generation.dispose)
  server.once('close',imports.discard)
  return server

@@ -3,6 +3,7 @@ import {formaPort} from './runtime.mjs'
 import {listenForReopen,openEditor} from './reopen.mjs'
 const port=formaPort()
 const app=createApp()
+app.warm()
 app.on('error',e=>{console.error(e.message);process.exitCode=1})
 app.listen(port,'127.0.0.1',()=>{
  if(process.platform==='win32')listenForReopen(app,openEditor)
