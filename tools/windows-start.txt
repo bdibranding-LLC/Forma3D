@@ -26,8 +26,9 @@ Move a project between PCs
 1. Choose Export > Portable project (.forma3d). Check Included files.
    Hidden parts and reference media are excluded by default. Included
    files contain their original data. Review them before sharing.
-2. Click Save .forma3d. In the other installation, select Open .forma3d
-   in the picker or project menu. Review and choose Import as new copy.
+2. Click Save .forma3d. In the other installation, double-click the file,
+   or select Open .forma3d in the picker or project menu. Review and
+   choose Import as new copy.
 3. For a layout and animation, use Blender + Unreal scene package in a Scene.
    Extract the ZIP and see README.txt for the two included import scripts.
 

@@ -1,10 +1,13 @@
 import {spawn} from 'node:child_process'
-import {dirname,delimiter} from 'node:path'
+import {dirname,delimiter,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 // The installer places this file next to server/. Source checkouts call it
 // from tools/. Resolve imports here so shortcuts work from any directory.
 const installed=!import.meta.url.endsWith('/tools/launch.mjs')
+// Windows passes the project file the user double-clicked.
+const named=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
+const file=named?resolve(named):undefined
 const root=new URL(installed?'./':'../',import.meta.url)
 process.chdir(fileURLToPath(root))
 process.env.PATH=dirname(process.execPath)+delimiter+(process.env.PATH||'')
@@ -58,7 +61,7 @@ function alert(text){
  child.stdin.end(text)
 }
 function handOff(){
- const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'--window'],
+ const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'--window',...(file?[file]:[])],
   {detached:true,windowsHide:true,stdio:['ignore','ignore','ignore','ipc']})
  let settled=false,problem=''
  function settle(code){
@@ -86,7 +89,7 @@ function launch(){
  app.warm?.()
  app.once('error',async err=>{
   if(check||err.code!=='EADDRINUSE')return fail(err)
-  if(await reopen.requestReopen(port)){
+  if(await reopen.requestReopen(port,undefined,undefined,file)){
    say('Opening the running copy of Forma3D again.')
    return tell({done:0},()=>{if(hidden)process.exit(0)})
   }
@@ -104,6 +107,7 @@ function launch(){
     return
    }
    process.title='Forma3D'
+   if(file)app.offer?.(file)
    if(hidden){
     const open=closed=>shell.openWindow(app.access.launchUrl(),{browser,profile,closed})
     open(()=>{
@@ -112,12 +116,12 @@ function launch(){
      app.close(()=>process.exit(0))
      app.closeIdleConnections?.()
     })
-    reopen.listenForReopen(app,()=>open())
+    reopen.listenForReopen(app,(_,again)=>{if(again)app.offer?.(again);open()})
     say('Forma3D is open in its own window. Close that window to stop Forma3D.')
     return tell({done:0})
    }
    console.log('Keep this window open while editing. Press Enter to reopen the editor. Close it to stop Forma3D.')
-   reopen.listenForReopen(app,reopen.openEditor)
+   reopen.listenForReopen(app,(_,again)=>{if(again)app.offer?.(again);reopen.openEditor(app)})
    reopen.openEditor(app)
    if(process.stdin.isTTY)process.stdin.on('data',()=>reopen.openEditor(app))
   }catch(e){app.close();fail(e)}

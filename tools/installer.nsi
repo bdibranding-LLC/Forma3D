@@ -98,6 +98,12 @@ Section "Forma3D"
   CreateShortCut "$SMPROGRAMS\Forma3D\Forma3D in a browser tab.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\" --tab' "$INSTDIR\Forma3D.ico"
   CreateShortCut "$SMPROGRAMS\Forma3D\Scout sample.lnk" "$INSTDIR\examples"
   CreateShortCut "$SMPROGRAMS\Forma3D\Quick start.lnk" "$INSTDIR\START-HERE.txt"
+  ; Double-clicking a portable project opens it for review in Forma3D.
+  WriteRegStr HKCU "Software\Classes\.forma3d" "" "Forma3D.Project"
+  WriteRegStr HKCU "Software\Classes\Forma3D.Project" "" "Forma3D project"
+  WriteRegStr HKCU "Software\Classes\Forma3D.Project\DefaultIcon" "" "$INSTDIR\Forma3D.ico"
+  WriteRegStr HKCU "Software\Classes\Forma3D.Project\shell\open\command" "" '$\"$INSTDIR\runtime\node.exe$\" $\"$INSTDIR\launch.mjs$\" $\"%1$\"'
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKCU "${APPKEY}" "DisplayName" "Forma3D"
   WriteRegStr HKCU "${APPKEY}" "Publisher" "bdibranding LLC"
   WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "@VERSION@ (@BUILD@)"
@@ -142,6 +148,12 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Forma3D\Scout sample.lnk"
   RMDir "$SMPROGRAMS\Forma3D"
   DeleteRegKey HKCU "${APPKEY}"
+  ; Leave the file type alone if another program has taken it since.
+  ReadRegStr $0 HKCU "Software\Classes\.forma3d" ""
+  StrCmp $0 "Forma3D.Project" 0 +2
+  DeleteRegKey HKCU "Software\Classes\.forma3d"
+  DeleteRegKey HKCU "Software\Classes\Forma3D.Project"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   done:
   ; Retain the marker for a future reinstall if project data remains.
 SectionEnd

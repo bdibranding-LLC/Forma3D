@@ -1,12 +1,14 @@
 import {spawn} from 'node:child_process'
 import {createHash,randomUUID} from 'node:crypto'
-import {existsSync,mkdirSync,readdirSync,rmdirSync,watch as watchFolder} from 'node:fs'
+import {existsSync,mkdirSync,readdirSync,readFileSync,renameSync,rmdirSync,unlinkSync,writeFileSync,watch as watchFolder} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
 
-// The Windows launcher and the running server share only an empty request
-// directory under the user's temp folder. Only the server opens the browser.
+// The Windows launcher and the running server share only a request folder
+// under the user's temp folder. A request is an empty directory, or a small
+// file naming a project the user opened from Windows, which the server
+// checks before offering it to the editor. Only the server opens the browser.
 export function reopenFolder(port,root=import.meta.dirname){
  const install=createHash('sha256').update(root.toLowerCase()).digest('hex').slice(0,24)
  return join(tmpdir(),'forma3d-reopen-'+install+'-'+port)
@@ -26,6 +28,15 @@ export function listenForReopen(app,open,folder=reopenFolder(app.address().port)
    try{rmdirSync(join(folder,name))}catch{continue}
    open(app)
   }
+  for(const name of names){
+   if(!/^file-[0-9a-f-]{36}$/.test(name))continue
+   let file
+   try{
+    file=readFileSync(join(folder,name),'utf8')
+    unlinkSync(join(folder,name))
+   }catch{continue}
+   open(app,file.length<=2048?file:undefined)
+  }
  }
  const stop=()=>{clearInterval(timer);watcher?.close()}
  try{
@@ -38,15 +49,21 @@ export function listenForReopen(app,open,folder=reopenFolder(app.address().port)
  app.once('close',stop)
 }
 
-export async function requestReopen(port,folder=reopenFolder(port),timeout=2000){
- const request=join(folder,'open-'+randomUUID())
- try{mkdirSync(request)}catch{return false}
+export async function requestReopen(port,folder=reopenFolder(port),timeout=2000,file){
+ const id=randomUUID(),request=join(folder,(file?'file-':'open-')+id)
+ try{
+  if(file){
+   // Write under another name first so the server never reads half a path.
+   writeFileSync(join(folder,'new-'+id),file,{flag:'wx'})
+   renameSync(join(folder,'new-'+id),request)
+  }else mkdirSync(request)
+ }catch{return false}
  const until=Date.now()+timeout
  while(Date.now()<until){
   await delay(50)
   if(!existsSync(request))return true
  }
- try{rmdirSync(request)}catch(err){return err.code==='ENOENT'}
+ try{file?unlinkSync(request):rmdirSync(request)}catch(err){return err.code==='ENOENT'}
  return false
 }
 

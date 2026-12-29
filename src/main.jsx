@@ -148,6 +148,25 @@ function App(){
  useEffect(()=>setHideBeard(false),[db?.current,db?.projects.find(c=>c.id===db.current)?.stage])
  const [catalog,setCatalog]=useState(null)
  const loaded=!!db
+ // Pick up a project file the user opened from Windows, once per page.
+ const [offered,setOffered]=useState(null)
+ const waiting=useRef(false),ready=loaded||!!summary
+ useEffect(()=>{
+  if(!ready)return
+  fetch('/api/opened-file',{headers:editorHeaders(),redirect:'error',mode:'same-origin'}).then(async res=>{
+   if(res.status!==200)return
+   const name=decodeURIComponent(res.headers.get('X-Forma-Name')||'')||'Project.forma3d'
+   setOffered(new File([await res.blob()],name))
+   waiting.current=true
+  }).catch(()=>{})
+ },[ready])
+ // From the startup list, open the workspace first, as its own button does.
+ useEffect(()=>{
+  if(!offered||!waiting.current||loading)return
+  waiting.current=false
+  if(loaded)open('portable')
+  else fromPicker(null,'portable')
+ },[offered,loaded,loading])
  useEffect(()=>{
   if(!loaded||!assets?.hair)return
   fetch('/hair/forma-tags.json').then(r=>{
@@ -382,7 +401,7 @@ function App(){
   </>}
   {settings}
   {modal==='portable'&&<Modal title={translator(preferences.language)('Open .forma3d')} open={()=>{if(!loading)open(null)}}>
-   <OpenPortable busy={loading} save={save} setBusy={busy} importPortable={importPortable} opened={project=>{
+   <OpenPortable busy={loading} save={save} setBusy={busy} importPortable={importPortable} initial={offered} opened={project=>{
     setWardrobe(false);showRestored(project);notify((translator(preferences.language)('Opened copy · '))+project.name)
    }}/>
   </Modal>}
