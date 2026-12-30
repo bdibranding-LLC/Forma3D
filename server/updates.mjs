@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 const LATEST='https://api.github.com/repos/bdibranding-LLC/Forma3D/releases/latest'
 const RELEASES='https://github.com/bdibranding-LLC/Forma3D/releases/'
 const DAY=24*60*60*1000
-const installed=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version
+export const installed=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version
 
 const parts=version=>/^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(version??''))?.slice(1).map(Number)
 export function newerVersion(latest,current){
@@ -27,7 +27,10 @@ export function createUpdateCheck({fetcher=fetch,current=installed,now=Date.now}
   // Only a link to this project's own releases is ever shown.
   const url=typeof release?.html_url==='string'&&release.html_url.startsWith(RELEASES)&&release.html_url.length<200?release.html_url:RELEASES+'latest'
   if(!latest)throw Object.assign(Error('GitHub returned no release version.'),{status:502})
-  return {current,latest,newer:newerVersion(latest,current),url,checkedAt:now()}
+  // A release that carries a signed manifest can be installed from the editor.
+  const names=Array.isArray(release.assets)?release.assets.map(asset=>asset?.name):[]
+  const install=['update.json','update.json.sig'].every(name=>names.includes(name))
+  return {current,latest,newer:newerVersion(latest,current),url,checkedAt:now(),...(install?{install}:{})}
  }
  // The automatic check asks at most once a day. A manual check always asks.
  return async function check(preferences,manual=false){

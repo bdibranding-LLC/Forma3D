@@ -107,6 +107,12 @@ function launch(){
     return
    }
    process.title='Forma3D'
+   // Setup waits for this process to end before it replaces the files.
+   if(installed)app.update={tab:!hidden,quit(){
+    setTimeout(()=>process.exit(0),3000).unref()
+    app.close(()=>process.exit(0))
+    app.closeAllConnections?.()
+   }}
    if(file)app.offer?.(file)
    if(hidden){
     const open=closed=>shell.openWindow(app.access.launchUrl(),{browser,profile,closed})

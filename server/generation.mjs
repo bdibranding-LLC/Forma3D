@@ -223,5 +223,6 @@ export function createGeneration(base,settings,checkAsset,{fetcher=fetch,keys=cr
   }
  }
  request.dispose=()=>previews.discard()
+ request.busy=()=>pending.size>0||cleaning.size>0
  return request
 }

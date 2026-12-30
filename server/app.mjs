@@ -42,6 +42,7 @@ import {chooseLocalPath} from './picker.mjs'
 import {studioLibrary,blenderExecutable,blenderEnvironment,blendersReady,warmBlenders} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
 import {createUpdateCheck} from './updates.mjs'
+import {createUpdater} from './updater.mjs'
 import {inspectTrackingFolder,serveTrackingModel} from './tracking.mjs'
 import {exportStem} from '../src/exportName.js'
 import {validSculpt,sculptFor} from '../src/sculpt.js'
@@ -374,12 +375,15 @@ export function buildSceneJob(input,assets,library){
  // Scene parts are local to their instances. Retain the empty array for job cleanup.
  return {source,mode,parts:[],instances:list,...(cameraViews.length?{cameraViews}:{})}
 }
-export function createApp(base,generationOptions,{probe,run=runBlender,findBlender=blenderExecutable}={}){
+export function createApp(base,generationOptions,{probe,run=runBlender,findBlender=blenderExecutable,updater:updaterOptions}={}){
  const locations=base?{exports:join(dirname(base),'exports')}:storagePaths()
  base??=locations.data
  const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
  const updates=createUpdateCheck(generationOptions?.fetcher?{fetcher:generationOptions.fetcher}:{})
+ // Only a copy started by the installed launcher can close itself for setup.
+ const updater=createUpdater({check:preferences=>updates(preferences),root,
+  ...(generationOptions?.fetcher?{fetcher:generationOptions.fetcher}:{}),...updaterOptions})
  const imports=cleanupPreview()
  const inspection=inspectionCache()
  const renders=new Map()
@@ -441,6 +445,20 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
     demand(role==='editor'&&req.method==='POST','Invalid update request.',403)
     const input=JSON.parse((await body(req,256)).toString())
     return send(res,await updates(preferences,input?.manual===true))
+   }
+   // The editor only says when. What is downloaded and run is decided here.
+   if(path.startsWith('/api/updates/')){
+    demand(role==='editor'&&req.method==='POST'&&!url.search,'Invalid update request.',403)
+    await body(req,256)
+    const leave=server.update
+    if(path==='/api/updates/state')return send(res,{...await updater.state(),...(leave?{}:{capable:false})})
+    demand(leave,'Download this update from the releases page.',409)
+    if(path==='/api/updates/download')return send(res,await updater.download(preferences))
+    demand(path==='/api/updates/install','Unknown update action.',404)
+    const busy=generation.busy()||[...jobs.values()].some(job=>['queued','running'].includes(job.status))
+    const state=await updater.install({busy,tab:leave.tab===true})
+    res.once('close',()=>setTimeout(leave.quit,500))
+    return send(res,state)
    }
    if(req.method==='POST'&&path.startsWith('/api/settings')){
     const input=JSON.parse((await body(req,16384)).toString())
