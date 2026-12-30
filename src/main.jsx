@@ -245,6 +245,8 @@ function App(){
    changed={next=>{if((!db&&!summary)||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(translator(next.preferences.language)('Settings saved'))}}/>
  if(summary)return <Preferences.Provider value={preferences}><div className="shell">
+  {/* No project is open here, so there is nothing left to save. */}
+  <UpdateNotice save="Saved locally"/>
   <ProjectPicker db={summary} choose={id=>fromPicker(id)} busy={loading} notice={message}
    open={action=>settingsTabs[action]?open(action):fromPicker(null,action)}/>
   {settings}
