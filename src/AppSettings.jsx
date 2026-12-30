@@ -276,7 +276,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
     return <>
      <p>{s('Projects stay on this computer. The editor only listens on the loopback address.')}</p>
      {toggle('localOnly',s('Local-only mode'),s('Block generation, key checks and links to external services.'))}
-     {toggle('updateCheck',s('Check for updates'),s('Ask GitHub once a day for the latest release. Nothing about your computer or projects is sent, and nothing is downloaded.'))}
+     {toggle('updateCheck',s('Check for updates'),s('Ask GitHub once a day for the latest release. Nothing about your computer or projects is sent. An update is downloaded only when you choose Update and restart.'))}
      {picker('integrations',s('Local app access'),[['off',s('Blocked')],['read',s('Read only')],['enabled',s('Use client permissions')]])}
      <small>{s('Limits the optional Forma3D MCP bridge. A write-enabled client also needs explicit permission at startup. This setting never starts a connection.')}</small>
     </>
@@ -286,7 +286,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
      <div className="prefLine"><b>Forma3D</b><span>{s('Version')} {version}</span></div>
      <div className="prefLine"><b>{s('Build')}</b><span>{typeof __FORMA_BUILD__==='string'?__FORMA_BUILD__:'local'}</span></div>
      <p>{s('Local editor for characters, objects and scenes with Blender and game export tools.')}</p>
-     <UpdateCheck s={s}/>
+     <UpdateCheck s={s} save={save}/>
      <ReportProblem preferences={prefs} project={project} s={s}/>
      <small>{s('The bdibranding logo is excluded from the MIT license. All rights reserved.')}</small>
      <details><summary>{s('MIT license · Forma3D and Scout')}</summary><pre>{license}</pre></details>
