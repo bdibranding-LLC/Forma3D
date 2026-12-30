@@ -17,6 +17,7 @@ VIAddVersionKey "ProductVersion" "@VERSION@.0"
 VIAddVersionKey "Comments" "Build @BUILD@"
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 !define MUI_ICON "Forma3D.ico"
 !define MUI_UNICON "Forma3D.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install Forma3D @VERSION@"
@@ -25,8 +26,12 @@ VIAddVersionKey "Comments" "Build @BUILD@"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\START-HERE.txt"
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "Open the quick start guide"
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+; Forma3D starts setup with /UPDATE for an update the user asked for in the
+; editor. Only the progress page is shown, and the editor reopens afterwards.
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -34,11 +39,31 @@ VIAddVersionKey "Comments" "Build @BUILD@"
 
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Forma3D-bdibranding"
 Var LegacyDefaults
+Var Updating
+Var Tab
+Function SkipWhenUpdating
+  StrCmp $Updating "1" 0 +2
+  Abort
+FunctionEnd
 Function .onInit
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  IfErrors +2
+  StrCpy $Updating "1"
+  ClearErrors
+  ${GetOptions} $R0 "/TAB" $R1
+  IfErrors +2
+  StrCpy $Tab "1"
+  ClearErrors
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "Forma3D requires 64-bit Windows." /SD IDOK
     Abort
   ${EndIf}
+  StrCmp $Updating "1" 0 +4
+  IfFileExists "$INSTDIR\.forma3d-managed" +3
+  MessageBox MB_ICONSTOP "Forma3D is not installed in the usual folder. Run this installer without /UPDATE." /SD IDOK
+  Abort
   IfFileExists "$INSTDIR\*.*" 0 ready
   IfFileExists "$INSTDIR\.forma3d-managed" check_existing
   MessageBox MB_ICONSTOP "The Forma3D target folder contains other files. Setup has left that folder unchanged." /SD IDOK
@@ -46,6 +71,8 @@ Function .onInit
   check_existing:
   ; Detect an upgrade before this run creates its management marker.
   IfSilent ready
+  ; An update from the editor never asks to move storage either.
+  StrCmp $Updating "1" ready
   IfFileExists "$INSTDIR\data\*.*" found
   IfFileExists "$INSTDIR\exports\*.*" found ready
   found:
@@ -56,6 +83,26 @@ FunctionEnd
 Section "Forma3D"
   SetShellVarContext current
   SetOverwrite on
+  StrCmp $Updating "1" 0 closed
+  SetAutoClose true
+  ; The editor closes itself after starting this update. Its runtime stays
+  ; locked until then, so wait for up to a minute before touching anything.
+  DetailPrint "Waiting for Forma3D to close"
+  StrCpy $2 0
+  waiting:
+  ClearErrors
+  FileOpen $0 "$INSTDIR\runtime\node.exe" a
+  IfErrors 0 unlocked
+  IntOp $2 $2 + 1
+  IntCmp $2 120 still_open
+  Sleep 500
+  Goto waiting
+  still_open:
+  MessageBox MB_ICONSTOP "Forma3D is still open, so nothing was changed.$\r$\n$\r$\nClose Forma3D, then run this update again:$\r$\n$EXEPATH" /SD IDOK
+  Abort
+  unlocked:
+  FileClose $0
+  closed:
   ; Use only the new installer's temporary helpers. Never run the old Node
   ; executable or scripts to inspect their own replacement.
   InitPluginsDir
@@ -94,6 +141,9 @@ Section "Forma3D"
   CreateDirectory "$SMPROGRAMS\Forma3D"
   ; The launcher hands over to a hidden copy and exits, so start it minimised.
   CreateShortCut "$SMPROGRAMS\Forma3D\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico" 0 SW_SHOWMINIMIZED
+  ; An update leaves the desktop alone if the user removed the shortcut.
+  StrCmp $Updating "1" 0 +2
+  IfFileExists "$DESKTOP\Forma3D.lnk" 0 +2
   CreateShortCut "$DESKTOP\Forma3D.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' "$INSTDIR\Forma3D.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "$SMPROGRAMS\Forma3D\Forma3D in a browser tab.lnk" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\" --tab' "$INSTDIR\Forma3D.ico"
   CreateShortCut "$SMPROGRAMS\Forma3D\Scout sample.lnk" "$INSTDIR\examples"
@@ -113,6 +163,13 @@ Section "Forma3D"
   WriteRegDWORD HKCU "${APPKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${APPKEY}" "NoRepair" 1
 
+  StrCmp $Updating "1" 0 installed
+  StrCmp $Tab "1" 0 +3
+  ExecShell "open" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\" --tab'
+  Goto done
+  ExecShell "open" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' SW_SHOWMINIMIZED
+  Goto done
+  installed:
   ; Never assume consent to move projects. The bundled runtime owns all
   ; preflight checks, the same-volume move and any rollback.
   StrCmp $LegacyDefaults "1" 0 done
