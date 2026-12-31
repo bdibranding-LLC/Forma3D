@@ -209,6 +209,24 @@ The published installer is the `66db3fe` build checked above. The annotated tag 
 Not checked: a download and run of the published file on another PC, and Windows SmartScreen, which needs a downloaded file.
 
 
+### Windows installer checks for 1.5.0
+
+Built on 30 December 2026 from a local clone of `4ae6377`, the tip of pull request 12 at the time, with Node 24.14.1 and NSIS. The installer is `Forma3D-Setup-1.5.0-4ae6377-x64.exe`, 74,082,882 bytes, SHA-256 `eab9b59ec3605054b37bd862ee589ac605cb51619187d1e6b61fbf9821e8c4ee`. It is unsigned and has no signed update description. This is a test build and stayed local. Build the published installer again from the commit the `v1.5.0` tag points at, then sign it as described under [Windows updates from the editor](#windows-updates-from-the-editor). The clone reused the installed packages, since `package-lock.json` changed only in its version number. The checks below ran the same day in Windows Sandbox with networking off.
+
+| Check | Result |
+| --- | --- |
+| Staging | 1,377 files. The release check passed in the clone. |
+| Fresh install with the setup wizard | The wizard ran its three pages and closed. The Apps entry read 1.5.0 (4ae6377). All 1,377 installed files matched the payload digests, with the marker and the uninstaller as the only extras. The launcher self-check passed. |
+| Shortcuts and file type | The desktop shortcut and four Start menu shortcuts were created, including **Forma3D in a browser tab**. The two Forma3D shortcuts start minimised. `.forma3d` was registered to the installed launcher. |
+| Desktop shortcut | One hidden server and one app window with its own profile, and no visible console. Closing the window stopped the server and left no Forma3D or Edge processes. |
+| Uninstall with the wizard | The program files, shortcuts, Apps entry and both file-type keys were removed. The marker file stayed, as designed. The saved project data was unchanged. |
+| Silent install and uninstall | Both exited 0. The silent install passed the launcher self-check and read the project saved earlier. As designed, it adds no shortcuts and no Apps entry. |
+| Upgrade from the published 1.4.0 | The 1.5.0 wizard ran over an installed 1.4.0 (66db3fe). The Apps entry changed to 1.5.0 (4ae6377), the shortcuts changed to start minimised, the browser-tab shortcut and file type were added, and all files matched the payload digests. The project made in 1.4.0 was listed in the 1.5.0 project picker. |
+
+Checked earlier the same week on test builds of this branch, and not repeated on `4ae6377`: double-clicking a `.forma3d` file with Forma3D closed and open, the browser-tab shortcut, the port-in-use message, and the in-app update.
+
+Not checked on this build: the 3D view inside the installed window (the sandbox has no graphics card), Chrome as the fallback when Edge is missing, and Windows SmartScreen.
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
