@@ -14,7 +14,7 @@ Download `Forma3D-Setup-<version>-<build>-x64.exe` from the [latest release](htt
 
 The installer is unsigned, so Windows SmartScreen shows a warning. Choose **More info**, check that the filename matches, then choose **Run anyway**.
 
-Open Forma3D from the desktop or Start menu. The editor opens in its own window and runs on this PC only. Close that window to stop Forma3D. The window uses Microsoft Edge or Google Chrome with a separate profile; to work in your own browser, choose **Forma3D in a browser tab** from the Start menu folder and keep its console window open. Double-clicking a `.forma3d` project file opens it in Forma3D for review before anything is imported. Projects, settings and exports are stored in `%LOCALAPPDATA%\Forma3D User Data` and remain after an uninstall. Blender 5.2 is optional and is needed for Blender scenes and renders.
+Open Forma3D from the desktop or Start menu. The editor opens in its own window and runs on this PC only. Close that window to stop Forma3D. The window uses Microsoft Edge or Google Chrome with a separate profile; to work in your own browser, choose **Forma3D in a browser tab** from the Start menu folder and keep its console window open. Double-clicking a `.forma3d` project file opens it in Forma3D for review before anything is imported. With **Check for updates** on, later releases can be installed from the editor with **Update and restart**; see [Settings](docs/settings.md). Projects, settings and exports are stored in `%LOCALAPPDATA%\Forma3D User Data` and remain after an uninstall. Blender 5.2 is optional and is needed for Blender scenes and renders.
 
 ## Run from source
 
