@@ -227,6 +227,26 @@ Checked earlier the same week on test builds of this branch, and not repeated on
 
 Not checked on this build: the 3D view inside the installed window (the sandbox has no graphics card), Chrome as the fallback when Edge is missing, and Windows SmartScreen.
 
+### Release build of 1.5.0
+
+Pull request 12 was merged on 30 December 2026 as `10b72bf`. CI passed on its last commit, `5e9ad5f`, for the push and for the pull request, before the merge. The installer was rebuilt the same day from a local clone of `10b72bf` with Node 24.14.1 and NSIS, reusing the installed packages as before. It is `Forma3D-Setup-1.5.0-10b72bf-x64.exe`, 74,083,315 bytes, SHA-256 `10f20ab9b476b861ef9d7567aae5e1a50db360b3cbad79b92b734a254887f301`. The installer itself is unsigned. `update.json` and `update.json.sig` were made for it with the release key, and the signing tool verified them against the public key in `server/updater.mjs`.
+
+The Windows Sandbox checks listed for `4ae6377` above were repeated on this file with networking off, and every one gave the same result: fresh install with the wizard (Apps entry 1.5.0 (10b72bf), all 1,377 files matching), shortcuts and file type, the desktop shortcut's window, uninstall with the wizard, silent install and uninstall, and the upgrade from the published 1.4.0 with its project kept.
+
+### Release v1.5.0
+
+The published installer is the `10b72bf` build checked above. The annotated tag `v1.5.0` points at `10b72bf`. The owner attached the installer to the draft, and the release was published on 30 December 2026 with `SHA256.txt`, `update.json` and `update.json.sig`.
+
+| Check | Result |
+| --- | --- |
+| CI on the merge commit | Run 51 on `10b72bf` passed. |
+| Published release, checked signed out on 30 December 2026 | `releases/latest` returns `v1.5.0`, published and not a pre-release. GitHub reports the installer at 74,083,315 bytes with the SHA-256 above, and its digests for `SHA256.txt`, `update.json` and `update.json.sig` match the local files. |
+| Update check and download against the published release | Forma3D's own update code, run from source as if it were an installed 1.4.0, found 1.5.0 as installable, verified the signed description and downloaded the installer in 5 seconds. The saved file had the SHA-256 above. Requests went only to `api.github.com`, `github.com` and `release-assets.githubusercontent.com`. Run as 1.5.0, it refused with "No update is available to install here". Setup was not started. |
+
+Not checked: a download and run of the published file on another PC, Windows SmartScreen, and **Update and restart** from an installed copy against a published release, which needs the release after 1.5.0.
+
+Found during the download check and fixed after the release, in `server/updater.mjs`: Node printed a listener warning during a long download. The download itself was unaffected.
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
