@@ -8,6 +8,8 @@ const installed=!import.meta.url.endsWith('/tools/launch.mjs')
 // Windows passes the project file the user double-clicked.
 const named=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
 const file=named?resolve(named):undefined
+// Setup reopens the editor with this after an update the user asked for.
+const updated=process.argv.includes('--updated')
 const root=new URL(installed?'./':'../',import.meta.url)
 process.chdir(fileURLToPath(root))
 process.env.PATH=dirname(process.execPath)+delimiter+(process.env.PATH||'')
@@ -61,7 +63,7 @@ function alert(text){
  child.stdin.end(text)
 }
 function handOff(){
- const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'--window',...(file?[file]:[])],
+ const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'--window',...(updated?['--updated']:[]),...(file?[file]:[])],
   {detached:true,windowsHide:true,stdio:['ignore','ignore','ignore','ipc']})
  let settled=false,problem=''
  function settle(code){
@@ -108,6 +110,7 @@ function launch(){
    }
    process.title='Forma3D'
    // Setup waits for this process to end before it replaces the files.
+   app.updated=updated
    if(installed)app.update={tab:!hidden,quit(){
     setTimeout(()=>process.exit(0),3000).unref()
     app.close(()=>process.exit(0))

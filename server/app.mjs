@@ -41,7 +41,7 @@ import {renderGameAsset} from './renderGameAsset.mjs'
 import {chooseLocalPath} from './picker.mjs'
 import {studioLibrary,blenderExecutable,blenderEnvironment,blendersReady,warmBlenders} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
-import {createUpdateCheck} from './updates.mjs'
+import {createUpdateCheck,installed as installedVersion} from './updates.mjs'
 import {createUpdater} from './updater.mjs'
 import {inspectTrackingFolder,serveTrackingModel} from './tracking.mjs'
 import {exportStem} from '../src/exportName.js'
@@ -451,7 +451,12 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
     demand(role==='editor'&&req.method==='POST'&&!url.search,'Invalid update request.',403)
     await body(req,256)
     const leave=server.update
-    if(path==='/api/updates/state')return send(res,{...await updater.state(),...(leave?{}:{capable:false})})
+    if(path==='/api/updates/state'){
+     // Said once, to the first editor window after setup reopened Forma3D.
+     const updated=server.updated===true
+     server.updated=false
+     return send(res,{...await updater.state(),...(leave?{}:{capable:false}),...(updated?{updated:installedVersion}:{})})
+    }
     demand(leave,'Download this update from the releases page.',409)
     if(path==='/api/updates/download')return send(res,await updater.download(preferences))
     demand(path==='/api/updates/install','Unknown update action.',404)

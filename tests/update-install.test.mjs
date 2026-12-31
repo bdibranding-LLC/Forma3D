@@ -191,6 +191,10 @@ test('the editor can only say when: the server holds the update and closes itsel
  let quit=0
  app.update={tab:false,quit(){quit++}}
  assert.equal((await (await post('state')).json()).capable,true)
+ // Reopened by setup, the server says so to one window, once.
+ app.updated=true
+ assert.match((await (await post('state')).json()).updated,/^\d+\.\d+\.\d+$/)
+ assert.equal((await (await post('state')).json()).updated,undefined)
  // Check for updates is off by default, so nothing new is fetched.
  assert.equal((await post('download')).status,403)
  assert.equal((await post('other')).status,404)

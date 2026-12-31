@@ -165,9 +165,9 @@ Section "Forma3D"
 
   StrCmp $Updating "1" 0 installed
   StrCmp $Tab "1" 0 +3
-  ExecShell "open" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\" --tab'
+  ExecShell "open" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\" --tab --updated'
   Goto done
-  ExecShell "open" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\"' SW_SHOWMINIMIZED
+  ExecShell "open" "$INSTDIR\runtime\node.exe" '$\"$INSTDIR\launch.mjs$\" --updated' SW_SHOWMINIMIZED
   Goto done
   installed:
   ; Never assume consent to move projects. The bundled runtime owns all

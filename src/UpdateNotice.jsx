@@ -7,7 +7,7 @@ import {version} from '../package.json'
 import './updateNotice.css'
 
 const releases='https://github.com/bdibranding-LLC/Forma3D/releases/latest'
-const key='forma3d-update-dismissed',pending='forma3d-updating'
+const key='forma3d-update-dismissed'
 const stored=name=>{try{return localStorage.getItem(name)}catch{return null}}
 const store=(name,value)=>{try{value==null?localStorage.removeItem(name):localStorage.setItem(name,value)}catch{}}
 const wait=ms=>new Promise(done=>setTimeout(done,ms))
@@ -37,7 +37,6 @@ function useUpdater(){
    if(live.current)setLocal(state)
    if(state.phase!=='ready')throw Error(state.error||'Could not download the update from GitHub.')
    state=await api('updates/install','POST',{})
-   store(pending,state.version)
    if(live.current)setLocal(state)
    // Setup reopens the editor in a new window. Close this one if allowed.
    await wait(1500)
@@ -56,13 +55,10 @@ function progress(tr,local){
 export default function UpdateNotice({save}){
  const {updateCheck,language}=usePreferences(),tr=translator(language)
  const [release,setRelease]=useState(null)
- const [updated,setUpdated]=useState(()=>{
-  // Set just before setup replaced this copy. Shown once in the new version.
-  const target=stored(pending)
-  if(target)store(pending,null)
-  return target===version?target:null
- })
  const {local,busy,error,install}=useUpdater()
+ // The server says once that setup has just replaced this copy.
+ const [updated,setUpdated]=useState(null)
+ useEffect(()=>{if(local?.updated)setUpdated(local.updated)},[local?.updated])
  useEffect(()=>{
   if(!updateCheck){setRelease(null);return}
   let live=true
