@@ -239,13 +239,43 @@ Record the tested commit ID and results locally. The original studio build copie
 - [x] Cloned `1ab27b0` from GitHub and repeated the quick start. See [local checks for 1.2.0](#local-checks-for-120). Repeat on the exact commit before tagging a release.
 - [x] The owner made the repository public and published release `v1.2.0` at `a0610a1` on 26 December 2026. See [Release v1.2.0](#release-v120).
 
-## Windows updater plan for the next release
+## Windows updates from the editor
 
-The current build uses manual installation. The following is a proposal for a future Windows build after private publication is approved.
+Built on 30 December 2026 for 1.5.0. An installed copy offers **Update and restart** when a newer release carries a signed description. See [Settings](docs/settings.md) for what the user sees.
 
-1. **Define a release.** Give each reviewed Windows x64 build a monotonically increasing release number and retain its Git commit for diagnostics. Publish the installer, release notes and a signed manifest as release assets of the private repository. Keep signing keys outside the repository and installer. Include the product, platform, release number, commit, filename, byte count and SHA-256 in the manifest.
-2. **Make checks opt-in.** Add **Settings → About → Check for updates** to installed copies. Show the installed and available versions, notes, size and source. Use a user-authorized account with read access to the private release. Keep credentials out of the browser, logs and project files. Offer a local package chooser for offline users. Keep local-only mode free of network checks.
-3. **Verify before offering installation.** Use the bundled public key to verify the manifest. Check the installer against the manifest in a private local staging folder. Reject unknown publishers, mismatched products or platforms, altered files and older or duplicate releases. The editor and MCP must never accept an arbitrary executable path, URL or command from a client.
-4. **Let the user decide.** Offer **Update and restart** and **Later**. Wait for acknowledged project saves and idle exports, generation and Blender jobs. Resolve conflicts and warn about other open editors first. Preserve a recovery copy of the current version and settings. Keep projects, exports, library paths and keys in place.
-5. **Install and recover.** Have the verified installer wait for the launcher to exit and check for locked files. Reuse the managed installation checks and verify the resulting files before relaunching with a fresh one-time link. Recover the previous working build on failure. A development checkout should continue using its source workflow.
-6. **Test on two PCs before enabling updates.** Cover offline use, revoked access, canceled updates, altered downloads, downgrade attempts, unsaved changes, other running clients, low disk space, interrupted setup and recovery. Verify both default and custom storage locations and confirm that the previous projects reopen.
+### Publishing a release that installed copies can install
+
+1. Build and check the installer as before, from the tagged commit.
+2. Sign it. The private key is `release-signing-key.pem` in the `.forma3d` folder of the owner's Windows profile. It is not in the repository. Keep a backup somewhere safe.
+
+   ```powershell
+   node tools/sign_release.mjs <kit>\Forma3D-Setup-<version>-<build>-x64.exe $env:USERPROFILE\.forma3d\release-signing-key.pem
+   ```
+
+3. Upload `update.json` and `update.json.sig` with the installer and `SHA256.txt`. A release without them still shows the download link.
+4. The tag must be `v<version>` and the installer must keep its packaged file name. The editor builds the download address from those.
+
+If the key is lost, generate a new one with `--new-key`, put its public key in `server/updater.mjs`, and publish that release without a signed description. Users then update once by hand.
+
+### What is enforced
+
+- The server builds every address from this repository's releases and follows redirects only to GitHub's release storage over HTTPS. The editor and MCP clients cannot name a file, address or command.
+- The description must carry a valid Ed25519 signature, name Forma3D for Windows x64, be newer than the installed version, and match the installer's name, size and SHA-256. The file is hashed again just before setup starts.
+- Only a managed copy in `%LOCALAPPDATA%\Forma3D`, started by its launcher, updates itself. A source checkout never does.
+- The update is refused while renders, exports or generation are running, and the button waits for the project to finish saving.
+- Setup's `/UPDATE` mode waits up to a minute for Forma3D to close and changes nothing if it stays open. It then runs the same checks as a manual install.
+
+### Checks on 30 December 2026
+
+Unit tests cover the signature, each field, redirects, short, long and altered downloads, a file changed after download, leftovers and the server endpoints. The portable suite passed 911 with 1 platform-specific skip at `52a4b09`.
+
+Windows Sandbox, networking off, with two local test builds of `52a4b09`: 1.4.0 and a throwaway 1.4.1 signed with the release key. The signed files were placed where a finished download is kept. Both test installers and the signed description were deleted afterwards.
+
+| Check | Result |
+| --- | --- |
+| Notice on opening | The project picker showed "Forma3D 1.4.1 is downloaded and ready to install" with **Update and restart**. |
+| One click, nothing else touched | The window closed, setup showed only its progress page, and the editor reopened in about 19 seconds. The Apps entry read 1.4.1. All 1,377 files matched the payload digests. |
+| After the update | The new window showed "Forma3D was updated to 1.4.1". The project saved in 1.4.0 was listed. The downloaded installer had been cleared. A desktop shortcut deleted beforehand stayed deleted. |
+| Setup with `/UPDATE` while Forma3D stays open | After a minute setup said nothing was changed and named the installer to run again. The installed files still matched. This ran on an earlier build of the same day, `32a2de7`. |
+
+Not checked: the download itself against GitHub, which first runs for real with the release after 1.5.0; Windows SmartScreen on a file Forma3D downloaded; the browser-tab shortcut's update path; a failure partway through extraction; low disk space; and a second PC.
