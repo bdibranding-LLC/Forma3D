@@ -303,9 +303,17 @@ function createEditor(host, {quality,antialias,shadows,fps,gpu}, callbacks) {
     }else if (!moving) actions.apply(entries,time,modify)
     dynamics.apply(entries,time,state.project.director?.dynamics,modify)
   }
+  // On automatic quality, hair is drawn with fewer, wider strands for as
+  // long as the picture is at its lower moving resolution.
+  let thinned = false
+  function thin(on) {
+    if (on === thinned) return
+    thinned = on
+    for (const entry of entries.values()) entry.root?.traverse(node => node.userData.drag?.(on,true))
+  }
   function paint(playing) {
     if (!state || rendering) return
-    resolution.apply(playing)
+    thin(resolution.apply(playing))
     if (fitPending) fit()
     let pose
     if (driver)driver.follow(camera,orbit.target)
@@ -707,12 +715,14 @@ function createEditor(host, {quality,antialias,shadows,fps,gpu}, callbacks) {
       scene.backgroundNode=null
       orbit.enabled=!state.directed
       rendering=false
-      resolution.apply(false)
+      thin(resolution.apply(false))
       resize()
       if(deferred){const next=deferred;deferred=null;update(next)}
       draw()
     }
     rendering=true
+    // A movie always carries every strand, even when started mid-orbit.
+    thin(false)
     orbit.enabled=false
     try{
       dynamics.clear()

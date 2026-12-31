@@ -148,7 +148,11 @@ The editor uses a private session for this server run. The Windows shortcut open
 
 **Local-only mode** is on by default. It blocks external generation and API key checks and hides external service links. **Local app access** separately controls the optional [MCP bridge](mcp.md). Choose **Blocked** to disable access through the bridge.
 
-**Check for updates** is off by default and works independently of local-only mode. When it is on, Forma3D asks GitHub once a day for the latest release and shows a notice when a newer version exists. The request carries nothing about your computer or projects. **Release notes and download** opens the release page in your browser. Forma3D never downloads or installs an update itself. **Dismiss** hides the notice until the next release. While it is off, Forma3D contacts nothing, and **Settings → About → Updates** links to the releases page instead.
+**Check for updates** is off by default and works independently of local-only mode. When it is on, Forma3D asks GitHub once a day for the latest release and shows a notice when a newer version exists. The request carries nothing about your computer or projects. **Dismiss** hides the notice until the next release.
+
+On a copy installed with the Windows installer in its usual folder, the notice and **Settings → About → Updates** offer **Update and restart**. Nothing is downloaded until you press it. Forma3D then downloads the installer from this project's GitHub releases and checks it against a description signed by bdibranding LLC. Anything unsigned, altered or not newer is discarded. Forma3D closes, setup shows its progress, and the editor reopens on the new version. Projects, exports and settings stay where they are. The button waits for your project to finish saving, and the update is refused while exports or generation are running. If setup reports a problem, run the same installer again from the `Forma3D Update` folder beside the install folder, or from the releases page.
+
+Everywhere else, including a source checkout and releases published without a signed description, **Release notes and download** opens the release page in your browser. While it is off, Forma3D contacts nothing, and **Settings → About → Updates** links to the releases page instead.
 
 In **API keys**, key changes take effect immediately. Session keys expire when the server stops. Windows can remember keys under your account. Online generation requires turning off local-only mode, saving the change and confirming an image upload that may cost provider credits.
 

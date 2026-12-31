@@ -1,6 +1,6 @@
 {
   "name": "forma-character-maker",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -24,6 +24,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

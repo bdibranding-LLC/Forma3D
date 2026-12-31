@@ -4,7 +4,7 @@ import {join,resolve,isAbsolute,dirname,relative,sep} from 'node:path'
 import {randomUUID,createHash} from 'node:crypto'
 import {preferenceDefaults as defaults} from '../src/preferenceDefaults.js'
 import {createWorkspaceStore} from './workspace.mjs'
-import {studioLibrary,defaultBlenderPath,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume,longPath} from './studio.mjs'
+import {studioLibrary,defaultBlender,blenderExecutable,blenderInstallations,testBlender,isLocalPath,localVolume,longPath} from './studio.mjs'
 import {profileNames,validProfiles} from '../src/gameProfiles.js'
 import {validCleanupProfiles} from '../src/cleanupProfiles.js'
 import {languages} from '../src/languages.js'
@@ -141,7 +141,7 @@ export function createPreferences(base,jobs,{exports:defaultExports=join(root,'e
  async function describe(){
   const {data,exports,preferences,revision,library,blocked}=current
   return {preferences,revision,issue:blocked||issue,defaults,picker:process.platform==='win32',legacy,blenderInstallations:blenderInstallations(),
-   paths:{data,exports,handoff:current.handoff,defaultHandoff:join(exports,'Handoff'),defaultData:base,defaultExports,defaultLibrary:root,defaultBlender:defaultBlenderPath},
+   paths:{data,exports,handoff:current.handoff,defaultHandoff:join(exports,'Handoff'),defaultData:base,defaultExports,defaultLibrary:root,defaultBlender:defaultBlender()},
    blender:!!blenderExecutable(preferences.blenderPath),gpuName:current.gpuName,library:library.summary,
    cache:blocked?{count:0,bytes:0}:await records(data,jobs)}
  }

@@ -1,4 +1,4 @@
-import {Mesh,MeshStandardMaterial,BufferGeometry,BufferAttribute,Vector3} from 'three'
+import {Mesh,MeshStandardMaterial,BufferGeometry,BufferAttribute,Vector3,Box3,Sphere} from 'three'
 import eyes from '../worker/eye_guides.json' with {type:'json'}
 import whiskers from '../worker/mustache_guides.json' with {type:'json'}
 import {facialHairColor,hasMustache} from './facialHair.js'
@@ -44,6 +44,7 @@ function layer(key){
 
 function bend(mesh,key,s,stubble){
  const {position,normal}=mesh.geometry.attributes
+ const points=position.array,normals=normal.array
  const path=Array.from({length:knots},()=>new Vector3())
  const tangent=new Vector3(),axis=new Vector3(),across=new Vector3(),n=new Vector3()
  const h=[],u=[],lower=[],lip=key.startsWith('mustache')
@@ -77,14 +78,37 @@ function bend(mesh,key,s,stubble){
      for(const [c,d] of ring){
        n.copy(axis).multiplyScalar(c).addScaledVector(across,d)
        const p=path[j]
-       normal.setXYZ(index,n.x,n.y,n.z)
-       position.setXYZ(index++,p.x+radius*n.x,p.y+radius*n.y,p.z+radius*n.z)
+       normals[index]=n.x;normals[index+1]=n.y;normals[index+2]=n.z
+       points[index++]=p.x+radius*n.x;points[index++]=p.y+radius*n.y;points[index++]=p.z+radius*n.z
      }
    }
  }
  position.needsUpdate=normal.needsUpdate=true
- mesh.geometry.computeBoundingSphere()
- mesh.geometry.computeBoundingBox()
+ measure(mesh.geometry,points)
+}
+
+// The same box and sphere three.js computes, read straight from the array:
+// a slider drag bends every hair on each step.
+function measure(geometry,points){
+ let a=Infinity,b=Infinity,c=Infinity,d=-Infinity,e=-Infinity,f=-Infinity
+ for(let i=0;i<points.length;i+=3){
+   const x=points[i],y=points[i+1],z=points[i+2]
+   if(x<a)a=x
+   if(x>d)d=x
+   if(y<b)b=y
+   if(y>e)e=y
+   if(z<c)c=z
+   if(z>f)f=z
+ }
+ const box=geometry.boundingBox??=new Box3(),sphere=geometry.boundingSphere??=new Sphere()
+ box.min.set(a,b,c);box.max.set(d,e,f)
+ const center=box.getCenter(sphere.center),cx=center.x,cy=center.y,cz=center.z
+ let far=0
+ for(let i=0;i<points.length;i+=3){
+   const x=cx-points[i],y=cy-points[i+1],z=cz-points[i+2]
+   far=Math.max(far,x*x+y*y+z*z)
+ }
+ sphere.radius=Math.sqrt(far)
 }
 
 export function syncFaceHair(entry,s,project,wire=false){

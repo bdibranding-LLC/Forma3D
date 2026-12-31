@@ -112,3 +112,31 @@ for(const [pose] of poseOptions) test('[library] Photo match preserves jaw, cran
   assert.ok(a.inner.size>1000 && [...a.inner].some(v=>!b.inner.has(v)))
  }
 })
+
+test('a quick sculpt pass moves vertices and the next full pass matches sculpting in one step',()=>{
+ const points=[0,1585,110, 20,1590,112, -15,1612,112, 40,1640,60, 0,1700,20]
+ function head(){
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(points.map(x=>x*.001),3))
+  geo.setAttribute('normal',new Float32BufferAttribute(points.map(()=>Math.sqrt(1/3)),3))
+  const mesh=new Mesh(geo,new MeshStandardMaterial());mesh.name='BareHead'
+  const entry={group:new Group()};entry.group.add(mesh)
+  return {entry,position:geo.attributes.position.array,normal:geo.attributes.normal.array}
+ }
+ const first={sculpt:{headWidth:20,noseWidth:30}},last={sculpt:{headWidth:70,noseWidth:-60,lipHeight:50}}
+ const direct=head()
+ applySculpt(direct.entry,last)
+ const dragged=head()
+ applySculpt(dragged.entry,first)
+ const settled=dragged.normal.slice()
+ assert.equal(applySculpt(dragged.entry,last,true),true)
+ assert.deepEqual(dragged.position,direct.position)
+ assert.deepEqual(dragged.normal,settled)
+ assert.notDeepEqual(dragged.normal,direct.normal)
+ assert.ok(dragged.entry.sculptPending)
+ assert.equal(applySculpt(dragged.entry,last),true)
+ assert.deepEqual(dragged.normal,direct.normal)
+ assert.deepEqual(dragged.position,direct.position)
+ assert.equal(dragged.entry.sculptPending,0)
+ assert.equal(applySculpt(dragged.entry,last),false)
+})

@@ -1,4 +1,5 @@
 import {Box3, MathUtils, Matrix3, Matrix4, Plane, Raycaster, Vector2, Vector3} from 'three'
+import {indexMesh} from './hitIndex.js'
 import {objectDistance} from './objectPreview.js'
 import {snapValue,translateSceneItems} from './sceneModel.js'
 
@@ -260,13 +261,22 @@ export function groundHit(ray, entries) {
   const targets=[]
   for(const entry of entries.values()){
     if(entry.item.project.mode!=='environment')continue
-    rayCandidates(ray,entry,mesh=>{if(mesh.userData.ground)targets.push(mesh)})
+    rayCandidates(ray,entry,mesh=>{
+      if(!mesh.userData.ground)return
+      indexMesh(mesh,500)
+      targets.push(mesh)
+    })
   }
-  return ray.intersectObjects(targets,false)[0]?.point
+  const all=ray.firstHitOnly
+  ray.firstHitOnly=true
+  const hit=ray.intersectObjects(targets,false)[0]?.point
+  ray.firstHitOnly=all
+  return hit
 }
+const down=new Raycaster(new Vector3(),new Vector3(0,-1,0))
 export function groundHeight([x,,z],entries){
-  const ray=new Raycaster(new Vector3(x,10001,z),new Vector3(0,-1,0))
-  return rounded(groundHit(ray,entries)?.y??0)
+  down.ray.origin.set(x,10001,z)
+  return rounded(groundHit(down,entries)?.y??0)
 }
 
 export function dropPosition(ray, entries, flat, step) {

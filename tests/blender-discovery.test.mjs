@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {join,dirname} from 'node:path'
 export {lstatSync,readFileSync} from 'node:fs'
-export {execFile} from 'node:child_process'
 
 // Run the actual selector with a synthetic Windows registry and files. No
 // part of the test should read an installed program or launch PowerShell.
@@ -21,6 +20,10 @@ export function execFileSync(file,args,options){
  if(fixture.error)throw Error('No registry access')
  return JSON.stringify(fixture.rows)
 }
+export function execFile(file,args,options,done){
+ fixture.warm.push({file,args,options})
+ setImmediate(()=>fixture.error?done(Error('No registry access')):done(null,{stdout:JSON.stringify(fixture.rows)}))
+}
 export const realpathSync={native(path){
  fixture.reads.push(path)
  return fixture.redirects.get(path)??path
@@ -31,7 +34,7 @@ export function statSync(path){
 async function setup(t,{rows=[row],files=[extra],override,error=false}={}){
  fixture={rows,files:new Set(files.flatMap(path=>[path,join(dirname(path),'python313.dll'),
   join(dirname(path),'5.2/scripts/addons_core/cycles/__init__.py')]).map(s=>s.toLowerCase())),
-  error,queries:[],drives:[],reads:[],redirects:new Map()}
+  error,queries:[],warm:[],drives:[],reads:[],redirects:new Map()}
  const original=process.env.FORMA_BLENDER
  const configure=value=>{if(value===undefined)delete process.env.FORMA_BLENDER;else process.env.FORMA_BLENDER=value}
  configure(override)
@@ -45,8 +48,8 @@ async function setup(t,{rows=[row],files=[extra],override,error=false}={}){
 }
 
 test('a trusted machine install on another drive becomes the Blender default once per server',{skip},async t=>{
- const {defaultBlenderPath,blenderExecutable,blenderInstallations}=await setup(t,{rows:[row,row]})
- assert.equal(defaultBlenderPath,extra)
+ const {defaultBlender,blenderExecutable,blenderInstallations}=await setup(t,{rows:[row,row]})
+ assert.equal(defaultBlender(),extra)
  assert.deepEqual(blenderInstallations(),[extra])
  for(let i=0;i<4;i++)assert.equal(blenderExecutable(),extra)
  assert.equal(blenderExecutable(extra.toUpperCase()).toLowerCase(),extra.toLowerCase())
@@ -71,9 +74,9 @@ test('a trusted machine install on another drive becomes the Blender default onc
 
 test('the explicit Blender override wins, followed by Program Files and registered copies',{skip},async t=>{
  const override='P:\\Portable\\blender.exe'
- const {defaultBlenderPath,blenderInstallations,blenderExecutable}=await setup(t,{override,files:[standard,extra,override],
+ const {defaultBlender,blenderInstallations,blenderExecutable}=await setup(t,{override,files:[standard,extra,override],
   rows:[{...row,InstallLocation:'',DisplayIcon:'"'+extra+'",0'}]})
- assert.equal(defaultBlenderPath,override)
+ assert.equal(defaultBlender(),override)
  assert.equal(blenderExecutable(),override)
  assert.deepEqual(blenderInstallations(),[override,standard,extra])
  assert.equal(blenderExecutable(extra),extra)
@@ -88,8 +91,8 @@ test('a disconnected explicit override does not silently switch to another local
 })
 
 test('a working standard Blender takes precedence and tolerates a blocked registry',{skip},async t=>{
- const {defaultBlenderPath,blenderExecutable,blenderInstallations}=await setup(t,{error:true,files:[standard,extra]})
- assert.equal(defaultBlenderPath,standard)
+ const {defaultBlender,blenderExecutable,blenderInstallations}=await setup(t,{error:true,files:[standard,extra]})
+ assert.equal(defaultBlender(),standard)
  assert.equal(blenderExecutable(),standard)
  assert.equal(fixture.queries.length,0)
  assert.deepEqual(blenderInstallations(),[standard])
@@ -106,4 +109,25 @@ test('stale, wrong-version, unregistered, redirected and remote Blender candidat
  assert.equal(blenderExecutable(),null)
  assert.equal(blenderExecutable(extra),null)
  assert.ok(fixture.reads.every(s=>!s.startsWith('Z:')&&!s.startsWith('\\\\')))
+})
+
+test('warming reads the registry without blocking and later lookups reuse it',{skip},async t=>{
+ const {warmBlenders,blendersReady,defaultBlender,blenderInstallations}=await setup(t)
+ assert.equal(blendersReady(),undefined)
+ const ready=warmBlenders()
+ assert.equal(warmBlenders(),ready)
+ assert.equal(blendersReady(),ready)
+ await ready
+ assert.equal(defaultBlender(),extra)
+ assert.ok(blenderInstallations().some(row=>JSON.stringify(row).includes('Artist tools')))
+ assert.equal(fixture.warm.length,1)
+ assert.equal(fixture.queries.length,0)
+ assert.equal(fixture.warm[0].options.env.MESHY_API_KEY,undefined)
+})
+
+test('a failed warm lookup leaves the standard path as the default',{skip},async t=>{
+ const {warmBlenders,defaultBlender}=await setup(t,{error:true})
+ await warmBlenders()
+ assert.equal(defaultBlender(),standard)
+ assert.equal(fixture.queries.length,0)
 })

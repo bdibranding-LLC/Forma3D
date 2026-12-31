@@ -148,6 +148,25 @@ function App(){
  useEffect(()=>setHideBeard(false),[db?.current,db?.projects.find(c=>c.id===db.current)?.stage])
  const [catalog,setCatalog]=useState(null)
  const loaded=!!db
+ // Pick up a project file the user opened from Windows, once per page.
+ const [offered,setOffered]=useState(null)
+ const waiting=useRef(false),ready=loaded||!!summary
+ useEffect(()=>{
+  if(!ready)return
+  fetch('/api/opened-file',{headers:editorHeaders(),redirect:'error',mode:'same-origin'}).then(async res=>{
+   if(res.status!==200)return
+   const name=decodeURIComponent(res.headers.get('X-Forma-Name')||'')||'Project.forma3d'
+   setOffered(new File([await res.blob()],name))
+   waiting.current=true
+  }).catch(()=>{})
+ },[ready])
+ // From the startup list, open the workspace first, as its own button does.
+ useEffect(()=>{
+  if(!offered||!waiting.current||loading)return
+  waiting.current=false
+  if(loaded)open('portable')
+  else fromPicker(null,'portable')
+ },[offered,loaded,loading])
  useEffect(()=>{
   if(!loaded||!assets?.hair)return
   fetch('/hair/forma-tags.json').then(r=>{
@@ -226,6 +245,8 @@ function App(){
    changed={next=>{if((!db&&!summary)||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(translator(next.preferences.language)('Settings saved'))}}/>
  if(summary)return <Preferences.Provider value={preferences}><div className="shell">
+  {/* No project is open here, so there is nothing left to save. */}
+  <UpdateNotice save="Saved locally"/>
   <ProjectPicker db={summary} choose={id=>fromPicker(id)} busy={loading} notice={message}
    open={action=>settingsTabs[action]?open(action):fromPicker(null,action)}/>
   {settings}
@@ -357,7 +378,7 @@ function App(){
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><Presets.Provider value={presetStore}><div className="shell">
   <PerformanceOverlay/>
-  <UpdateNotice/>
+  <UpdateNotice save={save}/>
   {!choosing&&!missing&&<FirstProject project={p} versions={versionsFor(db)} modal={modal} busy={loading}
    fresh={db.projects.length===1&&!p.files.length} start={()=>openSample(db.projects)}/>}
   <EditorErrors language={preferences.language} resetKey={p.id+'|'+choosing} where={(p.mode||'character')+', '+(choosing?'projects':mode||'stage '+p.stage)} flush={flush}
@@ -382,7 +403,7 @@ function App(){
   </>}
   {settings}
   {modal==='portable'&&<Modal title={translator(preferences.language)('Open .forma3d')} open={()=>{if(!loading)open(null)}}>
-   <OpenPortable busy={loading} save={save} setBusy={busy} importPortable={importPortable} opened={project=>{
+   <OpenPortable busy={loading} save={save} setBusy={busy} importPortable={importPortable} initial={offered} opened={project=>{
     setWardrobe(false);showRestored(project);notify((translator(preferences.language)('Opened copy · '))+project.name)
    }}/>
   </Modal>}

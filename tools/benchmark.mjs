@@ -63,6 +63,8 @@ async function seed(base){
 
 async function open(browser){
  const page=await browser.newPage({viewport:{width:WIDTH,height:HEIGHT},deviceScaleFactor:1})
+ // The first-run guide would cover the buttons this script presses.
+ await page.addInitScript(()=>localStorage.setItem('forma3d-guide',JSON.stringify({project:null,done:[],closed:true})))
  const errors=[],network={bytes:0}
  page.on('pageerror',error=>errors.push(error.message))
  const session=await page.context().newCDPSession(page)

@@ -2,6 +2,8 @@ import * as T from 'three'
 import {createRenderer} from './gpuRenderer.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {indexHits} from './hitIndex.js'
+export {indexHits}
 import {readMotionGLB,writeMotionGLB} from './motionGLB.js'
 import {replaceMaterialTexture} from './objectMaterials.js'
 import {disposeModel} from './sceneObjects.js'
@@ -86,6 +88,29 @@ function stamp(ctx,stroke,[u,v],decals){
  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill()
 }
 function clear(ctx){ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)}
+const same=(a,b)=>a.color===b.color&&a.radius===b.radius&&a.tool===b.tool&&a.text===b.text
+// True when `strokes` only adds to what a layer sheet already holds: the
+// same strokes in order, with new points on the last one or new strokes after.
+export function continues(done,strokes){
+ if(done.length>strokes.length)return false
+ return done.every((seen,k)=>{
+  const {points}=strokes[k]
+  if(!same(seen,strokes[k])||points.length<seen.points.length)return false
+  if(k<done.length-1&&points.length!==seen.points.length)return false
+  return seen.points.every((point,j)=>point===points[j])
+ })
+}
+// Stamps the points a sheet does not hold yet and records them.
+export function extend(done,strokes,draw){
+ for(let k=Math.max(0,done.length-1);k<strokes.length;k++){
+  const stroke=strokes[k],{color,radius,tool,text}=stroke
+  const seen=done[k]??={color,radius,tool,text,points:[]}
+  for(let j=seen.points.length;j<stroke.points.length;j++){
+   draw(stroke,stroke.points[j])
+   seen.points.push(stroke.points[j])
+  }
+ }
+}
 // With `webgpu` the view is drawn with WebGPU when the computer supports it.
 export async function paintStudio(canvas,bytes,signal,{webgpu=false}={}){
  const {json}=readMotionGLB(bytes)
@@ -128,6 +153,7 @@ export async function paintStudio(canvas,bytes,signal,{webgpu=false}={}){
  })
  observer.observe(canvas)
  const ray=new T.Raycaster(),pos=new T.Vector2()
+ ray.firstHitOnly=true;indexHits(root)
  let selected,queued
  function prepareDecal(image){
   const ratio=Math.min(1,384/Math.max(image.width,image.height))
@@ -178,7 +204,7 @@ export async function paintStudio(canvas,bytes,signal,{webgpu=false}={}){
   const image=base?.image,w=image?.width??1024,h=image?.height??1024
   const ratio=Math.min(2048/Math.max(w,h),Math.max(1,1024/Math.max(w,h)))
   const W=Math.max(1,Math.round(w*ratio)),H=Math.max(1,Math.round(h*ratio))
-  const source=sheet(W,H),out=sheet(W,H),temp=sheet(W,H)
+  const source=sheet(W,H),out=sheet(W,H)
   const color=new T.Color().fromArray(tint).getStyle()
   if(image){
    source.drawImage(image,0,0,W,H)
@@ -195,7 +221,7 @@ export async function paintStudio(canvas,bytes,signal,{webgpu=false}={}){
   }
   texture.updateMatrix()
   const originals=new Map()
-  selected={slot,originals,source,temp,out,texture,original,tint,decals}
+  selected={slot,originals,source,out,texture,original,tint,decals,sheets:[]}
   let projected=false
   for(const mesh of slot.parts){
    const m=mesh.material
@@ -218,14 +244,17 @@ export async function paintStudio(canvas,bytes,signal,{webgpu=false}={}){
  function repaint(layers){
   cancelAnimationFrame(queued)
   if(!selected)return
-  const {out,temp,source,texture}=selected
+  const {out,source,texture,sheets,decals}=selected
   clear(out);out.globalAlpha=1;out.drawImage(source.canvas,0,0)
-  for(const layer of layers){
-   if(!layer.visible)continue
-   clear(temp)
-   for(const stroke of layer.strokes)for(const point of stroke.points)stamp(temp,stroke,point,selected.decals)
-   out.globalAlpha=layer.opacity;out.drawImage(temp.canvas,0,0)
-  }
+  layers.forEach((layer,i)=>{
+   if(!layer.visible||!layer.strokes.length)return
+   // Each layer keeps its own sheet, so a brush move stamps only the new
+   // points. Anything else, such as undo or a removed layer, replays it.
+   const kept=sheets[i]??={ctx:sheet(out.canvas.width,out.canvas.height),done:[]}
+   if(!continues(kept.done,layer.strokes)){clear(kept.ctx);kept.done=[]}
+   extend(kept.done,layer.strokes,(stroke,point)=>stamp(kept.ctx,stroke,point,decals))
+   out.globalAlpha=layer.opacity;out.drawImage(kept.ctx.canvas,0,0)
+  })
   texture.needsUpdate=true;draw()
  }
  function hit(x,y){

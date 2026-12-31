@@ -39,14 +39,15 @@ import {validModifiers} from '../src/modifiers.js'
 import {saveMcpHandoff} from './mcp-game.mjs'
 import {renderGameAsset} from './renderGameAsset.mjs'
 import {chooseLocalPath} from './picker.mjs'
-import {studioLibrary,blenderExecutable,blenderEnvironment} from './studio.mjs'
+import {studioLibrary,blenderExecutable,blenderEnvironment,blendersReady,warmBlenders} from './studio.mjs'
 import {createGeneration,generationUploadLimit} from './generation.mjs'
-import {createUpdateCheck} from './updates.mjs'
+import {createUpdateCheck,installed as installedVersion} from './updates.mjs'
+import {createUpdater} from './updater.mjs'
 import {inspectTrackingFolder,serveTrackingModel} from './tracking.mjs'
 import {exportStem} from '../src/exportName.js'
 import {validSculpt,sculptFor} from '../src/sculpt.js'
 import {createReadStream,lstatSync,statSync} from 'node:fs'
-import {join,dirname,extname,resolve,sep} from 'node:path'
+import {basename,join,dirname,extname,isAbsolute,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -84,6 +85,16 @@ async function body(req,max=4*1024*1024){
  const chunks=[];let size=0
  for await(const chunk of req){size+=chunk.length;demand(size<=max,'File exceeds the upload limit.',413);chunks.push(chunk)}
  return Buffer.concat(chunks)
+}
+// Only an ordinary .forma3d file within the import limit is passed on.
+export function offeredFile(file){
+ if(typeof file!=='string'||!isAbsolute(file)||!/\.forma3d$/i.test(file))return false
+ const info=lstatSync(file,{throwIfNoEntry:false})
+ return !!info&&info.isFile()&&info.size>0&&info.size<=256*1024*1024
+}
+async function readOffered(file){
+ if(!offeredFile(file))return null
+ return readFile(file).catch(()=>null)
 }
 function send(res,data,status=200){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
 // Read the GLB directory and stream only its JSON chunk from the same handle.
@@ -364,16 +375,19 @@ export function buildSceneJob(input,assets,library){
  // Scene parts are local to their instances. Retain the empty array for job cleanup.
  return {source,mode,parts:[],instances:list,...(cameraViews.length?{cameraViews}:{})}
 }
-export function createApp(base,generationOptions,{probe,run=runBlender,findBlender=blenderExecutable}={}){
+export function createApp(base,generationOptions,{probe,run=runBlender,findBlender=blenderExecutable,updater:updaterOptions}={}){
  const locations=base?{exports:join(dirname(base),'exports')}:storagePaths()
  base??=locations.data
  const jobs=new Map(), settings=createPreferences(base,jobs,locations)
  const generation=createGeneration(base,settings,checkAsset,generationOptions)
  const updates=createUpdateCheck(generationOptions?.fetcher?{fetcher:generationOptions.fetcher}:{})
+ // Only a copy started by the installed launcher can close itself for setup.
+ const updater=createUpdater({check:preferences=>updates(preferences),root,
+  ...(generationOptions?.fetcher?{fetcher:generationOptions.fetcher}:{}),...updaterOptions})
  const imports=cleanupPreview()
  const inspection=inspectionCache()
  const renders=new Map()
- let queue=Promise.resolve()
+ let queue=Promise.resolve(),offered=null
  const server=http.createServer(async(req,res)=>{
   try{
    const host=req.headers.host
@@ -382,6 +396,7 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
    const url=new URL(req.url,'http://'+host)
    const path=decodeURIComponent(url.pathname)
    res.setHeader('Referrer-Policy','no-referrer')
+   if(path.startsWith('/api/'))await blendersReady()
    res.setHeader('X-Content-Type-Options','nosniff')
    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
@@ -406,6 +421,18 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
    if(path==='/api/health')return send(res,{ok:true,app:'Forma',blender:!!blenderExecutable(preferences.blenderPath),
     assets:installed,scope,...(bridge?{integrations:preferences.integrations,gameProfile:preferences.gameProfile,settingsRevision:settings.active.revision}:{preferences,jobSession:settings.active.jobSession,workspaceSummary:true}),wardrobe:1,piercings:2,wristwear:1,rings:1,objectEdits:true,sceneMode:true,environmentMode:true,sceneTakeOffsets:true,sceneCameras:true,glbMetadata:true})
    if(path==='/api/settings'&&req.method==='GET')return send(res,await settings.describe())
+   // A project file the user opened from Windows. Hand it over once; the
+   // editor shows its contents for review before importing anything.
+   if(path==='/api/opened-file'){
+    demand(role==='editor'&&req.method==='GET'&&!url.search,'Use the current Forma3D editor.',403)
+    const file=offered
+    offered=null
+    const bytes=file&&await readOffered(file)
+    if(!bytes){res.writeHead(204,{'Cache-Control':'no-store'});return res.end()}
+    res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store',
+     'Content-Length':bytes.length,'X-Forma-Name':encodeURIComponent(basename(file))})
+    return res.end(bytes)
+   }
    // The sample robot that ships with every copy, for the guided first project.
    if(path==='/api/sample'){
     demand(req.method==='GET'&&!url.search,'Invalid sample request.',400)
@@ -418,6 +445,25 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
     demand(role==='editor'&&req.method==='POST','Invalid update request.',403)
     const input=JSON.parse((await body(req,256)).toString())
     return send(res,await updates(preferences,input?.manual===true))
+   }
+   // The editor only says when. What is downloaded and run is decided here.
+   if(path.startsWith('/api/updates/')){
+    demand(role==='editor'&&req.method==='POST'&&!url.search,'Invalid update request.',403)
+    await body(req,256)
+    const leave=server.update
+    if(path==='/api/updates/state'){
+     // Said once, to the first editor window after setup reopened Forma3D.
+     const updated=server.updated===true
+     server.updated=false
+     return send(res,{...await updater.state(),...(leave?{}:{capable:false}),...(updated?{updated:installedVersion}:{})})
+    }
+    demand(leave,'Download this update from the releases page.',409)
+    if(path==='/api/updates/download')return send(res,await updater.download(preferences))
+    demand(path==='/api/updates/install','Unknown update action.',404)
+    const busy=generation.busy()||[...jobs.values()].some(job=>['queued','running'].includes(job.status))
+    const state=await updater.install({busy,tab:leave.tab===true})
+    res.once('close',()=>setTimeout(leave.quit,500))
+    return send(res,state)
    }
    if(req.method==='POST'&&path.startsWith('/api/settings')){
     const input=JSON.parse((await body(req,16384)).toString())
@@ -732,6 +778,12 @@ export function createApp(base,generationOptions,{probe,run=runBlender,findBlend
   }
  })
  server.access=editorAccess(server)
+ server.warm=warmBlenders
+ server.offer=file=>{
+  const ok=offeredFile(file)
+  if(ok)offered=file
+  return ok
+ }
  server.once('close',generation.dispose)
  server.once('close',imports.discard)
  return server

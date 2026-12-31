@@ -1,5 +1,37 @@
 # Release notes
 
+## Forma3D 1.5.0
+
+1.5.0 makes Forma3D behave like a desktop app on Windows: it opens in its own window, opens project files from Explorer, and can update itself. Several slow spots in the editor are faster. Projects made in 1.4.0 open unchanged.
+
+### New
+
+- **Its own window.** On Windows, the desktop and Start menu shortcuts open the editor in its own maximised window, with no console window and no browser tab. Close the window to stop Forma3D. Use the shortcut again for a second window. The window uses Microsoft Edge or Google Chrome with a separate profile.
+- **Forma3D in a browser tab.** A second Start menu shortcut keeps the earlier way of working: a console window and a tab in your own browser.
+- **Open project files from Explorer.** Double-click a `.forma3d` file to open it in Forma3D. It appears in the usual review dialog, and nothing is imported until you choose **Import as new copy**. This works whether or not Forma3D is already running.
+- **Update and restart.** With **Check for updates** on, an installed copy can update itself. The notice and **Settings → About → Updates** offer **Update and restart**. Nothing is downloaded until you press it. Forma3D checks the download against a description signed by bdibranding LLC, closes, lets setup replace the files and reopens. See [Settings](settings.md) for details.
+- **Update notice on the project picker.** The notice now shows on the first screen, before a project is open.
+- **Clearer start-up errors.** If Forma3D cannot start from a shortcut, for example because its port is in use, a message says why.
+
+### Faster
+
+- Dragging a head sculpt slider moves about three times as fast, and lashes, brows and moustache follow more quickly.
+- 3D paint no longer slows down as a session goes on, and brush moves on models of 500,000 triangles or more take under a millisecond instead of tens.
+- Scenes with several long-haired characters orbit about a third faster on automatic quality. The settled picture and movies are unchanged.
+- Walking actors on detailed terrain cost less than half as much per frame.
+- Creating a body locally builds its surfaces faster.
+- The server starts listening sooner when Blender is not in its default folder.
+
+### Known limits
+
+- 1.5.0 is the first version that can update itself, so the first update installed this way will be the release after it. To get 1.5.0, download and run the installer as before.
+- Downloading an update from GitHub has been checked with automated tests and stand-in files, not yet against a published release. Installing a verified download was checked in Windows Sandbox.
+- **Update and restart** needs a copy installed in the usual folder and opened from its shortcut. Other copies keep the download link.
+- The installer is still not signed, so Windows SmartScreen warns before a downloaded installer runs.
+- The app window needs Microsoft Edge or Google Chrome. Without either, the editor opens in a browser tab. The Chrome case has not been checked.
+- A desktop shortcut made by an earlier version is replaced when 1.5.0 is installed by hand.
+- The limits listed for 1.4.0 below still apply.
+
 ## Forma3D 1.4.0
 
 1.4.0 extends the experimental WebGPU setting from object projects to the whole editor. Nothing changes unless you turn the setting on, and projects made in 1.3.0 open unchanged.

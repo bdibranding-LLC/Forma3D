@@ -87,7 +87,7 @@ export function PortableExport({project,busy,setBusy}){
  </div>
 }
 
-export function OpenPortable({busy,setBusy,importPortable,opened,save}){
+export function OpenPortable({busy,setBusy,importPortable,opened,save,initial}){
  const {language}=usePreferences(),s=translator(language)
  const selected=useRef()
  const [content,show]=useState(null),[error,warn]=useState('')
@@ -105,6 +105,8 @@ export function OpenPortable({busy,setBusy,importPortable,opened,save}){
    if(selected.current===file)show(result)
   }catch(e){if(selected.current===file)warn(e instanceof SyntaxError?s('Invalid project.'):say(e.message))}
  }
+ // A file opened from Windows arrives already chosen.
+ useEffect(()=>{if(initial)preview(initial)},[initial])
  async function load(){
   setBusy(true);warn('')
   try{
@@ -126,6 +128,7 @@ export function OpenPortable({busy,setBusy,importPortable,opened,save}){
   </React.Suspense>:<>
    <p>{s('Open a copy in this workspace. Existing projects and files stay unchanged.')}</p>
    <input aria-label={s('Portable project')} type="file" accept=".forma3d" disabled={busy} onChange={e=>preview(e.target.files[0])}/>
+   {initial&&selected.current===initial&&<small role="status">{initial.name}</small>}
    {content&&<><Contents content={content}/>{content.project.mode==='scene'&&<small>{s('Scene sources will also open as editable projects.')}</small>}</>}
   </>}
   {error&&<p role="alert" className="warning long">{error}</p>}

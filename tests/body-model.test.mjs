@@ -101,3 +101,17 @@ test('the body exports as an importable GLB with the selected shirt and skin col
   .filter(Boolean).map(rgba=>'#'+new Color().fromArray(rgba).getHexString())
  for(const color of Object.values(colors))assert.ok(painted.includes(color),'missing material '+color)
 })
+
+test('surface normals match normals recomputed from the scaled triangles',()=>{
+ for(const detail of ['detailed','game']){
+  const body=bodyModel({detail,height:1.92,build:1.1})
+  for(const name of ['Left joggers','Right palm','Left thumb','Right sleeve trim']){
+   const mesh=body.getObjectByName(name),own=mesh.geometry.attributes.normal.array
+   const again=mesh.geometry.clone()
+   again.computeVertexNormals()
+   const want=again.attributes.normal.array
+   assert.equal(own.length,want.length)
+   for(let i=0;i<own.length;i++)assert.ok(Math.abs(own[i]-want[i])<1e-3,`${detail} ${name} normal ${i}`)
+  }
+ }
+})

@@ -5,10 +5,12 @@ Forma3D @VERSION@ for Windows x64  |  bdibranding LLC  |  Build @BUILD@
    from a local folder. This unsigned build includes its own Node runtime.
    Setup checks the installed files before removing obsolete editor
    bundles. Edited or unrecognized old bundles stay in place.
-2. Open Forma3D from your desktop or Start menu. Keep the console open.
-   The shortcut opens a private link on this PC. To open another tab,
-   use the same shortcut again or press Enter in the running console.
-   Each private link works once within two minutes. The default port is 47831.
+2. Open Forma3D from your desktop or Start menu. The editor opens in its
+   own window, using Microsoft Edge or Google Chrome. Close that window
+   to stop Forma3D. Use the shortcut again for a second window.
+   To work in your own browser, choose Forma3D in a browser tab from the
+   Start menu folder and keep its console open. Each private link works
+   once within two minutes. The default port is 47831.
    You can set FORMA_PORT before launching to choose another local port.
    In Settings > About, check for Version @VERSION@ and Build @BUILD@.
 3. New installs store projects, settings and exports in
@@ -24,8 +26,9 @@ Move a project between PCs
 1. Choose Export > Portable project (.forma3d). Check Included files.
    Hidden parts and reference media are excluded by default. Included
    files contain their original data. Review them before sharing.
-2. Click Save .forma3d. In the other installation, select Open .forma3d
-   in the picker or project menu. Review and choose Import as new copy.
+2. Click Save .forma3d. In the other installation, double-click the file,
+   or select Open .forma3d in the picker or project menu. Review and
+   choose Import as new copy.
 3. For a layout and animation, use Blender + Unreal scene package in a Scene.
    Extract the ZIP and see README.txt for the two included import scripts.
 
@@ -68,7 +71,7 @@ saved Blender copy and use File > Export > FBX.
 
 Your projects, keys and installed content stay on this PC. Studio assets
 and tracking models are excluded. The portable build plays existing takes.
-See docs\settings.md for details. Close the console before uninstalling.
+See docs\settings.md for details. Close Forma3D before uninstalling.
 
 See LICENSE, THIRD_PARTY_NOTICES.md, runtime\NODE-LICENSE.rtf and the
 included package licenses for terms.

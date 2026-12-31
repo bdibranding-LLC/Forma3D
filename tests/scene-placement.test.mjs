@@ -112,3 +112,25 @@ test('clicks use the closest visible mesh and clear selection on empty space', (
   assert.equal(pickInstance(ray,entries),'a')
   assert.equal(pickInstance(pointerRay(camera,rect,150,75),entries),null)
 })
+
+test('indexed ground height matches testing every terrain triangle',async()=>{
+ const T=await import('three'),{groundHeight}=await import('../src/scenePlacement.js')
+ const make=()=>{
+  const g=new T.PlaneGeometry(30,26,90,80).rotateX(-Math.PI/2),p=g.attributes.position
+  for(let i=0;i<p.count;i++)p.setY(i,Math.sin(p.getX(i)*.7)*1.4+Math.cos(p.getZ(i)*.5)*2.1)
+  const mesh=new T.Mesh(g,new T.MeshBasicMaterial());mesh.userData.ground=true
+  const root=new T.Group().add(mesh);root.position.set(1,.5,-2);root.updateMatrixWorld(true)
+  return {mesh,entries:new Map([['land',{root,item:{project:{mode:'environment'}}}]])}
+ }
+ const fast=make(),plain=make(),ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+ let hits=0
+ for(let i=0;i<200;i++){
+  const x=Math.sin(i*12.9898)*17,z=Math.cos(i*78.233)*15
+  ray.ray.origin.set(x,10001,z)
+  const want=ray.intersectObject(plain.mesh)[0]?.point.y??0,got=groundHeight([x,0,z],fast.entries)
+  assert.ok(Math.abs(got-want)<1e-6,`${got} ${want}`)
+  if(want)hits++
+ }
+ assert.ok(fast.mesh.geometry.boundsTree&&hits>100)
+ assert.equal(ray.firstHitOnly,undefined)
+})

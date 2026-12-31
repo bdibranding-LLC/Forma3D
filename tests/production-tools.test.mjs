@@ -111,3 +111,55 @@ test('Paint metadata preserves layer opacity and brush inputs, rejects unsafe co
  assert.ok(coords.array.every(n=>n>=0&&n<=1))
  assert.equal(coords.count,position.count)
 })
+
+test('a paint layer sheet stamps only new points and replays when its history changes',async()=>{
+ const {continues,extend}=await import('../src/surfacePaint.js')
+ const brush={color:'#ff0000',radius:8,tool:'brush',text:''}
+ const a=[.1,.1],b=[.2,.2],c=[.3,.3],d=[.4,.4]
+ const first={...brush,points:[a,b]},done=[],stamped=[]
+ const draw=(stroke,point)=>stamped.push(point)
+ extend(done,[first],draw)
+ assert.deepEqual(stamped,[a,b])
+ // The tool pushes onto the same stroke while the pointer moves.
+ first.points.push(c)
+ assert.equal(continues(done,[first]),true)
+ extend(done,[first],draw)
+ assert.deepEqual(stamped,[a,b,c])
+ const second={...brush,tool:'erase',points:[d]}
+ assert.equal(continues(done,[first,second]),true)
+ extend(done,[first,second],draw)
+ assert.deepEqual(stamped,[a,b,c,d])
+ extend(done,[first,second],draw)
+ assert.equal(stamped.length,4)
+ // Undo, an edited earlier stroke, a changed brush or a different point all replay.
+ assert.equal(continues(done,[first]),false)
+ assert.equal(continues(done,[{...first,points:[a,b,c,d]},second]),false)
+ assert.equal(continues(done,[{...first,color:'#00ff00'},second]),false)
+ assert.equal(continues(done,[{...first,points:[a,b,[.3,.3]]},second]),false)
+ assert.equal(continues(done,[first,{...second,points:[]}]),false)
+ assert.equal(continues([],[first]),true)
+})
+
+test('indexed paint hits match testing every triangle',async()=>{
+ const T=await import('three'),{indexHits}=await import('../src/surfacePaint.js')
+ const make=()=>new T.Mesh(new T.TorusKnotGeometry(1,.35,120,24),new T.MeshBasicMaterial())
+ const plain=make(),fast=make(),small=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
+ const order=[...fast.geometry.index.array]
+ indexHits(fast,1000);indexHits(small,1000)
+ assert.ok(fast.geometry.boundsTree)
+ assert.equal(small.geometry.boundsTree,undefined)
+ assert.deepEqual([...fast.geometry.index.array],order)
+ const ray=new T.Raycaster();ray.firstHitOnly=true
+ let hits=0
+ for(let i=0;i<60;i++){
+  const a=i*2.399,from=new T.Vector3(Math.cos(a)*4,Math.sin(i)*1.2,Math.sin(a)*4)
+  ray.set(from,new T.Vector3(Math.sin(i*.7)*.6,Math.cos(i*1.3)*.4,0).sub(from).normalize())
+  const want=ray.intersectObject(plain)[0],got=ray.intersectObject(fast)[0]
+  assert.equal(!!got,!!want)
+  if(!want)continue
+  hits++
+  assert.equal(got.faceIndex,want.faceIndex)
+  assert.ok(got.point.distanceTo(want.point)<1e-5&&got.uv.distanceTo(want.uv)<1e-5)
+ }
+ assert.ok(hits>20)
+})

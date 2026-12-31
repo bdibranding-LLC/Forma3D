@@ -209,6 +209,24 @@ The published installer is the `66db3fe` build checked above. The annotated tag 
 Not checked: a download and run of the published file on another PC, and Windows SmartScreen, which needs a downloaded file.
 
 
+### Windows installer checks for 1.5.0
+
+Built on 30 December 2026 from a local clone of `4ae6377`, the tip of pull request 12 at the time, with Node 24.14.1 and NSIS. The installer is `Forma3D-Setup-1.5.0-4ae6377-x64.exe`, 74,082,882 bytes, SHA-256 `eab9b59ec3605054b37bd862ee589ac605cb51619187d1e6b61fbf9821e8c4ee`. It is unsigned and has no signed update description. This is a test build and stayed local. Build the published installer again from the commit the `v1.5.0` tag points at, then sign it as described under [Windows updates from the editor](#windows-updates-from-the-editor). The clone reused the installed packages, since `package-lock.json` changed only in its version number. The checks below ran the same day in Windows Sandbox with networking off.
+
+| Check | Result |
+| --- | --- |
+| Staging | 1,377 files. The release check passed in the clone. |
+| Fresh install with the setup wizard | The wizard ran its three pages and closed. The Apps entry read 1.5.0 (4ae6377). All 1,377 installed files matched the payload digests, with the marker and the uninstaller as the only extras. The launcher self-check passed. |
+| Shortcuts and file type | The desktop shortcut and four Start menu shortcuts were created, including **Forma3D in a browser tab**. The two Forma3D shortcuts start minimised. `.forma3d` was registered to the installed launcher. |
+| Desktop shortcut | One hidden server and one app window with its own profile, and no visible console. Closing the window stopped the server and left no Forma3D or Edge processes. |
+| Uninstall with the wizard | The program files, shortcuts, Apps entry and both file-type keys were removed. The marker file stayed, as designed. The saved project data was unchanged. |
+| Silent install and uninstall | Both exited 0. The silent install passed the launcher self-check and read the project saved earlier. As designed, it adds no shortcuts and no Apps entry. |
+| Upgrade from the published 1.4.0 | The 1.5.0 wizard ran over an installed 1.4.0 (66db3fe). The Apps entry changed to 1.5.0 (4ae6377), the shortcuts changed to start minimised, the browser-tab shortcut and file type were added, and all files matched the payload digests. The project made in 1.4.0 was listed in the 1.5.0 project picker. |
+
+Checked earlier the same week on test builds of this branch, and not repeated on `4ae6377`: double-clicking a `.forma3d` file with Forma3D closed and open, the browser-tab shortcut, the port-in-use message, and the in-app update.
+
+Not checked on this build: the 3D view inside the installed window (the sandbox has no graphics card), Chrome as the fallback when Edge is missing, and Windows SmartScreen.
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
@@ -239,13 +257,43 @@ Record the tested commit ID and results locally. The original studio build copie
 - [x] Cloned `1ab27b0` from GitHub and repeated the quick start. See [local checks for 1.2.0](#local-checks-for-120). Repeat on the exact commit before tagging a release.
 - [x] The owner made the repository public and published release `v1.2.0` at `a0610a1` on 26 December 2026. See [Release v1.2.0](#release-v120).
 
-## Windows updater plan for the next release
+## Windows updates from the editor
 
-The current build uses manual installation. The following is a proposal for a future Windows build after private publication is approved.
+Built on 30 December 2026 for 1.5.0. An installed copy offers **Update and restart** when a newer release carries a signed description. See [Settings](docs/settings.md) for what the user sees.
 
-1. **Define a release.** Give each reviewed Windows x64 build a monotonically increasing release number and retain its Git commit for diagnostics. Publish the installer, release notes and a signed manifest as release assets of the private repository. Keep signing keys outside the repository and installer. Include the product, platform, release number, commit, filename, byte count and SHA-256 in the manifest.
-2. **Make checks opt-in.** Add **Settings → About → Check for updates** to installed copies. Show the installed and available versions, notes, size and source. Use a user-authorized account with read access to the private release. Keep credentials out of the browser, logs and project files. Offer a local package chooser for offline users. Keep local-only mode free of network checks.
-3. **Verify before offering installation.** Use the bundled public key to verify the manifest. Check the installer against the manifest in a private local staging folder. Reject unknown publishers, mismatched products or platforms, altered files and older or duplicate releases. The editor and MCP must never accept an arbitrary executable path, URL or command from a client.
-4. **Let the user decide.** Offer **Update and restart** and **Later**. Wait for acknowledged project saves and idle exports, generation and Blender jobs. Resolve conflicts and warn about other open editors first. Preserve a recovery copy of the current version and settings. Keep projects, exports, library paths and keys in place.
-5. **Install and recover.** Have the verified installer wait for the launcher to exit and check for locked files. Reuse the managed installation checks and verify the resulting files before relaunching with a fresh one-time link. Recover the previous working build on failure. A development checkout should continue using its source workflow.
-6. **Test on two PCs before enabling updates.** Cover offline use, revoked access, canceled updates, altered downloads, downgrade attempts, unsaved changes, other running clients, low disk space, interrupted setup and recovery. Verify both default and custom storage locations and confirm that the previous projects reopen.
+### Publishing a release that installed copies can install
+
+1. Build and check the installer as before, from the tagged commit.
+2. Sign it. The private key is `release-signing-key.pem` in the `.forma3d` folder of the owner's Windows profile. It is not in the repository. Keep a backup somewhere safe.
+
+   ```powershell
+   node tools/sign_release.mjs <kit>\Forma3D-Setup-<version>-<build>-x64.exe $env:USERPROFILE\.forma3d\release-signing-key.pem
+   ```
+
+3. Upload `update.json` and `update.json.sig` with the installer and `SHA256.txt`. A release without them still shows the download link.
+4. The tag must be `v<version>` and the installer must keep its packaged file name. The editor builds the download address from those.
+
+If the key is lost, generate a new one with `--new-key`, put its public key in `server/updater.mjs`, and publish that release without a signed description. Users then update once by hand.
+
+### What is enforced
+
+- The server builds every address from this repository's releases and follows redirects only to GitHub's release storage over HTTPS. The editor and MCP clients cannot name a file, address or command.
+- The description must carry a valid Ed25519 signature, name Forma3D for Windows x64, be newer than the installed version, and match the installer's name, size and SHA-256. The file is hashed again just before setup starts.
+- Only a managed copy in `%LOCALAPPDATA%\Forma3D`, started by its launcher, updates itself. A source checkout never does.
+- The update is refused while renders, exports or generation are running, and the button waits for the project to finish saving.
+- Setup's `/UPDATE` mode waits up to a minute for Forma3D to close and changes nothing if it stays open. It then runs the same checks as a manual install.
+
+### Checks on 30 December 2026
+
+Unit tests cover the signature, each field, redirects, short, long and altered downloads, a file changed after download, leftovers and the server endpoints. The portable suite passed 911 with 1 platform-specific skip at `52a4b09`.
+
+Windows Sandbox, networking off, with two local test builds of `52a4b09`: 1.4.0 and a throwaway 1.4.1 signed with the release key. The signed files were placed where a finished download is kept. Both test installers and the signed description were deleted afterwards.
+
+| Check | Result |
+| --- | --- |
+| Notice on opening | The project picker showed "Forma3D 1.4.1 is downloaded and ready to install" with **Update and restart**. |
+| One click, nothing else touched | The window closed, setup showed only its progress page, and the editor reopened in about 19 seconds. The Apps entry read 1.4.1. All 1,377 files matched the payload digests. |
+| After the update | The new window showed "Forma3D was updated to 1.4.1". The project saved in 1.4.0 was listed. The downloaded installer had been cleared. A desktop shortcut deleted beforehand stayed deleted. |
+| Setup with `/UPDATE` while Forma3D stays open | After a minute setup said nothing was changed and named the installer to run again. The installed files still matched. This ran on an earlier build of the same day, `32a2de7`. |
+
+Not checked: the download itself against GitHub, which first runs for real with the release after 1.5.0; Windows SmartScreen on a file Forma3D downloaded; the browser-tab shortcut's update path; a failure partway through extraction; low disk space; and a second PC.

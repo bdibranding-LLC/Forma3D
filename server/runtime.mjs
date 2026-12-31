@@ -20,7 +20,7 @@ function folder(path){
 function defaults(root,legacy=false){
  return {data:join(root,'data'),exports:join(root,'exports'),legacy}
 }
-function managed(root){
+export function managed(root=install){
  return entry(join(root,'.forma3d-managed'))?.isFile()&&
   entry(join(root,'runtime'))?.isDirectory()&&entry(join(root,'runtime','node.exe'))?.isFile()&&
   !entry(join(root,'.git'))

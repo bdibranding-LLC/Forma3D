@@ -64,7 +64,7 @@ function capture(mesh,parts,attachment){
  return {src,n,t,ids,points,regions,bounds,forward,back,flow:attr.restFlow??attr.flow?.clone()}
 }
 
-function updateMesh(mesh,settings,parts,changes,enabled,attachment=null){
+function updateMesh(mesh,settings,parts,changes,enabled,attachment=null,quick=false){
  if(!mesh||!(parts&changes))return
  const geo=mesh.geometry
  let ref=surfaces.get(geo)
@@ -121,7 +121,8 @@ function updateMesh(mesh,settings,parts,changes,enabled,attachment=null){
      geo.attributes.flow.setXYZ(i,dir.x,dir.y,dir.z)
      continue
    }
-   if(!n)continue
+   // Six more evaluations per vertex: left for the pass after a drag settles.
+   if(!n||quick)continue
    for(let c=0;c<3;c++){
      const a=c===0?.01:0,b=c===1?.01:0,e=c===2?.01:0
      offset(x+a,y+b,z+e,active,plus)
@@ -138,7 +139,9 @@ function updateMesh(mesh,settings,parts,changes,enabled,attachment=null){
  }
  for(const attr of [position,normal,tangent,geo.attributes.flow])if(attr)attr.needsUpdate=true
 }
-export function applySculpt(entry,project){
+// A quick pass moves vertices but leaves surface normals for the next full
+// pass, which a caller must run once entry.sculptPending is set.
+export function applySculpt(entry,project,quick=false){
  if(!entry?.group)return false
  const group=entry.group, settings=sculptFor(project)
  fitEyeCorners(group.getObjectByName('InnerEyelids'))
@@ -155,20 +158,24 @@ export function applySculpt(entry,project){
    if(fields.some(field=>settings[field]!==entry.lastSculpt?.[field]))changes|=part
  }
  const freshBeard=entry.sculptHair!==entry.fibers
+ // A new beard layer needs its own normals at once.
+ if(freshBeard)quick=false
+ if(!quick)changes|=entry.sculptPending||0
  if(changes || freshBeard){
    for(const name of ['Head','BareHead'])
-     updateMesh(group.getObjectByName(name),settings,HEAD|EARS|LIPS|NOSE|LOWER|UPPER,changes,enabled)
+     updateMesh(group.getObjectByName(name),settings,HEAD|EARS|LIPS|NOSE|LOWER|UPPER,changes,enabled,null,quick)
    for(const name of ['Mouth','BareMouth'])
-     updateMesh(group.getObjectByName(name),settings,HEAD|LIPS|LOWER,changes,enabled)
-   updateMesh(group.getObjectByName('Beard'),settings,HEAD|LIPS|LOWER|CHEEKS,changes,enabled)
-   updateMesh(group.getObjectByName('BeardUndercoat'),settings,HEAD|LOWER|CHEEKS,changes,enabled)
+     updateMesh(group.getObjectByName(name),settings,HEAD|LIPS|LOWER,changes,enabled,null,quick)
+   updateMesh(group.getObjectByName('Beard'),settings,HEAD|LIPS|LOWER|CHEEKS,changes,enabled,null,quick)
+   updateMesh(group.getObjectByName('BeardUndercoat'),settings,HEAD|LOWER|CHEEKS,changes,enabled,null,quick)
    for(const name of ['InnerEyelids','Eye_L','Eye_R','Eyelids'])
-     updateMesh(group.getObjectByName(name),settings,HEAD|UPPER,changes,enabled)
+     updateMesh(group.getObjectByName(name),settings,HEAD|UPPER,changes,enabled,null,quick)
    if(entry.fibers){
      fitGroom(entry.fibers,group.userData.attachment,settings)
      for(const m of entry.fibers.children)
-       updateMesh(m,settings,LIPS|LOWER|CHEEKS,freshBeard?LIPS|LOWER|CHEEKS:changes,enabled,group.userData.attachment)
+       updateMesh(m,settings,LIPS|LOWER|CHEEKS,freshBeard?LIPS|LOWER|CHEEKS:changes,enabled,group.userData.attachment,quick)
    }
+   entry.sculptPending=quick?(entry.sculptPending||0)|changes:0
    entry.lastSculpt=settings
    entry.sculptHair=entry.fibers
    changed=true
