@@ -49,6 +49,8 @@ function measure({points,width,height},profile){
   forehead:signed(forward*(lateral(9)-lateral(168)),.016,.045)
  }
 }
-export function fitLikeness(front,side){
- return {...neutralLikeness,...measure(front,false),...side&&measure(side,true)}
+export function fitLikeness(front,side,previous){
+ // A front view measures widths only. Keep manual or previously fitted
+ // depth until the artist supplies a side view or resets the proportions.
+ return {...likenessRecord(previous),...measure(front,false),...side&&measure(side,true)}
 }

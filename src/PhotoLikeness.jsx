@@ -31,7 +31,7 @@ export default function PhotoLikeness({value,onChange,s,busy,wait}){
    const w=worker.current=new Worker(new URL('./likenessWorker.js',import.meta.url),{type:'module'})
    w.onmessage=e=>finish(e.data)
    w.onerror=()=>finish({})
-   w.postMessage({front,side,path})
+   w.postMessage({front,side,path,previous:values})
   }catch{finish({})}
  }
  return <details className="designControls">

@@ -7,6 +7,38 @@ const lipSurface=m=>m.name==='Lips'&&m.extras?.formaLipSurface===1
 const atlas=m=>m.name==='FaceSkin'&&m.extras?.formaAtlas===1||lipSurface(m)
 const invalid='The Portrait texture set is incomplete. Generate a new Portrait body.'
 
+// The first three PNGs are the shared atlas. Paint in 3D keeps that base
+// for editing and appends a baked color image for each painted material.
+// Three can reorder and clone materials when rigging, so carry the binding
+// with the layer record only while its texture is detached.
+function transferPaintMaps(json,count,{detach}){
+ const used=new Set()
+ for(const mat of json.materials){
+  const paint=mat.extras?.formaPaint
+  const pbr=mat.pbrMetallicRoughness
+  if(!paint){
+   if(detach&&pbr?.baseColorTexture&&(pbr.baseColorTexture.index!==0||!atlas(mat)))throw Error(invalid)
+   continue
+  }
+  const ref=detach?pbr?.baseColorTexture:paint.bakedTexture
+  const i=ref?.index
+  if(paint.version!==1||!Array.isArray(paint.layers)||!paint.layers.length||
+   (atlas(mat)?paint.base?.index!==0:paint.base!==null)||
+   !Number.isInteger(i)||i<3||i>=count)throw Error(invalid)
+  used.add(i)
+  if(detach){
+   paint.bakedTexture=ref
+   delete pbr.baseColorTexture
+  }else{
+   (mat.pbrMetallicRoughness??={}).baseColorTexture=ref
+   // Projected surfaces use the GLB default wrap, not the atlas clamp.
+   if(!atlas(mat))delete json.textures[i].sampler
+   delete paint.bakedTexture
+  }
+ }
+ if(used.size!==count-3)throw Error(invalid)
+}
+
 // The face normal map is attached after export. Bake its tangent frame
 // too, so the portable rig does not depend on the receiving viewer's
 // tangent generator. Work only on the face range of the merged body.
@@ -44,7 +76,7 @@ function skinTangents(json,bin,part){
 export function addSkinMaps(bytes,images){
  if(!images)return bytes
  const {json,bin}=readMotionGLB(bytes)
- if(json.images?.length||json.textures?.length||images.length!==3)throw Error(invalid)
+ if(json.images?.length||json.textures?.length||images.length<3)throw Error(invalid)
  const materials=json.materials.filter(atlas)
  if(!materials.length)throw Error(invalid)
  const arrays=[bin]
@@ -72,6 +104,7 @@ export function addSkinMaps(bytes,images){
   mat.normalTexture={index:1}
   if(mat.extras?.formaNasalCavity===1)mat.occlusionTexture={index:2}
  }
+ transferPaintMaps(json,images.length,{detach:false})
  return writeMotionGLB(json,arrays,length)
 }
 
@@ -79,10 +112,12 @@ export function separateSkinMaps(bytes){
  const {json,bin}=readMotionGLB(bytes)
  const materials=json.materials?.filter(atlas)
  if(!materials?.length||!json.images?.length)return {geometry:bytes}
- if(json.images.length!==3||json.textures?.length!==3)throw Error(invalid)
- const images=json.images.map(({bufferView,mimeType},i)=>{
+ if(json.images.length<3||json.textures?.length!==json.images.length)throw Error(invalid)
+ transferPaintMaps(json,json.images.length,{detach:true})
+ const images=json.images.map(({bufferView,mimeType,uri},i)=>{
   const view=json.bufferViews[bufferView]
-  if(!view||view.buffer!==0||mimeType!=='image/png'||json.textures[i].source!==i||
+  if(!Number.isInteger(bufferView)||!view||view.buffer!==0||uri!=null||mimeType!=='image/png'||json.textures[i]?.source!==i||
+    !Number.isInteger(view.byteOffset)||!Number.isInteger(view.byteLength)||
     !(view.byteOffset>=0&&view.byteLength>8&&view.byteOffset+view.byteLength<=bin.length))throw Error(invalid)
   return bin.subarray(view.byteOffset,view.byteOffset+view.byteLength)
  })

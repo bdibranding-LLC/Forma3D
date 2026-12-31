@@ -148,11 +148,13 @@ node tests/check_character_studio.mjs
 node tests/check_live_performance.mjs
 node tools/check_choreography.mjs --drive --movie
 node tools/check_choreography.mjs --actions
-node tools/check_editing.mjs paint bodypaint plan environment film
+node tools/check_editing.mjs paint bodypaint portraitpaint plan environment film
 node tools/check_video_motion.mjs --partial --movie
 ```
 
-The character check fits synthetic portraits and exercises rig and garment downloads. The choreography check compares exported pixels with simulation enabled and disabled. The film check stops and resumes a WebM render, reads its dimensions and duration, seeks, then inspects a PNG sequence. The video check decodes the linked speech track from a rendered WebM. See [the directing guide](directing.md) for the corresponding controls.
+The character check fits synthetic portraits, verifies that a front-only refit preserves manual and side-fitted depth, and exercises rig and garment downloads. The `portraitpaint` check paints a cheek, reloads the saved Portrait, creates a local walk, compares embedded texture bytes and undoes the stroke on the animated copy.
+
+The choreography check compares exported pixels with simulation enabled and disabled. The film check stops and resumes a WebM render, reads its dimensions and duration, seeks, then inspects a PNG sequence. The video check decodes the linked speech track from a rendered WebM. See [the directing guide](directing.md) for the corresponding controls.
 
 The live performance test uses synthetic camera frames and the local speech fixture. The drive test records a run, jump and crouch, relinks an HDR image and renders a rigged walk with weather. The actions test checks paired performances and prop transfers separately. To exercise the baked scene importer with Blender installed, set `FORMA_TEST_BLENDER=1` and run `node --test tests/scene-bake.test.mjs`.
 

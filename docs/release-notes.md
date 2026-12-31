@@ -1,5 +1,13 @@
 # Release notes
 
+## Forma3D 1.5.2
+
+### Fixed
+
+- **Rig and walk** now works on painted Portrait bodies, including copies saved in 1.5.1. The walk and facial animation keep each material's paint layers, baked color and original skin maps.
+- **Fit from photos** with a front photo alone keeps your nose projection, chin projection and forehead slope. Include a side photo to fit depth again.
+- **Update and restart** checks for unsaved changes again when the download finishes. If a save is pending or fails, finish saving and press the button again to use the downloaded update. Closing Settings cancels a restart requested there. Two windows can no longer start setup twice.
+
 ## Forma3D 1.5.1
 
 1.5.1 is a small maintenance release. It is the first release that a copy of 1.5.0 can install with **Update and restart**. Projects made in 1.5.0 open unchanged.
