@@ -3,6 +3,7 @@
 // manifest signed with the release key. Nothing is taken from the editor, a
 // connected app or GitHub's own description of the release.
 import {spawn as start} from 'node:child_process'
+import {once} from 'node:events'
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {createReadStream,createWriteStream,lstatSync,mkdirSync,readdirSync,readFileSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
@@ -118,7 +119,8 @@ export function createUpdater({check,root,fetcher=fetch,current=installed,key=re
    for await(const chunk of response.body){
     if((received+=chunk.length)>found.size)throw refuse('The downloaded update is damaged.',502)
     hash.update(chunk)
-    if(!out.write(chunk))await new Promise((next,fail)=>{out.once('drain',next);out.once('error',fail)})
+    // once() removes its error listener again, so a long download adds none.
+    if(!out.write(chunk))await once(out,'drain')
    }
    await new Promise((done,fail)=>{out.once('error',fail);out.end(done)})
    if(received!==found.size||hash.digest('hex')!==found.sha256)throw refuse('The downloaded update is damaged.',502)
