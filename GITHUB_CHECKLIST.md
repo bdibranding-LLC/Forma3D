@@ -262,6 +262,25 @@ In Windows Sandbox with networking off, the published 1.5.0 installer (`10b72bf`
 
 Not checked: the download step from GitHub for 1.5.1, which needs 1.5.1 published. The same step was checked for 1.5.0 above.
 
+### Release build of 1.5.1
+
+Pull request 14 was merged on 30 December 2026 as `e28ddff`. CI passed on its last commit, `04b0178`, for the push and for the pull request, before the merge. The installer was rebuilt the same day from the clean clone at `e28ddff` with Node 24.14.1 and NSIS, reusing the installed packages. It is `Forma3D-Setup-1.5.1-e28ddff-x64.exe`, 74,079,599 bytes, SHA-256 `2d21f1c3be69997272f93a52aa748203446a86136517425860349623878a0427`. The release check passed and the payload has 1,377 files. `update.json` and `update.json.sig` were made with `tools/sign_release.mjs`, which verified the signature against the key in `server/updater.mjs`.
+
+Both Windows Sandbox runs had networking off.
+
+| Check | Result |
+| --- | --- |
+| **Update and restart** from the published 1.5.0 (`10b72bf`) with the signed 1.5.1 files in the download folder | One click. Setup ran with no pages to answer and Forma3D reopened in about 19 seconds with `--updated`. The Apps entry read 1.5.1 (e28ddff), all 1,377 files matched, the project was kept, the download folder was empty, and the deleted desktop shortcut stayed deleted. Closing the window stopped the server. |
+| Fresh install with the wizard | Apps entry 1.5.1 (e28ddff). All 1,377 files matched. Five shortcuts and the file type were present. The launcher self-check passed. |
+| Desktop shortcut | One hidden server, one app window, no console window. Closing the window stopped the server. |
+| Uninstall with the wizard | Shortcuts, Apps entry and file type removed. User data kept. |
+| Silent install and uninstall | Both exited 0. The silent install passed the launcher self-check and read the project saved earlier. As designed, it adds no shortcuts and no Apps entry. |
+| Upgrade from the published 1.4.0 | Apps entry 1.5.1 (e28ddff), all 1,377 files matched, the project was kept, and the desktop shortcut opened the app window. |
+
+The first attempt at the second run failed to start because the previous Sandbox had not finished shutting down; it was repeated once that had ended.
+
+Not done: the `v1.5.1` tag, the GitHub release, and the checks that need a published file (the download of 1.5.1 by an installed 1.5.0, a second PC and Windows SmartScreen). The tag should point at `e28ddff` so the published installer is this build.
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
