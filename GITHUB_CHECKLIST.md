@@ -279,7 +279,18 @@ Both Windows Sandbox runs had networking off.
 
 The first attempt at the second run failed to start because the previous Sandbox had not finished shutting down; it was repeated once that had ended.
 
-Not done: the `v1.5.1` tag, the GitHub release, and the checks that need a published file (the download of 1.5.1 by an installed 1.5.0, a second PC and Windows SmartScreen). The tag should point at `e28ddff` so the published installer is this build.
+### Release v1.5.1
+
+The published installer is the `e28ddff` build checked above. CI run 58 on `e28ddff` passed. The annotated tag `v1.5.1` points at `e28ddff`. The owner attached the installer to the draft, and the release was published on 31 December 2026 with `SHA256.txt`, `update.json` and `update.json.sig`.
+
+| Check | Result |
+| --- | --- |
+| Published release, checked signed out on 31 December 2026 | `releases/latest` returns `v1.5.1`, published and not a pre-release. GitHub reports the installer at 74,079,599 bytes with the SHA-256 above, and its digests for `SHA256.txt`, `update.json` and `update.json.sig` match the local files. |
+| **Update and restart** from an installed copy against the published release | In Windows Sandbox with networking on, the published 1.5.0 was installed with the wizard, one project was saved, **Check for updates** was turned on through the server's settings route, and the desktop shortcut was deleted. Nothing was placed in the download folder. Opened from its shortcut, 1.5.0 showed "Forma3D 1.5.1 is available. You have 1.5.0." within 12 seconds. One click on **Update and restart** downloaded the installer from GitHub in about 9 seconds, ran setup with no pages to answer and reopened Forma3D with `--updated` about 26 seconds after the click. The Apps entry read 1.5.1 (e28ddff), all 1,377 files matched, the project was kept, the download folder was empty, and the deleted desktop shortcut stayed deleted. Closing the window stopped the server. |
+
+A first attempt at this run stalled when the download began, while the host's C: drive had under 2 GB free. It was stopped and repeated once space was free.
+
+Not checked: a download and run of the published file on another PC, Windows SmartScreen, the browser-tab shortcut's update path, and the app window with Chrome in place of Edge.
 
 ## Recheck the exact commit before sharing
 
