@@ -233,7 +233,19 @@ Pull request 12 was merged on 30 December 2026 as `10b72bf`. CI passed on its la
 
 The Windows Sandbox checks listed for `4ae6377` above were repeated on this file with networking off, and every one gave the same result: fresh install with the wizard (Apps entry 1.5.0 (10b72bf), all 1,377 files matching), shortcuts and file type, the desktop shortcut's window, uninstall with the wizard, silent install and uninstall, and the upgrade from the published 1.4.0 with its project kept.
 
-Not done: the `v1.5.0` tag, the GitHub release, and the checks that need a published file (a download on another PC and Windows SmartScreen). The tag should point at `10b72bf` so the published installer is this build.
+### Release v1.5.0
+
+The published installer is the `10b72bf` build checked above. The annotated tag `v1.5.0` points at `10b72bf`. The owner attached the installer to the draft, and the release was published on 30 December 2026 with `SHA256.txt`, `update.json` and `update.json.sig`.
+
+| Check | Result |
+| --- | --- |
+| CI on the merge commit | Run 51 on `10b72bf` passed. |
+| Published release, checked signed out on 30 December 2026 | `releases/latest` returns `v1.5.0`, published and not a pre-release. GitHub reports the installer at 74,083,315 bytes with the SHA-256 above, and its digests for `SHA256.txt`, `update.json` and `update.json.sig` match the local files. |
+| Update check and download against the published release | Forma3D's own update code, run from source as if it were an installed 1.4.0, found 1.5.0 as installable, verified the signed description and downloaded the installer in 5 seconds. The saved file had the SHA-256 above. Requests went only to `api.github.com`, `github.com` and `release-assets.githubusercontent.com`. Run as 1.5.0, it refused with "No update is available to install here". Setup was not started. |
+
+Not checked: a download and run of the published file on another PC, Windows SmartScreen, and **Update and restart** from an installed copy against a published release, which needs the release after 1.5.0.
+
+Found during the download check and fixed after the release, in `server/updater.mjs`: Node printed a listener warning during a long download. The download itself was unaffected.
 
 ## Recheck the exact commit before sharing
 
