@@ -110,6 +110,32 @@ test('a signed release is downloaded from GitHub, checked and kept ready',async(
  assert.deepEqual(names(folder),[])
 })
 
+test('two windows asking to restart during verification launch setup only once',async()=>{
+ const {updater,started}=setup()
+ await updater.download(online);await updater.idle()
+ const [first,second]=await Promise.allSettled([updater.install(),updater.install()])
+ assert.equal(started.length,1)
+ assert.equal(first.value?.phase,'installing')
+ assert.equal(second.reason?.status,409)
+})
+
+test('a failed setup launch releases the reservation for an explicit retry',async()=>{
+ const {updater,folder,spawn,started}=setup()
+ await updater.download(online);await updater.idle()
+ let first=true
+ const retry=createUpdater({root:'C:\\none',current:'1.5.0',key,capable:true,folder,spawn(...args){
+  if(!first)return spawn(...args)
+  first=false
+  const child=new EventEmitter()
+  queueMicrotask(()=>child.emit('error',Error('Test refusal')))
+  return child
+ }})
+ await assert.rejects(retry.install(),/Windows could not start/)
+ assert.equal((await retry.state()).phase,'ready')
+ assert.equal((await retry.install()).phase,'installing')
+ assert.equal(started.length,1)
+})
+
 test('a changed file between download and install is never run',async()=>{
  const {updater,folder,started}=setup()
  await updater.download(online);await updater.idle()

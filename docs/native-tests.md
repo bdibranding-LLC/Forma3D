@@ -71,6 +71,8 @@ With the editor built and Microsoft Edge installed, run `node tools/check_editin
 
 The `picker` check simulates a newer save during project selection. The `materials` check compares worker output with the reference sampler after scale and lighting changes. The `environment` check changes foliage color and undoes the edit.
 
+Run `node tools/check_editing.mjs update update-pending update-tabs update-settings update-picker` for the restart checks. They intercept all update requests and simulate setup. The tests cover a failed or pending save during download, a second tab with unsaved edits, closing Settings, unapplied settings changes, a refused install and a clean restart from the picker. A blocked restart must wait for a new click and reuse the download.
+
 The `portrait` check changes hair and skin colors, switches poses and eye color, then compares the pixels in unchanged tiles after an expression is added and removed. The `inspection` check uses Scout and simulated companion responses to delay LOD 1 and then make it unavailable. It verifies that the other meshes remain interactive. The `portable` check cancels a download, restarts it and compares every byte with the in-memory format.
 
 Run `node tools/check_editing.mjs height` separately for a full Portrait export. It adjusts height, build and shoulders, previews a smile and checks all three 4096 × 4096 textures in the saved GLB. Allow extra time for texture generation.

@@ -245,8 +245,7 @@ function App(){
    changed={next=>{if((!db&&!summary)||next.reload){location.reload();return}
     configure(next.preferences);open(null);notify(translator(next.preferences.language)('Settings saved'))}}/>
  if(summary)return <Preferences.Provider value={preferences}><div className="shell">
-  {/* No project is open here, so there is nothing left to save. */}
-  <UpdateNotice save="Saved locally"/>
+  <UpdateNotice save={save} loading={loading}/>
   <ProjectPicker db={summary} choose={id=>fromPicker(id)} busy={loading} notice={message}
    open={action=>settingsTabs[action]?open(action):fromPicker(null,action)}/>
   {settings}
@@ -378,7 +377,7 @@ function App(){
  const preview=hideBeard&&p.stage===1&&p.source==='brandon'?{...p,beard:'shaved'}:p
  return <Preferences.Provider value={preferences}><Presets.Provider value={presetStore}><div className="shell">
   <PerformanceOverlay/>
-  <UpdateNotice save={save}/>
+  <UpdateNotice save={save} loading={loading}/>
   {!choosing&&!missing&&<FirstProject project={p} versions={versionsFor(db)} modal={modal} busy={loading}
    fresh={db.projects.length===1&&!p.files.length} start={()=>openSample(db.projects)}/>}
   <EditorErrors language={preferences.language} resetKey={p.id+'|'+choosing} where={(p.mode||'character')+', '+(choosing?'projects':mode||'stage '+p.stage)} flush={flush}

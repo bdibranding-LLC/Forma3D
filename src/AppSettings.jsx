@@ -17,7 +17,7 @@ import TrackingSettings from './TrackingSettings.jsx'
 import LocalMaterials from './LocalMaterials.jsx'
 import CleanupSettings from './CleanupSettings.jsx'
 import ReportProblem from './ReportProblem.jsx'
-import {UpdateCheck} from './UpdateNotice.jsx'
+import {UpdateCheck,useRestartBlock} from './UpdateNotice.jsx'
 
 const sections=[
  ['blender',Box,'Blender',['blenderPath','device']],
@@ -47,6 +47,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
  const dirty=data&&Object.keys(p).some(k=>p[k]!==data.preferences[k])
  const switching=data&&(p.projectPath!==data.preferences.projectPath||p.libraryPath!==data.preferences.libraryPath||!!scan)
  const locked=loading||pending||save==='Saving…'||save==='Retry save'||save==='Save conflict'
+ useRestartBlock(!!(dirty||scan||pending))
  useEffect(()=>{
   let live=true
   const dialog=ref.current
@@ -286,7 +287,7 @@ export default function AppSettings({close,projects,project,save,flush,loading,r
      <div className="prefLine"><b>Forma3D</b><span>{s('Version')} {version}</span></div>
      <div className="prefLine"><b>{s('Build')}</b><span>{typeof __FORMA_BUILD__==='string'?__FORMA_BUILD__:'local'}</span></div>
      <p>{s('Local editor for characters, objects and scenes with Blender and game export tools.')}</p>
-     <UpdateCheck s={s} save={save}/>
+     <UpdateCheck s={s} save={save} loading={loading||pending} dirty={dirty||scan}/>
      <ReportProblem preferences={prefs} project={project} s={s}/>
      <small>{s('The bdibranding logo is excluded from the MIT license. All rights reserved.')}</small>
      <details><summary>{s('MIT license · Forma3D and Scout')}</summary><pre>{license}</pre></details>
