@@ -1,5 +1,18 @@
 # Release notes
 
+## Forma3D 1.5.1
+
+1.5.1 is a small maintenance release. It is the first release that a copy of 1.5.0 can install with **Update and restart**. Projects made in 1.5.0 open unchanged.
+
+### Fixed
+
+- While a large update downloaded, Forma3D could write a warning to its log. The download itself was not affected.
+
+### Known limits
+
+- Downloading 1.5.0 from GitHub with Forma3D's own update code has now been checked against the published release. **Update and restart** from an installed copy against a published release is first possible with this release.
+- The limits listed for 1.5.0 below still apply.
+
 ## Forma3D 1.5.0
 
 1.5.0 makes Forma3D behave like a desktop app on Windows: it opens in its own window, opens project files from Explorer, and can update itself. Several slow spots in the editor are faster. Projects made in 1.4.0 open unchanged.

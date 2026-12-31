@@ -247,6 +247,21 @@ Not checked: a download and run of the published file on another PC, Windows Sma
 
 Found during the download check and fixed after the release, in `server/updater.mjs`: Node printed a listener warning during a long download. The download itself was unaffected.
 
+### Test build of 1.5.1 and the update from published 1.5.0
+
+On 30 December 2026 a test installer was built from `14e89d1` on `release/1.5.1` in the clean clone, with Node 24.14.1 and NSIS, reusing the installed packages. It is `Forma3D-Setup-1.5.1-14e89d1-x64.exe`, 74,081,154 bytes, SHA-256 `108e1473546dac867a778e7625f2c85f078d32ae2e364c1df07549540bb19de8`, and its update description was signed with the release key. It is a test build: the release installer must be rebuilt from the merge commit.
+
+In Windows Sandbox with networking off, the published 1.5.0 installer (`10b72bf`, SHA-256 checked) was installed with the wizard and one project was saved. The signed 1.5.1 files were placed where a finished download is kept, and the desktop shortcut was deleted.
+
+| Check | Result |
+| --- | --- |
+| Notice in 1.5.0 | "Forma3D 1.5.1 is downloaded and ready to install", with **Update and restart** enabled. |
+| One click on **Update and restart** | The window closed, setup ran with no pages to answer, and Forma3D reopened in its own window in about 19 seconds. The Apps entry read 1.5.1 (14e89d1). |
+| After the update | "Forma3D was updated to 1.5.1" was shown. All 1,377 installed files matched the 1.5.1 payload digests. The project was still there. The download folder was empty. The deleted desktop shortcut stayed deleted, and the Start menu shortcuts and file type were unchanged. |
+| Closing the window | The server stopped. |
+
+Not checked: the download step from GitHub for 1.5.1, which needs 1.5.1 published. The same step was checked for 1.5.0 above.
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
