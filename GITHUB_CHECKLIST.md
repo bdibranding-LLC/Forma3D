@@ -227,6 +227,14 @@ Checked earlier the same week on test builds of this branch, and not repeated on
 
 Not checked on this build: the 3D view inside the installed window (the sandbox has no graphics card), Chrome as the fallback when Edge is missing, and Windows SmartScreen.
 
+### Release build of 1.5.0
+
+Pull request 12 was merged on 30 December 2026 as `10b72bf`. CI passed on its last commit, `5e9ad5f`, for the push and for the pull request, before the merge. The installer was rebuilt the same day from a local clone of `10b72bf` with Node 24.14.1 and NSIS, reusing the installed packages as before. It is `Forma3D-Setup-1.5.0-10b72bf-x64.exe`, 74,083,315 bytes, SHA-256 `10f20ab9b476b861ef9d7567aae5e1a50db360b3cbad79b92b734a254887f301`. The installer itself is unsigned. `update.json` and `update.json.sig` were made for it with the release key, and the signing tool verified them against the public key in `server/updater.mjs`.
+
+The Windows Sandbox checks listed for `4ae6377` above were repeated on this file with networking off, and every one gave the same result: fresh install with the wizard (Apps entry 1.5.0 (10b72bf), all 1,377 files matching), shortcuts and file type, the desktop shortcut's window, uninstall with the wizard, silent install and uninstall, and the upgrade from the published 1.4.0 with its project kept.
+
+Not done: the `v1.5.0` tag, the GitHub release, and the checks that need a published file (a download on another PC and Windows SmartScreen). The tag should point at `10b72bf` so the published installer is this build.
+
 ## Recheck the exact commit before sharing
 
 Record the tested commit ID and results locally. The original studio build copies private `public/` files and can include local tracking models. Only use a separate clean clone for a distributable build. See [working on a second PC](README.md#work-on-a-second-pc) for the source transfer procedure.
