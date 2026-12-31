@@ -3,19 +3,108 @@ import assert from 'node:assert/strict'
 import {deflateSync,inflateSync} from 'node:zlib'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {AnimationMixer} from 'three'
+import {AnimationMixer,BufferAttribute} from 'three'
 import {bodyModel} from '../src/bodyModel.js'
 import {bodyDefaults} from '../src/bodyOptions.js'
 import {unwrapHead} from '../src/portraitAtlas.js'
 import {skinMaps,rows,columns} from '../src/skinMaps.js'
 import {encodeSkinMaps} from '../src/skinPNG.js'
 import {addSkinMaps,separateSkinMaps} from '../src/portraitGLB.js'
-import {readMotionGLB} from '../src/motionGLB.js'
+import {readMotionGLB,writeMotionGLB} from '../src/motionGLB.js'
+import {replaceMaterialTexture} from '../src/objectMaterials.js'
+import {portraitPerson} from '../src/portraitPeople.js'
 import {walkingBody} from '../src/riggedBody.js'
 import {retargetMotion} from '../src/retargetMotion.js'
 
 const settings={...bodyDefaults,detail:'portrait',height:1.86,hair:'bald'}
 const headOf=model=>model.getObjectByName('Head sculpt')
+
+// Match the 1.5.1 Paint tool's on-disk format. The editable layer points
+// back to the unpainted base, while the material displays its baked PNG.
+function paint(bytes,name,png){
+ const {json,bin}=readMotionGLB(bytes)
+ const index=json.materials.findIndex(m=>m.name===name)
+ const mat=json.materials[index],pbr=mat.pbrMetallicRoughness
+ const stroke={tool:'brush',color:'#ff0077',radius:6,text:'',points:[[.4,.5]]}
+ const layers=[{name,opacity:1,visible:true,strokes:[stroke]}]
+ const prior=mat.extras?.formaPaint
+ const base=prior?prior.base:pbr.baseColorTexture??null
+ const tint=prior?.tint??pbr.baseColorFactor??[1,1,1,1]
+ mat.extras={...mat.extras,formaPaint:{version:1,layers,base,tint}}
+ pbr.baseColorFactor=[1,1,1,tint[3]]
+ return replaceMaterialTexture(writeMotionGLB(json,[bin],bin.length),index,png,'image/png').buffer
+}
+
+test('painted Portrait copies keep original maps, editable layers and independent material colors through motion',async t=>{
+ if(!globalThis.FileReader){
+  globalThis.FileReader=class {async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}}
+  t.after(()=>{delete globalThis.FileReader})
+ }
+ const portrait={...portraitPerson('Mira'),hair:'bald'}
+ const model=bodyModel(portrait),samples=unwrapHead(headOf(model),portrait.height)
+ // A painted body surface outside the face atlas also has its own UVs.
+ model.traverse(m=>{
+  if(m.material?.name==='Skin'&&!m.geometry.attributes.uv)
+   m.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(m.geometry.attributes.position.count*2),2))
+ })
+ const original=encodeSkinMaps(skinMaps(samples,128),deflateSync)
+ const colors=encodeSkinMaps(skinMaps(samples,64),deflateSync)
+ const raw=await new GLTFExporter().parseAsync(model,{binary:true})
+ const source=addSkinMaps(raw,original)
+ const face=paint(source,'FaceSkin',colors[0])
+ const first=await walkingBody(face,portrait)
+ const material=(bytes,name)=>readMotionGLB(bytes).json.materials.find(m=>m.name===name)
+ const color=(bytes,name)=>material(bytes,name).pbrMetallicRoughness.baseColorTexture.index
+ assert.equal(color(first,'FaceSkin'),3)
+ assert.equal(color(first,'Lips'),0)
+ const painted=paint(paint(face,'Lips',colors[1]),'Skin',colors[2])
+ const walk=await walkingBody(painted,portrait)
+ const file={generatedBy:'local',bodySettings:portrait,walkCycle:true}
+ const take=await retargetMotion(walk,file,{body:false,frames:[null,null],duration:1,fps:2,face:[{jawOpen:0},{jawOpen:.6}]})
+ for(const bytes of [walk,take]){
+  const {geometry,images}=separateSkinMaps(bytes)
+  assert.deepEqual(images,[...original,...colors])
+  const clean=readMotionGLB(geometry).json
+  assert.ok(!clean.images&&!clean.textures&&!clean.materials.some(m=>m.pbrMetallicRoughness?.baseColorTexture))
+  for(const [i,name] of ['FaceSkin','Lips','Skin'].entries()){
+   const mat=material(bytes,name)
+   assert.equal(color(bytes,name),3+i)
+   assert.deepEqual(mat.extras.formaPaint,material(painted,name).extras.formaPaint)
+   if(i<2){
+    assert.equal(mat.normalTexture.index,1)
+    assert.equal(mat.pbrMetallicRoughness.metallicRoughnessTexture.index,2)
+   }
+  }
+ }
+ const repainted=paint(take,'FaceSkin',original[1])
+ assert.equal(readMotionGLB(repainted).json.images.length,6)
+ assert.equal(color(repainted,'Lips'),4)
+ assert.deepEqual(separateSkinMaps(repainted).images,[...original,original[1],colors[1],colors[2]])
+})
+
+test('extra Portrait PNGs require valid paint bindings and embedded image data',()=>{
+ const png=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,0])
+ const face={name:'FaceSkin',extras:{formaAtlas:1,formaPaint:{version:1,layers:[{}],base:{index:0}}},
+  pbrMetallicRoughness:{baseColorTexture:{index:3}}}
+ for(const corrupt of [
+  (doc,m)=>{delete m.extras.formaPaint},
+  (doc,m)=>{m.extras.formaPaint.base.index=3},
+  (doc,m)=>{m.pbrMetallicRoughness.baseColorTexture.index=4},
+  doc=>{doc.textures[3].source=2},
+  doc=>{doc.images[3].mimeType='image/jpeg'},
+  doc=>{doc.bufferViews[3].byteLength=1000},
+  doc=>{doc.images.pop()},
+  doc=>{doc.textures.pop();doc.images.pop();doc.textures.pop();doc.images.pop()}
+ ]){
+  const indices=[0,1,2,3]
+  const doc={buffers:[{}],materials:[structuredClone(face)],textures:indices.map(source=>({source})),
+   images:indices.map(bufferView=>({bufferView,mimeType:'image/png'})),
+   bufferViews:indices.map(i=>({buffer:0,byteOffset:i*png.length,byteLength:png.length}))}
+  corrupt(doc,doc.materials[0])
+  const bytes=writeMotionGLB(doc,indices.map(()=>png),indices.length*png.length)
+  assert.throws(()=>separateSkinMaps(bytes),/texture set is incomplete/)
+ }
+})
 
 test('the UV seam stays behind the ears, keeping the nose centered and all ring triangles local',()=>{
  const head=headOf(bodyModel(settings))

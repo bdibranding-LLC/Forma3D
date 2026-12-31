@@ -1,5 +1,6 @@
 // Disposable, local desktop checks. Run after npm run build.
 import assert from 'node:assert/strict'
+import {hash} from 'node:crypto'
 import {mkdtemp,mkdir,readFile,writeFile,rm,readdir} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -19,14 +20,203 @@ const browser=await chromium.launch({channel:process.env.FORMA_TEST_BROWSER||'ms
  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 const dist=process.env.FORMA_TEST_DIST
 const uuid=()=>crypto.randomUUID()
+const updateCases=['update','update-pending','update-tabs','update-settings','update-picker']
+
+async function checkUpdate(kind,{page,app,origin,workspace,saved,stage}){
+ const context=page.context(),settings=kind==='update-settings',tabs=kind==='update-tabs'
+ const poll=Promise.withResolvers(),setup=Promise.withResolvers()
+ let phase='idle',downloads=0,installs=0
+ // All tabs use the same simulated download. No updater request reaches
+ // the server, GitHub or setup, even if the restart guard regresses.
+ await context.route(origin+'/api/updates**',async route=>{
+  const path=new URL(route.request().url()).pathname
+  if(path==='/api/updates')return route.fulfill({json:{newer:true,latest:'9.9.9',install:true}})
+  if(path==='/api/updates/download'){downloads++;phase='downloading'}
+  if(path==='/api/updates/state'&&settings&&phase==='downloading')await poll.promise
+  if(path==='/api/updates/install'){
+   installs++
+   if((settings||tabs)&&installs===1){
+    await setup.promise
+    return route.fulfill({status:409,json:{error:'Test install refused'}})
+   }
+   phase='installing'
+  }
+  return route.fulfill({json:{capable:true,version:'9.9.9',phase,size:2097152,received:1048576}})
+ })
+ const button=name=>page.getByRole('button',{name,exact:true})
+ const notice=page.locator(settings?'.updateCheck':'.updateNotice')
+ const restart=notice.getByRole('button',{name:'Update and restart'})
+ const closing=notice.getByText(/closing to install/)
+ await page.goto(app.access.launchUrl())
+ if(kind==='update-picker'){
+  await page.getByRole('heading',{name:'Open a project'}).waitFor()
+  await restart.click()
+  await notice.getByText(/Downloading/).waitFor()
+  phase='ready'
+  await closing.waitFor()
+  assert.deepEqual([downloads,installs],[1,1])
+  console.log(kind,'started one install from a clean picker with one click.')
+  return
+ }
+ const editor=tabs?await context.newPage():page
+ if(tabs)await editor.goto(app.access.launchUrl())
+ if(settings){
+  const about=async()=>{await button('Settings').click();await button('About').click()}
+  await about()
+  await notice.getByRole('button',{name:'Check for updates'}).click()
+  // The final poll is already in flight when the user closes Settings.
+  const pending=page.waitForRequest(req=>phase==='downloading'&&req.url()===origin+'/api/updates/state')
+  try{
+   await restart.click()
+   await pending
+   await button('Close settings').click()
+   await notice.waitFor({state:'detached'})
+   phase='ready'
+  }finally{poll.resolve()}
+  await about()
+  await notice.getByText(/downloaded and ready/).or(closing).waitFor()
+  assert.equal(installs,0,'Closing Settings cancels this restart attempt')
+  await button('Auto-save').click()
+  await page.getByLabel('Save delay').selectOption('15000')
+  await button('About').click()
+  await notice.getByText(/Save or discard/).waitFor()
+  assert.ok(await restart.isDisabled(),'A settings draft must also block restart')
+  await button('Close settings').click()
+  await about()
+ }else{
+  const notes=editor.getByLabel('Review notes')
+  await notes.waitFor()
+  await restart.click()
+  await notice.getByText(/Downloading/).waitFor()
+  const pending=kind==='update-pending'
+  await editor.route(origin+'/api/workspace',async route=>{
+   if(!pending)return route.fulfill({status:500,json:{error:'Test save failed'}})
+   await poll.promise
+   return route.continue()
+  },{times:1})
+  const note='Edited while downloading',retry=editor.getByRole('button',{name:'Retry save'})
+  try{
+   const saving=pending?editor.waitForRequest(origin+'/api/workspace'):retry.waitFor()
+   await notes.fill(note)
+   await saving
+   phase='ready'
+   await restart.or(closing).waitFor()
+   assert.equal(installs,0,'An unconfirmed save in either tab must stop the restart')
+   if(tabs)await notice.getByText(/another Forma3D window/).waitFor()
+   else assert.ok(await restart.isDisabled())
+   assert.equal(await readFile(workspace,'utf8'),saved)
+  }finally{poll.resolve()}
+  if(!pending)await retry.click()
+  await editor.locator('.saveAnnouncement').filter({hasText:'Saved locally'}).waitFor({state:'attached'})
+  assert.equal(JSON.parse(await readFile(workspace,'utf8')).projects[0].notes[stage],note)
+  assert.equal(installs,0,'Saving must not restart without a new click')
+ }
+ // During the final server check even Escape must not expose the editor.
+ // A refusal must restore access in every window.
+ if(settings||tabs){
+  const dialogs=editor.locator('dialog[open]')
+  try{
+   const request=page.waitForRequest(origin+'/api/updates/install')
+   await restart.click()
+   await request
+   await dialogs.getByText('Preparing the update…',{exact:true}).first().waitFor()
+   await editor.keyboard.press('Escape')
+   assert.equal(await dialogs.count(),settings?2:1)
+  }finally{setup.resolve()}
+  await notice.getByText('Test install refused').waitFor()
+  await dialogs.nth(settings?1:0).waitFor({state:'detached'})
+  assert.equal(await dialogs.count(),settings?1:0)
+ }
+ await restart.click()
+ await closing.waitFor()
+ if(tabs)await editor.locator('dialog[open]').getByText(/closing to install/).waitFor()
+ assert.equal(installs,settings||tabs?2:1)
+ assert.equal(downloads,1)
+ console.log(kind,'blocked the first restart and reused the ready download on manual retry.')
+}
+
+// Compare material bindings, independent of how the exporter numbers images.
+async function portraitMaps(assets,file){
+ const data=await readFile(join(assets,file.key))
+ const size=data.readUInt32LE(12),json=JSON.parse(data.toString('utf8',20,20+size))
+ function png(ref){
+  const image=json.images[json.textures[ref.index].source]
+  const view=json.bufferViews[image.bufferView],start=28+size+(view.byteOffset||0)
+  assert.equal(image.mimeType,'image/png')
+  return hash('sha256',data.subarray(start,start+view.byteLength))
+ }
+ const face=json.materials.find(m=>m.name==='FaceSkin'),pbr=face.pbrMetallicRoughness
+ const lips=json.materials.find(m=>m.extras?.formaLipSurface)
+ if(file.walkCycle)assert.ok(json.animations?.length&&json.skins?.length)
+ const paint=face.extras.formaPaint
+ return {color:png(pbr.baseColorTexture),normal:png(face.normalTexture),roughness:png(pbr.metallicRoughnessTexture),
+  lips:png(lips.pbrMetallicRoughness.baseColorTexture),layers:paint?.layers,base:paint&&png(paint.base)}
+}
+
+async function checkPortraitPaint(page,button,workspace,assets){
+ async function click(action){
+  await button(action).click()
+  if(action==='Rig and walk'){
+   const error=page.locator('.genJob [role=alert]')
+   await error.or(page.getByRole('link',{name:'Download animated GLB'})).waitFor({timeout:120000})
+   if(await error.count())assert.fail(await error.innerText())
+  }
+ }
+ const save=async action=>{
+  const [write]=await Promise.all([
+   page.waitForResponse(r=>r.url().endsWith('/api/workspace')&&r.request().method()==='POST',{timeout:180000}),click(action)
+  ])
+  assert.ok(write.ok())
+  const db=JSON.parse(await readFile(workspace,'utf8'))
+  const actor=db.projects.find(p=>p.id===db.current)
+  return actor.files.find(f=>f.key===actor.active)
+ }
+ const original=await save('Add to character')
+ assert.equal(original.bodySettings.detail,'portrait')
+ const before=await portraitMaps(assets,original)
+ await button('Paint in 3D').click()
+ const studio=page.locator('dialog.paintStudio')
+ await studio.getByLabel('Paint material').selectOption({label:'FaceSkin'})
+ await studio.getByLabel('Layer name',{exact:true}).fill('Cheek')
+ const canvas=studio.getByLabel('Paint surface'),box=await canvas.boundingBox()
+ // The default, front-facing Portrait's cheek in the full-body paint view.
+ await canvas.click({position:{x:box.width*.513,y:box.height*.17}})
+ await studio.getByText('Cheek · 1',{exact:true}).waitFor()
+ const copy=await save('Save painted copy')
+ assert.equal(copy.originalKey,original.key)
+ const painted=await portraitMaps(assets,copy)
+ assert.notEqual(painted.color,before.color)
+ assert.equal(painted.base,before.color)
+ assert.equal(painted.layers[0].strokes[0].tool,'brush')
+ assert.equal(painted.normal,before.normal)
+ assert.equal(painted.roughness,before.roughness)
+ assert.equal(painted.lips,before.lips)
+ await page.reload()
+ await button('Rig and walk').waitFor()
+ const skeleton=page.getByLabel('Skeleton',{exact:true})
+ if(await skeleton.count())await skeleton.selectOption('local')
+ const walk=await save('Rig and walk')
+ assert.ok(walk.walkCycle)
+ assert.notEqual(walk.key,copy.key)
+ assert.deepEqual(await portraitMaps(assets,walk),painted)
+ await page.getByRole('button',{name:/Body & outfit/}).click()
+ await button('Paint in 3D').click()
+ await studio.getByLabel('Paint material').selectOption({label:'FaceSkin'})
+ await studio.getByText('Cheek · 1',{exact:true}).waitFor()
+ await studio.getByRole('button',{name:'Undo stroke'}).click()
+ await studio.getByText('Cheek · 0',{exact:true}).waitFor()
+ console.log('Reopened a painted Portrait and verified the walking GLB retained face paint, layers and embedded maps.')
+}
+
 async function check(kind){
  const base=await mkdtemp(join(tmpdir(),'forma-editing-test-'))
- let app,page
+ let app,page,context
  try{
   const assets=join(base,'assets'),workspace=join(base,'workspace.json')
   await mkdir(assets)
   await writeFile(join(base,'settings.json'),JSON.stringify({revision:uuid(),preferences:{
-   localOnly:true,libraryPath:base,startup:['startup','materials','picker','scans'].includes(kind)?'choose':'last'
+   localOnly:true,libraryPath:base,updateCheck:updateCases.includes(kind),
+   startup:['startup','materials','picker','scans','update-picker'].includes(kind)?'choose':'last'
   }}))
   const person=character('Studio'),prop=objectProject('Workshop'),scene=sceneProject('Test row')
   person.stage=3
@@ -72,22 +262,23 @@ async function check(kind){
   app=createApp(base,{keys:{status:async()=>({meshy:null,tripo:null})},fetcher:async()=>{throw Error('Offline test')}})
   await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
   const origin='http://127.0.0.1:'+app.address().port
-  page=await browser.newPage({viewport:{width:1430,height:960}})
-  page.setDefaultTimeout(20000)
+  context=await browser.newContext({viewport:{width:1430,height:960}})
+  context.setDefaultTimeout(20000)
+  page=await context.newPage()
   const errors=[],requests=[],workspaceMethods=[]
   page.on('request',req=>{
    const path=new URL(req.url()).pathname
    requests.push(path)
    if(path==='/api/workspace')workspaceMethods.push(req.method())
   })
-  page.on('pageerror',e=>errors.push(e.message))
+  context.on('weberror',event=>errors.push(event.error().message))
   page.on('console',m=>{if(/Shader Error|VALIDATE_STATUS/.test(m.text()))errors.push(m.text())})
   // Let the test server stream large model responses and imports directly.
   // Base64 transfer through a Playwright route can exceed the CDP frame limit.
   const intercept=kind==='scans'||kind==='complexion'?new RegExp('^'+origin.replaceAll('.','\\.')+'/(?:[?].*|assets/[^/]+\\.(?:js|css|woff2|jpg))?$'):'**/*'
   // The two-person package can exceed the browser protocol's string
   // limit if request interception serializes the entire multipart upload.
-  if(kind!=='scans'||dist)await page.route(intercept,route=>{
+  if(kind!=='scans'||dist)await context.route(intercept,route=>{
    const url=new URL(route.request().url())
    if(url.origin!==origin&&url.protocol!=='blob:')return route.abort()
    if(dist&&(url.pathname==='/'||/^\/assets\/[\w.\-]+$/.test(url.pathname)))
@@ -95,6 +286,11 @@ async function check(kind){
    return route.continue()
   })
   const button=name=>page.getByRole('button',{name,exact:true})
+  if(updateCases.includes(kind)){
+   await checkUpdate(kind,{page,app,origin,workspace,saved,stage:person.stage})
+   assert.deepEqual(errors,[])
+   return
+  }
   await page.goto(app.access.launchUrl())
   if(['startup','materials','picker','scans'].includes(kind)){
    await page.getByRole('heading',{name:'Open a project'}).waitFor()
@@ -1006,9 +1202,14 @@ async function check(kind){
    assert.equal(await read('Bridge height').inputValue(),'42')
    await ready('reopened')
    console.log('Verified close-up views, posed editing, rerolls, 4K save and reopening.')
-  }else if(kind==='portrait'||kind==='height'||kind==='people'){
+  }else if(kind==='portrait'||kind==='height'||kind==='people'||kind==='portraitpaint'){
    await button('Create body locally').click()
    await page.getByRole('dialog').getByRole('button',{name:'Portrait',exact:true}).click()
+   if(kind==='portraitpaint'){
+    await checkPortraitPaint(page,button,workspace,assets)
+    assert.deepEqual(errors,[])
+    return
+   }
    if(kind==='people'){
     const people=page.getByRole('group',{name:'People',exact:true})
     const skin=page.getByLabel('Skin tone',{exact:true})
@@ -1120,12 +1321,12 @@ async function check(kind){
   if(page)console.error((await page.locator('body').innerText().catch(()=>'' )).slice(-650))
   throw err
  }finally{
-  await page?.close()
+  await context?.close()
   if(app?.listening)await new Promise(resolve=>app.close(resolve))
   await rm(base,{recursive:true,force:true,maxRetries:3})
  }
 }
 try{
  const cases=process.argv.slice(2)
- for(const kind of cases.length?cases:['startup','picker','materials','environment','portrait','recovery','size','scene','inspection','portable'])await check(kind)
+ for(const kind of cases.length?cases:['startup','picker','materials','environment','portrait','recovery',...updateCases,'size','scene','inspection','portable'])await check(kind)
 }finally{await browser.close()}

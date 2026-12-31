@@ -46,6 +46,18 @@ test('front and side fits normalize scale and mirror direction and reject swappe
  assert.throws(()=>fitLikeness(photo(),photo()),/side/)
  assert.throws(()=>likenessRecord({jaw:NaN}),/proportions/)
 })
+test('a front-only refit updates widths and keeps depth until a side photo is supplied',()=>{
+ const depth={nose:-.48,chin:.29,forehead:-.62}
+ const previous=Object.freeze({jaw:-.9,cheeks:-.8,chinWidth:-.7,...depth,points:['private']})
+ const front=fitLikeness(photo())
+ const refit=fitLikeness(photo(),null,previous)
+ assert.deepEqual(refit,{...front,...depth})
+ assert.deepEqual(fitLikeness(photo(),undefined,{chin:.29}),{...front,chin:.29})
+ const both=fitLikeness(photo(),photo(1),refit)
+ assert.deepEqual(both,fitLikeness(photo(),photo(1)))
+ assert.deepEqual(fitLikeness(photo(),null,both),both)
+ assert.throws(()=>fitLikeness(photo(),photo(),refit),/side/)
+})
 test('portrait fit changes neutral geometry and follows the skin to the rig and portable project',()=>{
  const likeness=fitLikeness(photo(),photo(1))
  const plain={...bodyDefaults,detail:'portrait',hair:'bald'},settings={...plain,likeness,design}

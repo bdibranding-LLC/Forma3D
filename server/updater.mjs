@@ -72,7 +72,7 @@ export function selfUpdating(root,env=process.env,platform=process.platform,arch
 
 export function createUpdater({check,root,fetcher=fetch,current=installed,key=releaseKey,spawn=start,
  capable=selfUpdating(root),folder=resolve(root)+' Update'}){
- let phase='idle',release=null,received=0,error=null,job=null,restored=null
+ let phase='idle',release=null,received=0,error=null,job=null,restored=null,starting=false
  const state=()=>({capable,phase,...(release?{version:release.version,size:release.size,received}:{}),...(error?{error}:{})})
  const entry=path=>lstatSync(path,{throwIfNoEntry:false})
  function files(){
@@ -157,20 +157,26 @@ export function createUpdater({check,root,fetcher=fetch,current=installed,key=re
   // waits for that, replaces the files, verifies them and reopens the editor.
   async install({busy,tab=false}={}){
    await ready()
+   if(starting)throw refuse('An update is already starting in another Forma3D window.')
    if(!capable||phase!=='ready')throw refuse('Download the update first.')
    if(busy)throw refuse('Wait for running exports and other tasks to finish, then update.')
-   try{release=await verified()}catch(problem){
-    phase='idle';release=null
-    try{clear()}catch{}
-    throw problem
-   }
-   await new Promise((done,fail)=>{
-    const child=spawn(release.path,['/UPDATE',...(tab?['/TAB']:[])],{detached:true,stdio:'ignore',cwd:folder})
-    child.once('error',()=>fail(refuse('Windows could not start the update. Run the installer from the releases page.',500)))
-    child.once('spawn',()=>{child.unref();done()})
-   })
-   phase='installing'
-   return state()
+   // Reserve the handoff before the asynchronous file check. A second
+   // window can still see a ready download while verification is running.
+   starting=true
+   try{
+    try{release=await verified()}catch(problem){
+     phase='idle';release=null
+     try{clear()}catch{}
+     throw problem
+    }
+    await new Promise((done,fail)=>{
+     const child=spawn(release.path,['/UPDATE',...(tab?['/TAB']:[])],{detached:true,stdio:'ignore',cwd:folder})
+     child.once('error',()=>fail(refuse('Windows could not start the update. Run the installer from the releases page.',500)))
+     child.once('spawn',()=>{child.unref();done()})
+    })
+    phase='installing'
+    return state()
+   }finally{starting=false}
   }
  }
 }

@@ -11,7 +11,7 @@ self.fetch=(input,init)=>{
   return Promise.resolve(Response.error())
  return read(request,{redirect:'error'})
 }
-self.onmessage=async({data:{front,side,path}})=>{
+self.onmessage=async({data:{front,side,path,previous}})=>{
  let tracker
  try{
   const response=await self.fetch(new URL(path,self.location.origin))
@@ -35,7 +35,7 @@ self.onmessage=async({data:{front,side,path}})=>{
    }catch{throw Error(view)}
    finally{bitmap?.close()}
   }
-  const values=fitLikeness(await detect(front,'front'),side&&await detect(side,'side'))
+  const values=fitLikeness(await detect(front,'front'),side&&await detect(side,'side'),previous)
   self.postMessage({values})
  }catch(e){self.postMessage({error:e.message||'model'})}
  finally{tracker?.close()}

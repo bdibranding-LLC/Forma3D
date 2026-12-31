@@ -71,6 +71,8 @@ With the editor built and Microsoft Edge installed, run `node tools/check_editin
 
 The `picker` check simulates a newer save during project selection. The `materials` check compares worker output with the reference sampler after scale and lighting changes. The `environment` check changes foliage color and undoes the edit.
 
+Run `node tools/check_editing.mjs update update-pending update-tabs update-settings update-picker` for the restart checks. They intercept all update requests and simulate setup. The tests cover a failed or pending save during download, a second tab with unsaved edits, closing Settings, unapplied settings changes, a refused install and a clean restart from the picker. A blocked restart must wait for a new click and reuse the download.
+
 The `portrait` check changes hair and skin colors, switches poses and eye color, then compares the pixels in unchanged tiles after an expression is added and removed. The `inspection` check uses Scout and simulated companion responses to delay LOD 1 and then make it unavailable. It verifies that the other meshes remain interactive. The `portable` check cancels a download, restarts it and compares every byte with the in-memory format.
 
 Run `node tools/check_editing.mjs height` separately for a full Portrait export. It adjusts height, build and shoulders, previews a smile and checks all three 4096 × 4096 textures in the saved GLB. Allow extra time for texture generation.
@@ -146,11 +148,13 @@ node tests/check_character_studio.mjs
 node tests/check_live_performance.mjs
 node tools/check_choreography.mjs --drive --movie
 node tools/check_choreography.mjs --actions
-node tools/check_editing.mjs paint bodypaint plan environment film
+node tools/check_editing.mjs paint bodypaint portraitpaint plan environment film
 node tools/check_video_motion.mjs --partial --movie
 ```
 
-The character check fits synthetic portraits and exercises rig and garment downloads. The choreography check compares exported pixels with simulation enabled and disabled. The film check stops and resumes a WebM render, reads its dimensions and duration, seeks, then inspects a PNG sequence. The video check decodes the linked speech track from a rendered WebM. See [the directing guide](directing.md) for the corresponding controls.
+The character check fits synthetic portraits, verifies that a front-only refit preserves manual and side-fitted depth, and exercises rig and garment downloads. The `portraitpaint` check paints a cheek, reloads the saved Portrait, creates a local walk, compares embedded texture bytes and undoes the stroke on the animated copy.
+
+The choreography check compares exported pixels with simulation enabled and disabled. The film check stops and resumes a WebM render, reads its dimensions and duration, seeks, then inspects a PNG sequence. The video check decodes the linked speech track from a rendered WebM. See [the directing guide](directing.md) for the corresponding controls.
 
 The live performance test uses synthetic camera frames and the local speech fixture. The drive test records a run, jump and crouch, relinks an HDR image and renders a rigged walk with weather. The actions test checks paired performances and prop transfers separately. To exercise the baked scene importer with Blender installed, set `FORMA_TEST_BLENDER=1` and run `node --test tests/scene-bake.test.mjs`.
 
